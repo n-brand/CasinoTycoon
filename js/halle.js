@@ -1,12 +1,12 @@
 // Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { SYMBOLE, ZIMMER, AUSBAU } from './balance.js';
+import { SYMBOLE, ZIMMER, AUSBAU, RATEN } from './balance.js';
 import { zahl, geld } from './zahlen.js';
 import { canvasTex, zusammenfassen } from './teile/helfer.js';
 import { buildSpielautomat, slotSymDraw } from './teile/spielautomat.js';
 import { buildFigur, FIG_PERSONAL } from './teile/figur.js';
-import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, empfangBauen, bueroBauen, regalBauen, tresorBauen, pflanzeBauen } from './teile/einrichtung.js';
+import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, tuerfluegelBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG, bueroBauen, regalBauen, tresorBauen, pflanzeBauen } from './teile/einrichtung.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
 const ZEICHEN = { sieben: '7', diamant: 'D', glocke: 'G', stern: 'S', zitrone: 'L', kirsche: 'C' };
@@ -24,7 +24,7 @@ function grundriss(nr, groesse) {
       return { id, spiel, breite, tiefe, stellplaetze: Array.from({ length: plaetze[groesse] }, (_, k) => [(k % 2 - 0.5) * ABSTAND.parkplatz - 1.7, -tiefe / 2 + 2.2 + Math.floor(k / 2) * 6.2, 0, 1]) };
     }
     if (spiel === 'eingang') { // Türen nebeneinander in der Rückwand
-      const n = plaetze[groesse], breite = Math.max(11, n * ABSTAND.eingang + 3), tiefe = 10;
+      const n = plaetze[groesse], breite = Math.max(11, n * ABSTAND.eingang + 3), tiefe = 11;
       return { id, spiel, breite, tiefe, stellplaetze: Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ABSTAND.eingang).sort((a, b) => Math.abs(a) - Math.abs(b)).map((x) => [x, -tiefe / 2 + 0.12, 0, 1]) };
     }
     const n = plaetze[groesse], spalten = Math.ceil(Math.sqrt(n)), reihen = Math.ceil(n / spalten);
@@ -115,6 +115,18 @@ function kabineAufstellen([x, z, dx, dz]) {
   return { g, lampe, hoehe: 2.4, zug: 0, malen() {}, sitze: [{ ort: mitte, blick: Math.atan2(-dx, -dz), weg: [davor], ruhig: true }] };
 }
 
+// Dunkler Anzug, Hut und Sonnenbrille
+function geldeintreiberBauen(n) {
+  const g = figurVorlage({ haut: HAUT[[1, 3, 0][n]], haar: 0x141212, oberteil: 0x17181c, hose: 0x17181c, schuhe: 0x0b0b0c, frisur: 3, bart: n === 1, schulter: 1.22, bauch: n === 2 ? 1.35 : 1, groesse: 1.04 });
+  const kopf = g.getObjectByName('kopf'), schwarz = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.6 });
+  for (const [geo, y, z] of [[new THREE.CylinderGeometry(0.25, 0.25, 0.025, 20), 0.245, 0], [new THREE.CylinderGeometry(0.14, 0.165, 0.15, 18), 0.32, 0], [new THREE.BoxGeometry(0.24, 0.055, 0.03), 0.165, -0.15]]) {
+    const m = new THREE.Mesh(geo, schwarz);
+    m.position.set(0, y, z);
+    kopf.add(m);
+  }
+  return g;
+}
+
 const croupiers = {};
 function spieltischBauen([x, z], spiel, nr, spur) {
   const { g, dreht, sitze, croupier } = tischBauen(spiel), art = 'croupier', n = `${art}${nr % FIG_PERSONAL[art].length}`;
@@ -127,19 +139,20 @@ function spieltischBauen([x, z], spiel, nr, spur) {
     g.add(c);
   }
   const gang = ABSTAND[spiel] / 2 + 0.1;
-  let detektor, teppich;
+  let detektor, teppich, fluegel;
   if (spiel === 'eingang') {
     detektor = detektorBauen();
-    detektor.position.z = 2.2;
+    detektor.position.z = 1.9;
     teppich = rotTeppichBauen();
+    fluegel = [-1, 1].map((s) => { const f = tuerfluegelBauen(); f.position.set(s * 0.47, 0, 0.02); if (s > 0) f.rotation.y = Math.PI; g.add(f); return f; });
     g.add(detektor, teppich);
   }
   return {
-    detektor, teppich, g, dreht, hoehe: 2.1, zug: 0, malen() {},
+    detektor, teppich, fluegel, offen: 0, g, dreht, hoehe: 2.1, zug: 0, malen() {},
     sitze: sitze.map(([sx, sz]) => {
       const ort = new THREE.Vector3(x + sx, 0, z + sz);
       if (spiel === 'parkplatz') return { ort, blick: 0, weg: [new THREE.Vector3(spur, 0, z + 3.3), new THREE.Vector3(x + sx, 0, z + 3.3)], ruhig: true };
-      if (spiel === 'eingang') return { ort, blick: Math.PI, start: new THREE.Vector3(x, 0, z + 0.2), ruhig: true };
+      if (spiel === 'eingang') return { ort, blick: 0, weg: [new THREE.Vector3(x, 0, z + 5.6)], ende: [new THREE.Vector3(x, 0, z - 0.6)], ruhig: true };
       const seite = x + (sx < 0 ? -gang : gang);
       return { ort, blick: Math.atan2(sx * 0.6, sz), weg: [new THREE.Vector3(seite, 0, z + 2.05)], gang: true };
     }),
@@ -235,7 +248,7 @@ export function halleBauen(behaelter) {
 
   // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
   let bau = null, gebaut = '';
-  let empfang, schild, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
+  let empfang, buesche, eintreiber = [], schild, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
   let nahAnsicht;
@@ -269,6 +282,7 @@ export function halleBauen(behaelter) {
     eigener = null;
     eigeneRunde = null;
     personal.length = 0;
+    eintreiber = [];
   }
 
   function ansichtSetzen(W, D) {
@@ -289,6 +303,7 @@ export function halleBauen(behaelter) {
   let bildschirm;
   function bueroEinrichten() {
     neuerBau();
+    szene.background.setHex(0x0b1512);
     const W = 11, D = 9;
     const raum = raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: D / 2 - 2.4, id: 'buero' });
     schild = schildBauen('BÜRO');
@@ -339,20 +354,33 @@ export function halleBauen(behaelter) {
       treffpunkt.set(W / 2 - 1.7, 0, D / 2 - 1);
     }
     empfang = null;
-    if (spiel === 'eingang') {
-      empfang = empfangBauen();
-      empfang.position.set(-W / 2 + 2, 0, D / 2 - 2);
+    buesche = null;
+    if (spiel === 'eingang') { // von aussen: Gäste kommen auf dem Gehweg von rechts
+      const vorne = -D / 2 + GEHWEG;
+      tuer.set(W / 2 + 3.5, 0, vorne - 1.1);
+      treffpunkt.set(W / 2 - 0.5, 0, vorne - 1.1);
+      empfang = gaestelisteBauen();
+      empfang.position.set(W / 2 - 0.7, 0, -D / 2 + 3);
       const dame = figurVorlage(FIG_PERSONAL.croupier[1]);
-      dame.position.z = -0.75;
+      dame.position.z = -0.65;
       dame.rotation.y = Math.PI;
       empfang.add(dame);
+      buesche = new THREE.Group();
+      plan.stellplaetze.forEach(([x]) => { for (const s of [-1, 1]) { const b = buchsbaumBauen(); b.position.set(x + s * 1.42, 0, -D / 2 + 0.75); buesche.add(b); } });
     }
     personalplaetze = spiel === 'eingang' ? plan.stellplaetze.slice(0, 5).map(([x, z]) => [x + ABSTAND.eingang / 2, z + 2.2, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
-    const raum = raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: tuer.z, id: plan.id });
-    schild = schildBauen(ZIMMER[s.aktuell].name.toUpperCase());
+    const aussen = spiel === 'eingang', raum = aussen ? aussenBauen(plan) : raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: tuer.z, id: plan.id });
+    szene.background.setHex(aussen ? 0x141d33 : 0x0b1512);
+    schild = schildBauen(aussen ? 'CASINO' : ZIMMER[s.aktuell].name.toUpperCase());
     for (const o of [...raum.children, schild]) if (o.isMesh) o.userData.eigen = true;
-    schild.position.set(0, 3.75, -D / 2 + 0.06);
+    schild.position.set(0, aussen ? 4.25 : 3.75, -D / 2 + (aussen ? 0.16 : 0.06));
     schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
+    if (aussen) { // ein Auto am Strassenrand
+      const auto = autoHolen(3);
+      auto.position.set(-W / 2 + 0.5, -0.14, -D / 2 + GEHWEG + 1.15);
+      auto.rotation.y = Math.PI / 2;
+      bau.add(auto);
+    }
     const extra = spiel === 'wc' ? waschtischBauen() : spiel === 'parkplatz' ? schrankeBauen() : null;
     extra?.position.set(spiel === 'parkplatz' ? -W / 2 + 1.2 : -W / 2 + 2.6, 0, D / 2 - 1.85);
     leuchter = kronleuchterBauen();
@@ -360,7 +388,7 @@ export function halleBauen(behaelter) {
     team = new THREE.Group();
     bau.add(raum, schild, leuchter, team);
     if (extra) bau.add(extra);
-    if (empfang) bau.add(empfang);
+    if (empfang) bau.add(empfang, buesche);
     if (spiel === 'automat' || spiel === 'crash') {
       const [x, z] = [W / 2 - 1.05, -D / 2 + 1.05];
       eigener = automatBauen([x, z, -Math.SQRT1_2, Math.SQRT1_2], GOLDEN, spiel);
@@ -394,7 +422,7 @@ export function halleBauen(behaelter) {
       if (f?.geht) { f.geht = false; f.platz = null; } // nach dem Zurücksetzen beginnen die Nummern neu
       if (!f) {
         const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.vip ? vipBauen(gast.id) : gastBauen(gast.id);
-        g.position.copy((gast.platz >= 0 ? sitzFinden(gast.platz)?.sitz : automaten[0].sitze[0])?.start ?? tuer);
+        g.position.copy(tuer);
         f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], phase: gast.id, platz: null, automat: null, geht: false };
         figuren.set(gast.id, f);
         szene.add(g);
@@ -406,18 +434,19 @@ export function halleBauen(behaelter) {
         f.automat = p?.a ?? null;
         f.sitz = p?.sitz ?? null;
         const ziel = p ? p.sitz.ort : plan.spiel === 'parkplatz' ? new THREE.Vector3(plan.breite / 2 - 5 - warteplatz * 2.3, 0, plan.tiefe / 2 - 0.9)
-          : new THREE.Vector3(plan.breite / 2 - 3.6 - warteplatz * 0.85, 0, plan.tiefe / 2 - 0.35);
+          : new THREE.Vector3(plan.breite / 2 - (plan.spiel === 'eingang' ? 0.5 : 3.6) - warteplatz * 0.85, 0, plan.spiel === 'eingang' ? -plan.tiefe / 2 + GEHWEG - 0.7 : plan.tiefe / 2 - 0.35);
         f.blick = p ? p.sitz.blick : 0;
         // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie.
-        if (nachbau) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu && !p?.sitz.start ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
+        if (nachbau) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
       }
       if (gast.platz < 0) warteplatz++;
     }
     for (const [id, f] of figuren) {
       if (da.has(id) || f.geht) continue;
       f.geht = true;
+      if (f.sitz?.ende && f.automat) f.automat.oeffnen = 1.4; // die Tür geht auf
       f.automat = null;
-      figurSchicken(f, ...gangWeg(f.sitz).reverse(), treffpunkt, tuer);
+      figurSchicken(f, ...(f.sitz?.ende ?? [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
     }
   }
 
@@ -460,13 +489,29 @@ export function halleBauen(behaelter) {
       });
     }
     // Ausbau sichtbar machen
-    const licht = z.stufen.werbung / AUSBAU.werbung.max;
+    const licht = plan.spiel === 'eingang' ? 0.45 + 0.55 * Math.min(1, (z.stufen.getraenke + z.stufen.personal) / 20) : z.stufen.werbung / AUSBAU.werbung.max;
     schild.material.color.setScalar(0.35 + 0.65 * licht);
     schildlicht.intensity = 34 * licht;
-    leuchter.visible = s.raten >= 3 && plan.spiel !== 'parkplatz';
+    leuchter.visible = s.raten >= 3 && plan.spiel !== 'parkplatz' && plan.spiel !== 'eingang';
     if (empfang) { // Security und VIP-Bereich gibt es erst mit dem Ausbau
       for (const a of automaten) { a.detektor.visible = z.stufen.personal >= 3; a.teppich.visible = z.stufen.getraenke >= 1; }
       empfang.visible = z.stufen.getraenke >= 5;
+      buesche.visible = z.stufen.getraenke >= 3;
+      const soll = Math.max(0, RATEN.length - s.raten); // je offene Rate ein Geldeintreiber
+      while (eintreiber.length < soll) {
+        const g = geldeintreiberBauen(eintreiber.length);
+        g.position.set(-plan.breite / 2 - 0.3 + eintreiber.length * 0.85, 0, -plan.tiefe / 2 + 2.6 + (eintreiber.length % 2) * 0.5);
+        g.rotation.y = Math.PI;
+        bau.add(g);
+        eintreiber.push({ g, gelenke: gelenkeVon(g), phase: eintreiber.length * 2 });
+      }
+      while (eintreiber.length > soll) { // Rate bezahlt: einer geht den Gehweg hinunter
+        const e = eintreiber.pop();
+        szene.add(e.g);
+        const f = { ...e, weg: [], platz: null, automat: null, geht: true };
+        figuren.set(`eintreiber${eintreiber.length}`, f);
+        figurSchicken(f, new THREE.Vector3(e.g.position.x, 0, -plan.tiefe / 2 + GEHWEG - 1), new THREE.Vector3(-plan.breite / 2 - 5, 0, -plan.tiefe / 2 + GEHWEG - 1));
+      }
     }
     anzahl(team, Math.min(personalplaetze.length, 5, Math.ceil(z.stufen.personal / 2)), (i) => {
       const art = plan.spiel === 'eingang' || plan.spiel === 'parkplatz' ? 'security' : i % 3 === 0 ? 'kasse' : 'croupier', [x, z, ry] = personalplaetze[i];
@@ -545,7 +590,7 @@ export function halleBauen(behaelter) {
       figurBewegen(f, dt);
       if (f.geht && !f.weg.length) { szene.remove(f.g); figuren.delete(id); }
     }
-    for (const p of personal) {
+    for (const p of [...personal, ...eintreiber]) {
       p.phase += dt;
       p.gelenke.kopf.rotation.y = Math.sin(p.phase * 0.35) * 0.45;
       p.gelenke.rumpf.position.y = 0.95 + Math.sin(p.phase * 2) * 0.01;
@@ -553,6 +598,11 @@ export function halleBauen(behaelter) {
     for (const a of eigener ? [...automaten, eigener] : automaten) {
       a.zug = Math.max(0, a.zug - dt * 2.4);
       if (a.dreht) a.dreht.rotation.y += dt * (0.6 + a.zug * 5);
+      if (a.fluegel) {
+        a.oeffnen = Math.max(0, (a.oeffnen ?? 0) - dt);
+        a.offen += ((a.oeffnen > 0 ? 1 : 0) - a.offen) * Math.min(1, dt * 7);
+        a.fluegel.forEach((f, k) => { f.position.x = (k ? 1 : -1) * (0.47 + a.offen * 0.72); });
+      }
       if (a.hebel) a.hebel.rotation.x = -Math.sin(a.zug * Math.PI) * 0.9;
     }
     for (let i = texteInLuft.length - 1; i >= 0; i--) {

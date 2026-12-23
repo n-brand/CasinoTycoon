@@ -1,6 +1,6 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, EIGENER_EINSATZ } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, RATEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, EIGENER_EINSATZ } from './balance.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
@@ -174,6 +174,8 @@ function raumZeichnen(s) {
   }
   raum.zeichnen(s);
   const { gaeste } = s.zimmer[s.aktuell], wartend = gaeste.filter((g) => g.platz < 0).length;
+  const eintreiber = ZIMMER[s.aktuell].id === 'eingang' ? RATEN.length - s.raten : 0;
+  if (eintreiber > 0) return setzen($('schlangeText'), `${eintreiber} Geldeintreiber vor der Tür`);
   setzen($('schlangeText'), `${gaeste.length - wartend} von ${sp.sitze(s, s.aktuell)} besetzt${wartend ? `, ${wartend} ${wartend === 1 ? 'wartet' : 'warten'}` : ''}`);
 }
 
@@ -259,7 +261,7 @@ const ZWECK = {
   spiel: { einheit: 'Mehr Gäste können gleichzeitig spielen', einsatz: 'Gäste setzen pro Runde mehr Geld', werbung: 'Lockt mehr Gäste in dieses Zimmer', getraenke: 'Gäste bleiben länger und spielen mehr Runden', personal: 'Runden laufen schneller, du verdienst öfter' },
   bar: { einheit: 'Mehr Gäste können gleichzeitig trinken', einsatz: 'Getränke kosten mehr', werbung: 'Lockt mehr Gäste an die Bar', getraenke: 'Gäste bleiben länger und trinken mehr', personal: 'Getränke kommen schneller, du verdienst öfter' },
   parkplatz: { einheit: 'Mehr Autos, und mehr Gäste im ganzen Haus', einsatz: 'Parken kostet mehr', werbung: 'Lockt mehr Autos an', personal: 'Autos fahren schneller ein und aus, du verdienst öfter' },
-  eingang: { einheit: 'Ein grösserer Eingang zieht mehr VIPs an', getraenke: 'Roter Teppich und Empfang ziehen mehr VIPs an', personal: 'Wachleute und Metalldetektoren ziehen mehr VIPs an' },
+  eingang: { einheit: 'Ein grösserer Eingang zieht mehr VIPs an', getraenke: 'Roter Teppich und Gästeliste ziehen mehr VIPs an', personal: 'Wachleute und Metalldetektoren ziehen mehr VIPs an' },
   toiletten: { einheit: 'Erhöht die Kundenzufriedenheit', getraenke: 'Erhöht die Kundenzufriedenheit', personal: 'Erhöht die Kundenzufriedenheit' },
 };
 function ausbauText(s, i, id, anzahl) {

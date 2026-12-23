@@ -92,9 +92,9 @@ export const STIMMUNG = { proRunde: 0.05, abbauSekunden: 1200, mehrEinsatz: 0.5 
 export const EIGENER_EINSATZ = { schnell: [1, 5, 10], max: 25 };
 
 export const RATEN = [
-  { betrag: 250, belohnung: 'Kein Geldeintreiber mehr vor der Tür: überall 20 % mehr Gäste' },
-  { betrag: 1500, belohnung: 'Der Hausvorteil lässt sich bis 25 % einstellen' },
-  { betrag: 6000, belohnung: 'Schuldenfrei: Gäste setzen überall 25 % mehr' },
+  { betrag: 250, belohnung: 'Ein Geldeintreiber geht, und überall kommen 20 % mehr Gäste' },
+  { betrag: 1500, belohnung: 'Noch einer geht, und der Hausvorteil lässt sich bis 25 % einstellen' },
+  { betrag: 6000, belohnung: 'Der letzte geht, und Gäste setzen überall 25 % mehr' },
 ];
 export const RATE1_GAESTE = 1.2;
 export const RATE3_EINSATZ = 1.25;

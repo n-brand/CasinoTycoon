@@ -24,7 +24,6 @@ const FARBEN = {
   automaten: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
   blackjack: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
   bar: ['#5a3418', '#e0a860', '#23404a', '#2c1c14', '#6a4426'],
-  eingang: ['#e9e2d2', '#c9a55a', '#b9ad97', '#cbbd9f', '#efe6d0'],
   parkplatz: ['#3b3e42', '#3b3e42', '#3b3e42', '#3a2f2a', '#5b4a40'],
   toiletten: ['#b9cdd0', '#8fb0b6', '#5f8f9a', '#6f9aa2', '#a9c6ca'],
   roulette: ['#14264f', '#d4a640', '#7a1a2a', '#1b2036', '#2f3a5e'],
@@ -36,18 +35,8 @@ const asphalt = (c, w, h) => {
   c.fillStyle = '#3b3e42'; c.fillRect(0, 0, w, h);
   for (let k = 0; k < 900; k++) { const g = 45 + Math.random() * 40; c.fillStyle = `rgb(${g},${g + 2},${g + 5})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 };
-const marmor = (c, w, h) => { // helle und dunkle Steinplatten
-  for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) {
-    c.fillStyle = (x + y) % 2 ? '#4d5560' : '#ece6d8';
-    c.fillRect((x * w) / 2, (y * h) / 2, w / 2, h / 2);
-    c.strokeStyle = (x + y) % 2 ? 'rgba(255,255,255,.14)' : 'rgba(90,80,60,.16)';
-    c.lineWidth = 2;
-    for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo((x * w) / 2 + 8, (y * h) / 2 + 14 + k * 30); c.lineTo((x * w) / 2 + w / 2 - 8, (y * h) / 2 + 4 + k * 26); c.stroke(); }
-  }
-};
 const teppich = ([grund, muster, raute]) => (c, w, h) => {
   if (grund === '#3b3e42') return asphalt(c, w, h);
-  if (grund === '#e9e2d2') return marmor(c, w, h);
   c.fillStyle = grund; c.fillRect(0, 0, w, h); c.strokeStyle = muster; c.lineWidth = 3;
   for (const [x, y] of [[64, 64], [192, 192], [64, 192], [192, 64]]) {
     c.beginPath(); c.arc(x, y, 26, 0, Math.PI * 2); c.stroke();
@@ -192,17 +181,15 @@ function barTheke() {
   sitze.forEach(([x], i) => { zylinder(g, 0.05, 0.04, 0.16, [0xe8b24a, 0x8a1a2a, 0xf3e8cf, 0xd9694f][i], x, 1.2, 0.18, 10); });
   return { g, sitze, croupier: [-0.4, -0.72] };
 }
-// Eingangstür aus Glas, der Gast kommt von draussen (-z) herein.
+// Eingang von aussen: Rahmen und Vordach. Die Glasflügel gehen auf, wenn ein Gast hineingeht.
 function eingangstuer() {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
     kiste(g, 0.16, 2.9, 0.2, GOLD, s * 1.05, 1.45, 0);
-    kiste(g, 0.06, 2.6, 0.08, GOLD, s * 0.06, 1.35, 0.03);
-    kiste(g, 0.04, 0.7, 0.08, GOLD, s * 0.2, 1.2, 0.12);
   }
-  kiste(g, 1.9, 2.6, 0.04, 0xa9dcec, 0, 1.35, 0);
   kiste(g, 2.26, 0.2, 0.24, GOLD, 0, 2.86, 0);
-  kiste(g, 1.7, 0.03, 0.9, 0x3a3f46, 0, 0.02, 0.65);
+  kiste(g, 2.7, 0.14, 1.5, 0x8a1a2a, 0, 3.12, 0.72);
+  kiste(g, 2.76, 0.06, 1.56, GOLD, 0, 3.03, 0.72);
   return { g, sitze: [[0, 3]] };
 }
 // Erscheint mit der Security: Metalldetektor und Röntgengerät
@@ -227,14 +214,76 @@ export function rotTeppichBauen() {
   }
   return zusammenfassen(g);
 }
-// Empfangstisch, ab Stufe 5 der VIP-Betreuung
-export function empfangBauen() {
+export function tuerfluegelBauen() {
   const g = new THREE.Group();
-  kiste(g, 2.6, 1.05, 0.7, 0xf2ede0, 0, 0.525, 0);
-  kiste(g, 2.8, 0.08, 0.9, GOLD, 0, 1.08, 0);
-  kiste(g, 1.2, 0.35, 0.03, GOLD, 0, 0.6, 0.36);
-  for (const x of [-1, 1]) { zylinder(g, 0.13, 0.1, 0.24, 0x3f7f8c, x, 1.24, 0, 14); for (let k = 0; k < 7; k++) { const b = kiste(g, 0.05, 0.5, 0.02, 0x4a8f4a, x + Math.sin(k) * 0.09, 1.58, Math.cos(k) * 0.09); b.rotation.z = Math.sin(k) * 0.5; b.rotation.x = -Math.cos(k) * 0.5; } }
+  kiste(g, 0.92, 2.6, 0.05, 0xa9dcec, 0, 1.35, 0);
+  for (const s of [-1, 1]) kiste(g, 0.05, 2.6, 0.08, GOLD, s * 0.45, 1.35, 0);
+  kiste(g, 0.05, 0.7, 0.1, GOLD, 0.32, 1.2, 0.05);
   return zusammenfassen(g);
+}
+// Stehpult mit Gästeliste, ab Stufe 5 der VIP-Betreuung
+export function gaestelisteBauen() {
+  const g = new THREE.Group();
+  kiste(g, 0.8, 1.05, 0.5, 0x3a2012, 0, 0.525, 0);
+  kiste(g, 0.86, 0.06, 0.56, GOLD, 0, 1.08, 0);
+  kiste(g, 0.5, 0.5, 0.03, GOLD, 0, 0.6, 0.26);
+  const liste = kiste(g, 0.42, 0.02, 0.32, 0xf6f1e4, 0, 1.14, 0);
+  liste.rotation.x = -0.2;
+  return zusammenfassen(g);
+}
+export function buchsbaumBauen() {
+  const g = new THREE.Group();
+  kiste(g, 0.55, 0.5, 0.55, 0x2a2f36, 0, 0.25, 0);
+  for (const [y, r] of [[0.85, 0.36], [1.4, 0.27], [1.85, 0.18]]) { const k = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M(0x2f7a3f)); k.position.y = y; g.add(k); }
+  return zusammenfassen(g);
+}
+
+// Das Casino von aussen bei Nacht: Fassade hinten, davor Gehweg und Strasse.
+const mauer = (c, w, h) => {
+  c.fillStyle = '#4a2a24'; c.fillRect(0, 0, w, h);
+  for (let r = 0; r < 16; r++) for (let k = -1; k < 8; k++) {
+    const x = k * 34 + (r % 2) * 17, ton = 52 + ((r * 7 + k * 13) % 5) * 5;
+    c.fillStyle = `rgb(${ton + 58},${ton + 8},${ton})`; c.fillRect(x + 1, r * 16 + 1, 32, 14);
+  }
+};
+const platten = (c, w, h) => {
+  c.fillStyle = '#6f7378'; c.fillRect(0, 0, w, h);
+  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const g = 128 + ((x * 5 + y * 3) % 4) * 7; c.fillStyle = `rgb(${g},${g + 2},${g + 6})`; c.fillRect((x * w) / 4 + 2, (y * h) / 4 + 2, w / 4 - 4, h / 4 - 4); }
+};
+export const GEHWEG = 7.4; // Tiefe des Gehwegs vor der Fassade
+export function aussenBauen({ breite: W, tiefe: D }) {
+  const g = new THREE.Group(), B = W + 10, H = 7, hinten = -D / 2, kante = hinten + GEHWEG;
+  const flaeche = (b, h, tex, rx, ry) => new THREE.Mesh(new THREE.PlaneGeometry(b, h), M(0xffffff, { map: canvasTex(256, 256, tex, rx, ry), roughness: 0.9 }));
+  const wand = flaeche(B, H, mauer, B / 4, H / 4);
+  wand.position.set(0, H / 2, hinten);
+  const weg = flaeche(B, GEHWEG, platten, B / 5, GEHWEG / 5);
+  weg.rotation.x = -Math.PI / 2;
+  weg.position.set(0, 0, hinten + GEHWEG / 2);
+  const strasse = flaeche(B, D - GEHWEG + 1.5, asphalt, B / 5, 1);
+  strasse.rotation.x = -Math.PI / 2;
+  strasse.position.set(0, -0.14, kante + (D - GEHWEG + 1.5) / 2);
+  g.add(wand, weg, strasse);
+  const fest = new THREE.Group();
+  kiste(fest, B, 0.16, 0.2, 0xb9bcc0, 0, -0.07, kante + 0.1);
+  kiste(fest, B, 0.5, 0.12, 0x2a2f36, 0, 0.25, hinten + 0.06);
+  kiste(fest, B, 0.22, 0.4, GOLD, 0, H, hinten + 0.1);
+  kiste(fest, B, 0.12, 0.24, 0xd8c8a0, 0, 5.05, hinten + 0.1);
+  for (let x = -B / 2 + 1.5; x < B / 2; x += 2.3) { // beleuchtete Fenster im Obergeschoss
+    kiste(fest, 1.3, 1.35, 0.1, 0xd8c8a0, x, 5.95, hinten + 0.05);
+    const licht = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.15, 0.12), new THREE.MeshBasicMaterial({ color: Math.round(x * 3) % 4 ? 0xffd98a : 0x39424c }));
+    licht.position.set(x, 5.95, hinten + 0.06);
+    fest.add(licht);
+    kiste(fest, 0.06, 1.15, 0.14, 0xd8c8a0, x, 5.95, hinten + 0.07);
+  }
+  for (let x = -B / 2 + 1; x < B / 2; x += 2.4) kiste(fest, 1.2, 0.01, 0.12, 0xf1f1ec, x, -0.12, kante + 2.3);
+  for (const x of [-W / 2 - 1.5, W / 2 + 0.6]) { // Strassenlaternen
+    zylinder(fest, 0.06, 0.09, 3.8, 0x1c2228, x, 1.9, kante - 0.35, 10);
+    const lampe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffefc0 }));
+    lampe.position.set(x, 3.95, kante - 0.35);
+    fest.add(lampe);
+  }
+  g.add(zusammenfassen(fest));
+  return g;
 }
 function parkreihe() {
   const g = new THREE.Group(), sitze = [-2.4, 0, 2.4].map((x) => [x, 0]);
