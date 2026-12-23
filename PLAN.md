@@ -2,7 +2,7 @@
 
 ## Fertig: acht Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Übersicht und Statistik. Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 

@@ -53,6 +53,11 @@
         <p id="vorteilRat"></p>
       </section>
 
+      <section class="karte" id="uebersichtKarte" hidden>
+        <h2>Alle Zimmer</h2>
+        <table class="uebersicht"><thead><tr><th>Zimmer</th><th>Geld pro Minute</th><th>Gäste</th></tr></thead><tbody id="uebersicht"></tbody></table>
+      </section>
+
       <section class="karte" id="zufriedenKarte" hidden>
         <h2 id="infoTitel"></h2>
         <div class="zufrieden"><div class="balken" id="zufriedenBalken"><i></i></div><b id="zufriedenWert"></b></div>
@@ -65,10 +70,16 @@
     </div>
 
     <div class="rechts">
-      <div class="reiter" role="tablist">
+      <section class="karte" id="feld-statistik" hidden>
+        <h2>Statistik</h2>
+        <table class="quoten"><thead><tr><th></th><th>Gäste</th><th>Du</th></tr></thead><tbody id="quoten"></tbody></table>
+        <p class="hinweis">Oben steht, wie viel von einem Einsatz im Schnitt zurückkommen soll, darunter, was wirklich zurückkam. Jede Runde zählt gleich viel. Nach wenigen Runden weicht das stark ab, nach vielen Tausend kaum noch.</p>
+        <dl id="zahlen"></dl>
+      </section>
+
+      <div class="reiter" role="tablist" id="reiter">
         <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" aria-selected="true" type="button">Ausbauen</button>
         <button role="tab" id="reiter-spielen" aria-controls="feld-spielen" aria-selected="false" type="button">Selbst spielen</button>
-        <button role="tab" id="reiter-statistik" aria-controls="feld-statistik" aria-selected="false" type="button">Statistik</button>
         <button role="tab" id="reiter-cheats" aria-controls="feld-cheats" aria-selected="false" type="button">Cheats</button>
       </div>
 
@@ -93,12 +104,6 @@
         <p class="hinweis" id="spielHinweis"></p>
         <table id="gewinntabelle"><thead><tr><th></th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
         </div>
-      </section>
-
-      <section class="karte" role="tabpanel" id="feld-statistik" aria-labelledby="reiter-statistik" hidden>
-        <table class="quoten"><thead><tr><th></th><th>Gäste</th><th>Du</th></tr></thead><tbody id="quoten"></tbody></table>
-        <p class="hinweis">Oben steht, wie viel von einem Einsatz im Schnitt zurückkommen soll, darunter, was wirklich zurückkam. Jede Runde zählt gleich viel. Nach wenigen Runden weicht das stark ab, nach vielen Tausend kaum noch.</p>
-        <dl id="zahlen"></dl>
       </section>
 
       <section class="karte" role="tabpanel" id="feld-cheats" aria-labelledby="reiter-cheats" hidden>

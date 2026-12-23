@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
 import { SYMBOLE, ZIMMER, AUSBAU } from './balance.js';
-import { zahl } from './zahlen.js';
+import { zahl, geld } from './zahlen.js';
 import { canvasTex, zusammenfassen } from './teile/helfer.js';
 import { buildSpielautomat, slotSymDraw } from './teile/spielautomat.js';
 import { buildFigur, FIG_PERSONAL } from './teile/figur.js';
-import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, empfangBauen } from './teile/einrichtung.js';
+import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, empfangBauen, bueroBauen, regalBauen, tresorBauen, pflanzeBauen } from './teile/einrichtung.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
 const ZEICHEN = { sieben: '7', diamant: 'D', glocke: 'G', stern: 'S', zitrone: 'L', kirsche: 'C' };
@@ -253,8 +253,8 @@ export function halleBauen(behaelter) {
   // sitz: Nummer des Gästeplatzes im Zimmer -> Automat oder Tisch und Stuhl
   const sitzFinden = (platz) => { const je = automaten[0].sitze.length; const a = automaten[Math.floor(platz / je)]; return a && { a, sitz: a.sitze[platz % je] }; };
 
-  function umbauen(s) {
-    const plan = grundriss(s.aktuell, s.zimmer[s.aktuell].groesse), { breite: W, tiefe: D, spiel } = plan;
+  // Räumt das bisherige Zimmer weg und legt eine leere Gruppe für das nächste an.
+  function neuerBau() {
     if (bau) {
       szene.remove(bau);
       bau.traverse((o) => { if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } });
@@ -269,6 +269,69 @@ export function halleBauen(behaelter) {
     eigener = null;
     eigeneRunde = null;
     personal.length = 0;
+  }
+
+  function ansichtSetzen(W, D) {
+    const k = Math.max(W / 13, D / 11.5);
+    ANSICHT.ort.set(0, 7.6 * k, 12.2 * k);
+    steuerung.minDistance = 5;
+    steuerung.maxDistance = 16 * k;
+    flug = null;
+    const da = nah ? nahAnsicht : ANSICHT;
+    if (nah) gemerkt = { ort: ANSICHT.ort.clone(), ziel: ANSICHT.ziel.clone() };
+    kamera.position.copy(da.ort);
+    steuerung.target.copy(da.ziel);
+    kamera.lookAt(da.ziel);
+    steuerung.enabled = !nah;
+  }
+
+  // Büro: keine Gäste, dafür ein Wandbildschirm mit den Einnahmen je Zimmer.
+  let bildschirm;
+  function bueroEinrichten() {
+    neuerBau();
+    const W = 11, D = 9;
+    const raum = raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: D / 2 - 2.4, id: 'buero' });
+    schild = schildBauen('BÜRO');
+    bildschirm = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 512, () => {}) }));
+    for (const o of [...raum.children, schild, bildschirm]) if (o.isMesh) o.userData.eigen = true;
+    schild.position.set(0, 3.85, -D / 2 + 0.06);
+    bildschirm.position.set(0, 2.2, -D / 2 + 0.1);
+    schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
+    schildlicht.intensity = 22;
+    schild.material.color.setScalar(0.9);
+    const stellen = (o, x, z, ry = 0) => { o.position.set(x, 0, z); o.rotation.y = ry; bau.add(o); return o; };
+    bau.add(raum, schild, bildschirm);
+    stellen(bueroBauen(), 0, -0.3);
+    stellen(regalBauen(), -W / 2 + 0.35, -1.2, Math.PI / 2);
+    stellen(regalBauen(), -W / 2 + 0.35, 1.4, Math.PI / 2);
+    stellen(tresorBauen(), W / 2 - 0.8, -D / 2 + 1, -Math.PI / 4);
+    stellen(pflanzeBauen(), -W / 2 + 0.8, -D / 2 + 0.8);
+    stellen(pflanzeBauen(), W / 2 - 0.7, 0.2);
+    const chef = stellen(figurVorlage({ haut: 0xd8a880, haar: 0x3a2414, oberteil: 0x22324a, hose: 0x17181c, frisur: 0, schulter: 1.06 }), 0, -1.35, Math.PI);
+    personal[0] = { gelenke: gelenkeVon(chef), phase: 0 };
+    ansichtSetzen(W, D);
+  }
+  let gemalt = null;
+  function bueroZeichnen(zahlen) {
+    if (gebaut !== 'buero') { gebaut = 'buero'; gemalt = null; bueroEinrichten(); }
+    if (gemalt === zahlen) return;
+    gemalt = zahlen;
+    const tex = bildschirm.material.map, c = tex.image.getContext('2d'), liste = zahlen.filter((z) => z.geld > 0), hoch = Math.max(1, ...liste.map((z) => z.geld));
+    c.fillStyle = '#0d1a22'; c.fillRect(0, 0, 1024, 512);
+    c.fillStyle = '#f3e8cf'; c.font = 'bold 40px "Trebuchet MS", sans-serif'; c.textAlign = 'left'; c.fillText('Einnahmen pro Minute', 36, 60);
+    const zeile = Math.min(64, 420 / Math.max(1, liste.length));
+    liste.forEach((z, k) => {
+      const y = 100 + k * zeile;
+      c.fillStyle = '#a9c0b4'; c.font = `${Math.min(30, zeile * 0.55)}px "Trebuchet MS", sans-serif`; c.textAlign = 'left'; c.fillText(z.name, 36, y + zeile * 0.55);
+      c.fillStyle = '#e8b24a'; c.fillRect(270, y + zeile * 0.12, Math.max(4, (z.geld / hoch) * 460), zeile * 0.6);
+      c.fillStyle = '#f3e8cf'; c.textAlign = 'right'; c.fillText(geld(z.geld), 990, y + zeile * 0.55);
+    });
+    tex.needsUpdate = true;
+  }
+
+  function umbauen(s) {
+    const plan = grundriss(s.aktuell, s.zimmer[s.aktuell].groesse), { breite: W, tiefe: D, spiel } = plan;
+    neuerBau();
     tuer = new THREE.Vector3(W / 2 - 0.4, 0, D / 2 - 2.4);
     treffpunkt = new THREE.Vector3(W / 2 - 3.2, 0, D / 2 - 2.9);
     if (spiel === 'parkplatz') {
@@ -308,17 +371,7 @@ export function halleBauen(behaelter) {
       const [x, z] = plan.stellplaetze[0];
       nahAnsicht = { ort: new THREE.Vector3(x, 3.3, z + 3.6), ziel: new THREE.Vector3(x, 0.9, z - 0.1) };
     }
-    const k = Math.max(W / 13, D / 11.5);
-    ANSICHT.ort.set(0, 7.6 * k, 12.2 * k);
-    steuerung.minDistance = 5;
-    steuerung.maxDistance = 16 * k;
-    flug = null;
-    const da = nah ? nahAnsicht : ANSICHT;
-    if (nah) gemerkt = { ort: ANSICHT.ort.clone(), ziel: ANSICHT.ziel.clone() };
-    kamera.position.copy(da.ort);
-    steuerung.target.copy(da.ziel);
-    kamera.lookAt(da.ziel);
-    steuerung.enabled = !nah;
+    ansichtSetzen(W, D);
     return plan;
   }
   let plan = null;
@@ -374,7 +427,8 @@ export function halleBauen(behaelter) {
     for (let i = 0; i < n; i++) gruppe.add(bauen(i));
   }
 
-  function zeichnen(s) {
+  function zeichnen(s, buero) {
+    if (buero) return bueroZeichnen(buero);
     const z = s.zimmer[s.aktuell], schluessel = `${s.aktuell}/${z.groesse}`;
     if (gebaut !== schluessel) {
       gebaut = schluessel;

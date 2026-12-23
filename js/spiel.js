@@ -1,6 +1,6 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
-  START, ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
+  START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
   ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ,
 } from './balance.js';
 import { SPIELE } from './spiele.js';
@@ -25,7 +25,7 @@ export function neuerSpielstand() {
     version: VERSION,
     zeit: 0, // gespielte Sekunden
     kasse: START.kasse,
-    zimmer: [neuesZimmer(START.einheiten)], // nur freigeschaltete, Reihenfolge wie ZIMMER
+    zimmer: Array.from({ length: START_ZIMMER }, (_, i) => neuesZimmer(i ? 1 : START.einheiten)), // nur freigeschaltete, Reihenfolge wie ZIMMER
     aktuell: 0, // angezeigtes Zimmer
     raten: 0,
     rivale: { anteil: RIVALE.startAnteil, zeit: 0, besiegt: false },
@@ -172,7 +172,7 @@ export function setzeHausvorteil(s, i, wert) {
 }
 
 // ---- Rivale ----
-export const rivaleAktiv = (s) => s.raten >= RATEN.length && s.zimmer.length >= RIVALE.abZimmer && !s.rivale.besiegt;
+export const rivaleAktiv = (s) => s.raten >= RATEN.length && s.zimmer.length > nummer(RIVALE.abZimmer) && !s.rivale.besiegt;
 export const rivaleMitAktion = (s) => s.rivale.zeit % RIVALE.aktionAlle >= RIVALE.aktionAlle - RIVALE.aktionDauer;
 export const staerkeRivale = (s) => RIVALE.staerke * (rivaleMitAktion(s) ? RIVALE.aktionFaktor : 1);
 export function staerke(s) {

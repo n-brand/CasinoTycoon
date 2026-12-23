@@ -18,6 +18,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
 - `3D/index.html`: leitet nur die alte Adresse weiter.
 - `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/` und `lib/`).
+- Das Büro ist kein Eintrag in `ZIMMER`, sondern nur eine Ansicht (`bueroOffen` in `anzeige.js`): Übersicht aller Zimmer und Statistik, keine Einnahmen, von Anfang an offen.
 
 ## Regeln
 
@@ -31,7 +32,8 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 - Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
 - Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).
-- Zielzeiten der Zimmer 2 bis 8 für gutes Spiel: ungefähr 8, 15, 21, 25, 31, 36 und 41 Minuten (`npm run simulation`, ein Test prüft es).
+- Zimmer ohne Einnahmen (Eingang, Toiletten, Büro) sind von Anfang an offen. Von den gesperrten wird nur das nächste gezeigt.
+- Zielzeiten für gutes Spiel: Blackjack ungefähr 6, Bar 12, Roulette 18, Crash 27 und Poker 34 Minuten, gemütlich etwa doppelt bis dreimal so lange (`npm run simulation`, ein Test prüft es).
 - Das Spiel soll vorerst simpel bleiben. Der Parkplatz ist abgeschaltet (`aus: true` in `balance.js`), der Code liegt noch da.
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.
 - 3D-Teile dürfen aus Batverse kopiert werden. In Batverse selbst nichts ändern.

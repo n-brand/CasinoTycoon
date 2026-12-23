@@ -1,6 +1,6 @@
 // Spielstand in localStorage. Ein unlesbarer oder fremder Stand führt zu einem neuen Spiel, nie zu einem Absturz.
 import { neuerSpielstand, neuesZimmer, VERSION, STUFEN, setzeHausvorteil, offeneRundeErstatten } from './spiel.js';
-import { ZIMMER, AUSBAU, RATEN } from './balance.js';
+import { ZIMMER, START_ZIMMER, AUSBAU, RATEN } from './balance.js';
 
 const SCHLUESSEL = 'casinotycoon3d-spielstand'; // Name aus der Zeit mit zwei Versionen, bleibt wegen vorhandener Spielstände
 const SCHLUESSEL_2D = 'casinotycoon-spielstand'; // alte 2D-Version, wird nur gelesen
@@ -23,7 +23,7 @@ const FRUEHER = { 2: ['automaten', 'blackjack', 'roulette', 'crash', 'poker'], 3
 // Ordnet Zimmer nach id. Kommt später ein Zimmer dazwischen neu dazu, bekommt es geschenkt, wer schon weiter war.
 function zimmerOrdnen(alt) {
   const liste = (Array.isArray(alt.zimmer) ? alt.zimmer : []).map((z, n) => ({ ...z, id: z?.id ?? FRUEHER[alt.version]?.[n] ?? ZIMMER[n]?.id }));
-  const bis = Math.max(0, ZIMMER.findLastIndex((z) => liste.some((x) => x.id === z.id)));
+  const bis = Math.max(START_ZIMMER - 1, ZIMMER.findLastIndex((z) => liste.some((x) => x.id === z.id)));
   return { zimmer: ZIMMER.slice(0, bis + 1).map((z) => liste.find((x) => x.id === z.id) ?? {}), aktuell: Math.max(0, ZIMMER.findIndex((z) => z.id === liste[alt.aktuell]?.id)) };
 }
 

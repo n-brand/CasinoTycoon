@@ -64,7 +64,7 @@ anzeige.aufbauen({
       if (stand.raten < RATEN.length) anzeige.melden(`Rate ${stand.raten} bezahlt. ${ziel.belohnung}.`);
       else anzeige.fragen({
         titel: 'Schuldenfrei',
-        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald du ${RIVALE.abZimmer} Zimmer hast, beginnt der Kampf um sie.`,
+        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald ${ZIMMER.find((z) => z.id === RIVALE.abZimmer).name} offen ist, beginnt der Kampf um sie.`,
         ja: 'Los geht’s',
       });
     }

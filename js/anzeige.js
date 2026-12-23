@@ -27,7 +27,7 @@ const ausbauStand = (s) => JSON.stringify([s.raten, s.rivale.besiegt, s.zimmer.m
 const proMinute = (n) => `${geld(n * 60)} pro Minute`;
 
 const REGLER = ['gesamt', 'musik', 'effekte'];
-const REITER = ['ausbau', 'spielen', 'statistik', 'cheats'];
+const REITER = ['ausbau', 'spielen', 'cheats'];
 const CHEAT_BETRAEGE = [1e6, 1e9, 1e12, 1e18, 1e24];
 const MENGEN = [[1, '1'], [10, '10'], [Infinity, 'Max.']];
 const KAEUFE = ['einheit', 'vergroessern', ...sp.STUFEN];
@@ -49,6 +49,7 @@ const VORTEIL = {
 
 let raum;
 const kaufzeilen = {}, zimmerKnoepfe = [], einsatzKnoepfe = [], mengenKnoepfe = [];
+let bueroOffen = false, reiter = 'ausbau', letztesZimmer = -1; // Das Büro ist nur eine Ansicht, die Spiellogik kennt es nicht
 let einsatzProzent = 5, menge = 1, spiel = null, spielZimmer = -1, tabelleFuer = '';
 
 const knopfBauen = (eltern, klick, klasse = '') => {
@@ -60,14 +61,28 @@ const knopfBauen = (eltern, klick, klasse = '') => {
   return k;
 };
 
-let aktion;
+let aktion, bueroKnopf;
+function bereicheZeigen() {
+  for (const r of REITER) {
+    $(`reiter-${r}`).setAttribute('aria-selected', r === reiter);
+    $(`feld-${r}`).hidden = bueroOffen || r !== reiter;
+  }
+  $('reiter').hidden = bueroOffen;
+  $('feld-statistik').hidden = $('uebersichtKarte').hidden = !bueroOffen;
+  if (bueroOffen) $('vorteilKarte').hidden = $('zufriedenKarte').hidden = true;
+  raum.eigenerAutomat(!bueroOffen && reiter === 'spielen');
+}
 export function aufbauen(aktionen, raumBauen) {
   aktion = aktionen;
   raum = raumBauen($('halle'));
-  ZIMMER.forEach((_, i) => {
-    const el = knopfBauen($('zimmer'), () => aktionen.zimmer(i));
+  bueroKnopf = knopfBauen($('zimmer'), () => { bueroOffen = true; bereicheZeigen(); aktionen.neuZeichnen(); });
+  bueroKnopf.innerHTML = '<b>Büro</b><span>Übersicht und Statistik</span>';
+  // Leiste: Büro, dann die Zimmer ohne Einnahmen, dann der Rest in der Reihenfolge der Freischaltung
+  const reihe = ZIMMER.map((_, i) => i).sort((a, b) => (ZIMMER[b].art === 'service') - (ZIMMER[a].art === 'service'));
+  reihe.forEach((i) => {
+    const el = knopfBauen($('zimmer'), () => { bueroOffen = false; bereicheZeigen(); aktionen.zimmer(i); });
     el.innerHTML = '<b></b><span></span>';
-    zimmerKnoepfe.push(el);
+    zimmerKnoepfe[i] = el;
   });
   for (const [wert, text] of MENGEN) {
     const el = knopfBauen($('menge'), () => { menge = wert; aktionen.neuZeichnen(); });
@@ -95,11 +110,8 @@ export function aufbauen(aktionen, raumBauen) {
   knopfBauen($('cheats'), () => aktionen.geldCheaten(null), 'haupt').textContent = 'Kasse mal 1000';
   for (const id of REITER) {
     $(`reiter-${id}`).addEventListener('click', () => {
-      for (const r of REITER) {
-        $(`reiter-${r}`).setAttribute('aria-selected', r === id);
-        $(`feld-${r}`).hidden = r !== id;
-      }
-      raum.eigenerAutomat(id === 'spielen');
+      reiter = id;
+      bereicheZeigen();
       aktionen.neuZeichnen();
     });
   }
@@ -134,17 +146,23 @@ export const speicherZeigen = (geklappt) => setzen($('speicherInfo'), geklappt
 export const hatAtmosphaere = () => raum.atmosphaere;
 
 function zimmerZeichnen(s) {
+  bueroKnopf.setAttribute('aria-current', bueroOffen);
   zimmerKnoepfe.forEach((el, i) => {
     const z = ZIMMER[i], da = i < s.zimmer.length, naechstes = i === s.zimmer.length;
-    el.setAttribute('aria-current', da && i === s.aktuell);
+    el.hidden = !da && !naechstes; // nur das nächste gesperrte zeigen
+    el.setAttribute('aria-current', !bueroOffen && da && i === s.aktuell);
     el.className = da ? '' : naechstes && s.kasse >= z.preis ? 'kaufbar' : 'zu';
     el.disabled = !da && !(naechstes && s.kasse >= z.preis);
-    setzen(el.firstElementChild, da || naechstes ? z.name : 'Gesperrt');
-    setzen(el.lastElementChild, da ? z.id === 'toiletten' ? `Zufriedenheit +${prozent(sp.zufriedenheit(s), 0)}` : z.id === 'eingang' ? `VIP-Gäste +${prozent(sp.vipAnteil(s), 0)}` : `${geld(ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)))} / min` : naechstes ? `Freischalten: ${geld(z.preis)}` : 'Erst das Zimmer davor');
+    setzen(el.firstElementChild, z.name);
+    setzen(el.lastElementChild, da ? z.id === 'toiletten' ? `Zufriedenheit +${prozent(sp.zufriedenheit(s), 0)}` : z.id === 'eingang' ? `VIP-Gäste +${prozent(sp.vipAnteil(s), 0)}` : `${geld(ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)))} / min` : `Freischalten: ${geld(z.preis)}`);
   });
 }
 
 function raumZeichnen(s) {
+  if (bueroOffen) {
+    raum.zeichnen(s, ruhigerWert('buero', s.zimmer.length, () => s.zimmer.map((_, i) => ({ name: ZIMMER[i].name, geld: sp.einnahmenProMinute(s, i) }))));
+    return setzen($('schlangeText'), 'Dein Büro');
+  }
   raum.zeichnen(s);
   const { gaeste } = s.zimmer[s.aktuell], wartend = gaeste.filter((g) => g.platz < 0).length;
   setzen($('schlangeText'), `${gaeste.length - wartend} von ${sp.sitze(s, s.aktuell)} besetzt${wartend ? `, ${wartend} ${wartend === 1 ? 'wartet' : 'warten'}` : ''}`);
@@ -162,7 +180,7 @@ function zielZeichnen(s) {
     setzen(knopf, s.kasse >= z.betrag ? 'Rate zahlen' : `Noch ${kosten(z.betrag - s.kasse)}`);
     knopf.disabled = s.kasse < z.betrag;
   } else if (z.art === 'zimmer') {
-    setzen($('zielNummer'), `Zimmer ${z.nummer} von ${ZIMMER.length}`);
+    setzen($('zielNummer'), 'Nächstes Zimmer');
     setzen($('zielName'), `Schalte frei: ${z.zimmer.name}, ${geld(z.betrag)}`);
     setzen($('zielInfo'), `Mit ${z.zimmer.artikel === 'eine' ? 'einer' : 'einem'} ${z.zimmer.einheit.replace(/Automat$/, 'Automaten')} gratis. ${VORTEIL[z.zimmer.id] ?? ''}Bringt sofort etwa +${proMinute(ruhigerWert('ziel', ausbauStand(s), () => sp.bringtZimmer(s)))}.`);
     setzen(knopf, s.kasse >= z.betrag ? 'Freischalten' : `Noch ${kosten(z.betrag - s.kasse)}`);
@@ -323,6 +341,16 @@ function spielenZeichnen(s) {
     + `<tr><td>Auszahlung im Schnitt</td><td></td><td>${prozent(1 - h, 0)}</td></tr>`;
 }
 
+function uebersichtZeichnen(s) {
+  const zeilen = s.zimmer.map((z, i) => {
+    const art = { eingang: () => `VIP-Gäste +${prozent(sp.vipAnteil(s), 0)}`, toiletten: () => `Zufriedenheit +${prozent(sp.zufriedenheit(s), 0)}` }[ZIMMER[i].id];
+    return [ZIMMER[i].name, art ? art() : geld(ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i))), `${z.gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)}`];
+  });
+  zeilen.push(['Ganzes Haus', $('proMinute').textContent, zahl(sp.gaesteImHaus(s))]);
+  const html = zeilen.map((z) => `<tr>${z.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('');
+  if ($('uebersicht').innerHTML !== html) $('uebersicht').innerHTML = html;
+}
+
 function statistikZeichnen(s) {
   const { gaeste: g, selbst: d } = s.statistik, st = s.statistik;
   const zeile = (name, wert) => `<tr><th>${name}</th><td>${wert(g)}</td><td>${wert(d)}</td></tr>`;
@@ -341,16 +369,23 @@ function statistikZeichnen(s) {
 }
 
 export function zeichnen(s) {
+  if (s.aktuell !== letztesZimmer) { // etwa nach dem Freischalten über den Ziel-Knopf
+    if (letztesZimmer >= 0 && bueroOffen) { bueroOffen = false; bereicheZeigen(); }
+    letztesZimmer = s.aktuell;
+  }
   setzen($('kasse'), geld(Math.max(0, s.kasse)));
   setzen($('proMinute'), geld(ruhigerWert('haus', s.zimmer.length, () => sp.einnahmenProMinute(s))));
   setzen($('gaesteZahl'), zahl(sp.gaesteImHaus(s)));
   zimmerZeichnen(s);
   zielZeichnen(s);
   raumZeichnen(s);
+  if (bueroOffen) {
+    uebersichtZeichnen(s);
+    return statistikZeichnen(s);
+  }
   vorteilZeichnen(s);
   if (!$('feld-ausbau').hidden) ausbauZeichnen(s);
   if (!$('feld-spielen').hidden) spielenZeichnen(s);
-  if (!$('feld-statistik').hidden) statistikZeichnen(s);
 }
 
 export const ereignisZeigen = (e) => raum.ereignis(e);

@@ -96,10 +96,10 @@ dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5p
 dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 #vorteilRat { min-height: 2.9em; margin-top: 10px; font-size: .92rem; }
 
-.reiter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.reiter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .reiter button { min-height: 46px; padding: 6px 4px; border: 1px solid var(--linie); border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: var(--leise); font-weight: 700; }
 .reiter [aria-selected=true] { background: var(--wand); color: var(--papier); box-shadow: inset 0 3px 0 var(--messing); }
-.rechts .karte { border-radius: 0 0 10px 10px; }
+.rechts .karte { border-radius: 0 0 10px 10px; } .rechts #feld-statistik { border-radius: 10px; }
 .kauf { display: grid; grid-template-columns: 42px 1fr minmax(92px, auto); gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linie); }
 .kauf:first-child { padding-top: 0; } .kauf:last-child { border: 0; padding-bottom: 0; }
 .kauf .bild { height: 42px; } .kauf p { font-size: .9rem; line-height: 1.3; } .kauf small { color: var(--leise); } .kauf .wirkung { color: var(--messing); font-weight: 700; } .kauf .bringt { color: var(--gut); } .kauf .nichts { color: var(--leise); } .kauf .bringt:empty { display: none; }
@@ -130,6 +130,8 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-
 .menge { display: flex; } .menge button { min-width: 48px; min-height: 40px; border: 1px solid var(--linie); background: none; font-weight: 700; }
 .menge button:first-child { border-radius: 8px 0 0 8px; } .menge button:last-child { border-radius: 0 8px 8px 0; } .menge button + button { border-left: 0; }
 .menge [aria-pressed=true] { background: var(--flaeche); color: var(--messing); }
+.schreibtisch { grid-column: 1 / -1; width: 180px; margin: 0 auto; }
+.uebersicht { margin-top: 8px; } .uebersicht tr:last-child td { font-weight: 700; border: 0; }
 h2 small { font-size: .9rem; font-weight: 400; color: var(--leise); }
 #spielTitel { margin-bottom: 10px; }
 .zufrieden { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 10px 0; } .zufrieden i { background: var(--gut); } .zufrieden b { font-size: 1.4rem; color: var(--gut); }

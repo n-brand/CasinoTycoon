@@ -28,7 +28,17 @@ export function raum2dBauen(behaelter) {
     atmosphaere: false,
     eigenerAutomat() {},
     eigeneRunde() {},
-    zeichnen(s) {
+    zeichnen(s, buero) {
+      if (buero) {
+        if (raum === 'buero') return;
+        raum = 'buero';
+        plaetze.length = 0;
+        schild.textContent = 'Büro';
+        boden.innerHTML = `<div class="schreibtisch">${VERBESSERUNGSBILD.buero}</div>`;
+        regal.innerHTML = team.innerHTML = schlange.innerHTML = '';
+        schlange.dataset.ids = '';
+        return;
+      }
       const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);
       if (raum !== s.aktuell) {
         raum = s.aktuell;

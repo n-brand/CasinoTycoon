@@ -20,6 +20,7 @@ function zylinder(par, ro, ru, h, farbe, x, y, z, seg = 16) {
 
 // Farben je Zimmer: Teppich, Muster, Rauten, Wand dunkel, Wand hell
 const FARBEN = {
+  buero: ['#3d2a1c', '#6b4a2e', '#54402c', '#26382f', '#3a5346'],
   automaten: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
   blackjack: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
   bar: ['#5a3418', '#e0a860', '#23404a', '#2c1c14', '#6a4426'],
@@ -322,5 +323,42 @@ export function schrankeBauen() {
   kiste(g, 1.7, 0.14, 1.5, 0x8a1a2a, 0, 2.17, 0);
   kiste(g, 0.03, 0.8, 0.9, 0x8fd3ea, 0.76, 1.4, 0);
   kiste(g, 0.9, 0.8, 0.03, 0x8fd3ea, 0, 1.4, 0.66);
+  return zusammenfassen(g);
+}
+
+// ---- Büro: Schreibtisch, Regale, Tresor, Pflanze. Front nach +z, die Chefin oder der Chef sitzt dahinter. ----
+export function bueroBauen() {
+  const g = new THREE.Group();
+  kiste(g, 3.4, 0.1, 1.5, 0x6b3a20, 0, 0.98, 0);
+  for (const s of [-1, 1]) { kiste(g, 0.9, 0.95, 1.3, HOLZ, s * 1.15, 0.475, 0); for (const y of [0.25, 0.55, 0.82]) kiste(g, 0.3, 0.04, 0.03, GOLD, s * 1.15, y, 0.67); }
+  kiste(g, 0.9, 0.56, 0.05, 0x1c2228, 0.75, 1.42, 0.05); kiste(g, 0.08, 0.2, 0.08, 0x1c2228, 0.75, 1.1, 0); kiste(g, 0.4, 0.03, 0.25, 0x1c2228, 0.75, 1.04, 0);
+  for (let k = 0; k < 4; k++) { const p = kiste(g, 0.32, 0.012, 0.44, 0xf6f1e4, -0.9 + k * 0.03, 1.04 + k * 0.012, 0.15); p.rotation.y = k * 0.13; }
+  zylinder(g, 0.14, 0.16, 0.04, GOLD, -0.2, 1.05, -0.3); zylinder(g, 0.02, 0.02, 0.4, GOLD, -0.2, 1.25, -0.3, 8); zylinder(g, 0.1, 0.22, 0.2, 0x2f7a4a, -0.2, 1.5, -0.3);
+  kiste(g, 0.75, 0.12, 0.7, 0x4a1a1a, 0, 0.55, -1.25); kiste(g, 0.75, 1.0, 0.14, 0x4a1a1a, 0, 1.1, -1.6);
+  return zusammenfassen(g);
+}
+export function regalBauen() {
+  const g = new THREE.Group();
+  kiste(g, 2.4, 2.6, 0.12, HOLZ, 0, 1.3, -0.2);
+  for (const s of [-1, 1]) kiste(g, 0.1, 2.6, 0.5, HOLZ, s * 1.2, 1.3, 0);
+  for (const y of [0.05, 0.7, 1.35, 2.0, 2.6]) kiste(g, 2.4, 0.07, 0.5, HOLZ, 0, y, 0);
+  for (const y of [0.09, 0.74, 1.39, 2.04]) for (let k = 0; k < 11; k++) {
+    if ((k + y * 7) % 5 < 0.9) continue;
+    const h = 0.38 + ((k * 7) % 5) * 0.03;
+    kiste(g, 0.15, h, 0.32, [0x8a1a2a, 0x2f6fae, 0x3d7a4a, 0xe8b24a, 0x7a4fa0, 0xc9c2ae][(k + Math.round(y * 3)) % 6], -1.0 + k * 0.2, y + h / 2, 0.02);
+  }
+  return zusammenfassen(g);
+}
+export function tresorBauen() {
+  const g = new THREE.Group();
+  kiste(g, 1.2, 1.4, 1.0, 0x4a525b, 0, 0.75, 0); kiste(g, 1.0, 1.2, 0.05, 0x6a747f, 0, 0.75, 0.52);
+  const rad = zylinder(g, 0.18, 0.18, 0.06, GOLD, 0.1, 0.85, 0.57, 20); rad.rotation.x = Math.PI / 2;
+  kiste(g, 0.06, 0.3, 0.06, GOLD, -0.3, 0.85, 0.57);
+  return zusammenfassen(g);
+}
+export function pflanzeBauen() {
+  const g = new THREE.Group();
+  zylinder(g, 0.32, 0.24, 0.5, 0xb5623c, 0, 0.25, 0);
+  for (let k = 0; k < 14; k++) { const b = kiste(g, 0.12, 1.1, 0.03, k % 2 ? 0x3d8a4a : 0x2f6f3c, Math.sin(k * 1.9) * 0.28, 1.0, Math.cos(k * 1.9) * 0.28); b.rotation.set(Math.cos(k * 1.9) * 0.5, k, -Math.sin(k * 1.9) * 0.5); }
   return zusammenfassen(g);
 }
