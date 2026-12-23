@@ -1,4 +1,4 @@
-// Das Hinterzimmer in 2D: für Browser ohne 3D und unter /?2d. Gleiche Schnittstelle wie halle.js.
+// Das angezeigte Zimmer in 2D: für Browser ohne 3D und unter /?2d. Gleiche Schnittstelle wie halle.js.
 import * as sp from './spiel.js';
 import { SYMBOLE, ZIMMER } from './balance.js';
 import { zahl } from './zahlen.js';
@@ -46,7 +46,7 @@ export function raum2dBauen(behaelter) {
           p.gast.innerHTML = g ? gastBild(g.id) : '';
           p.el.classList.toggle('besetzt', !!g);
         }
-        setzen(p.bilanz, g ? `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
+        setzen(p.bilanz, g && ZIMMER[raum].art === 'service' ? 'besetzt' : g ? `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
         p.bilanz.classList.toggle('plus', !!g && g.bilanz > 0);
       });
       const wartend = z.gaeste.filter((g) => g.platz < 0), ids = wartend.map((g) => g.id).join();
@@ -64,7 +64,7 @@ export function raum2dBauen(behaelter) {
       e.ergebnis.walzen?.forEach((id, i) => { p.bilder[i].innerHTML = WALZENBILD[id]; });
       if (p.kurz) p.kurz.textContent = e.ergebnis.kurz;
       p.el.classList.toggle('gewinn', e.gewinn > e.einsatz);
-      if (ruhig.matches) return;
+      if (ruhig.matches || !e.einnahme) return;
       const plus = document.createElement('span');
       plus.className = 'plusGeld';
       plus.textContent = `+${zahl(e.einnahme, e.einnahme < 10 ? 1 : 0)}`;

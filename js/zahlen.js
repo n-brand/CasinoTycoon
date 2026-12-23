@@ -1,5 +1,5 @@
 // Zahlen und Geld lesbar machen, auch sehr grosse.
-const NAMEN = ['Mio.', 'Mrd.', 'Bio.', 'Brd.', 'Trio.', 'Trd.', 'Quadrio.', 'Quadrd.', 'Quinti.', 'Quintd.', 'Sexti.', 'Sextd.'];
+const NAMEN = ['Mio.', 'Mrd.', 'Bio.', 'Brd.', 'Trio.', 'Trd.', 'Quadrio.', 'Quadrd.', 'Quinti.', 'Quintd.', 'Sexti.', 'Sextd.', 'Septi.', 'Septd.', 'Okti.', 'Oktd.', 'Noni.', 'Nond.', 'Dezi.', 'Dezd.'];
 const roh = (n, stellen) => n.toLocaleString('de-CH', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 
 export function zahl(n, stellen = 0) {

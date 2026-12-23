@@ -18,12 +18,27 @@ function abgleichen(vorlage, wert) {
 }
 const ganz = (n, max) => Math.min(max, Math.floor(n));
 
+// Früher gab es keine Bar und keine Toiletten. Wer schon weiter war, bekommt sie geschenkt.
+const ALTE_REIHENFOLGE = ['automaten', 'blackjack', 'roulette', 'crash', 'poker'];
+function vonVersion2(alt) {
+  const da = Array.isArray(alt.zimmer) ? alt.zimmer.slice(0, ALTE_REIHENFOLGE.length) : [];
+  const bis = da.length ? ZIMMER.findIndex((z) => z.id === ALTE_REIHENFOLGE[da.length - 1]) : 0;
+  const stelle = (id) => ALTE_REIHENFOLGE.indexOf(id);
+  return {
+    ...alt,
+    version: VERSION,
+    zimmer: ZIMMER.slice(0, bis + 1).map((z) => da[stelle(z.id)] ?? {}),
+    aktuell: Math.max(0, ZIMMER.findIndex((z) => z.id === ALTE_REIHENFOLGE[alt.aktuell])),
+    offen: alt.offen,
+  };
+}
+
 // Stand aus der Zeit mit nur einem Zimmer. Automaten sind seither viel wertvoller, darum höchstens 6.
 function vonVersion1(alt) {
   const st = alt.stufen ?? {}, n = (x) => (Number.isFinite(x) && x > 0 ? x : 0);
   return {
     ...alt,
-    version: VERSION,
+    version: 2,
     rivale: alt.rivale?.besiegt === true ? alt.rivale : undefined,
     zimmer: [{
       einheiten: Math.min(6, 3 + n(st.automaten)), hausvorteil: alt.hausvorteil,
@@ -37,12 +52,13 @@ export function lesen(text) {
     const roh = JSON.parse(text);
     let alt = roh?.stand;
     if (alt?.version === 1) alt = vonVersion1(alt);
+    if (alt?.version === 2) alt = vonVersion2(alt);
     if (alt?.version !== VERSION) return null;
     const stand = abgleichen(neuerSpielstand(), alt);
     const zimmer = Array.isArray(alt.zimmer) ? alt.zimmer.slice(0, ZIMMER.length) : [];
     stand.zimmer = (zimmer.length ? zimmer : stand.zimmer).map((quelle, i) => {
       const z = abgleichen(neuesZimmer(i ? 1 : 3), quelle), { plaetze } = ZIMMER[i];
-      for (const id of STUFEN) z.stufen[id] = ganz(z.stufen[id], AUSBAU[id].max);
+      for (const id of STUFEN) z.stufen[id] = id in ZIMMER[i].stufen ? ganz(z.stufen[id], AUSBAU[id].max) : 0;
       z.einheiten = Math.max(1, ganz(z.einheiten, plaetze.at(-1)));
       z.groesse = Math.max(ganz(z.groesse, plaetze.length - 1), plaetze.findIndex((p) => p >= z.einheiten));
       return z;

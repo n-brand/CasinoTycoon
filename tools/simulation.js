@@ -17,6 +17,7 @@ export function zufall(seed) { // mulberry32
 
 const kopie = (s) => ({ ...s, rivale: { ...s.rivale }, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) });
 function besterVorteil(s, i, bewerten = (x) => sp.erwarteteEinnahmen(x, i)) {
+  if (!sp.istSpiel(i)) return;
   let best = s.zimmer[i].hausvorteil, wert = -Infinity;
   for (let h = HAUSVORTEIL.min; h <= sp.maxHausvorteil(s) + 1e-9; h += 0.01) {
     sp.setzeHausvorteil(s, i, h);
@@ -90,7 +91,7 @@ export function durchspielen(name, stunden = 4) {
       kaeufe++;
       laengstePause = Math.max(laengstePause, s.zeit - letzter);
       letzter = s.zeit;
-      if (ziel.art === 'zimmer') { marken[`zimmer${s.zimmer.length}`] = s.zeit; marken[`anteil${s.zimmer.length}`] = sp.erwarteteEinnahmen(s, s.zimmer.length - 1) / e; }
+      if (ziel.art === 'zimmer') { marken[`zimmer${s.zimmer.length}`] = s.zeit; marken[`anteil${s.zimmer.length}`] = sp.erwarteteEinnahmen(s) / e - 1; }
       if (ziel.art === 'rate') marken[`rate${s.raten}`] = s.zeit;
       ziel = waehlen(s);
     }
@@ -103,8 +104,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const min = (x) => (x === undefined ? '   nie' : (x / 60).toFixed(1).padStart(6));
   for (const name of Object.keys(spielweisen)) {
     const { s, marken: m, kaeufe, laengstePause } = durchspielen(name, Number(process.argv[2]) || 3);
-    console.log(`${name.padEnd(11)} Faktor ${AUSBAU.einheit.wachstum}  Raten ${[1, 2, 3].map((n) => min(m[`rate${n}`])).join('')}  Zimmer 2 bis 5 ${[2, 3, 4, 5].map((n) => min(m[`zimmer${n}`])).join('')}  Rivale ${min(m.rivaleStart)} bis ${min(m.sieg)} min`);
-    console.log(`  neues Zimmer bringt sofort ${[2, 3, 4, 5].map((n) => (m[`anteil${n}`] * 100).toFixed(0) + ' %').join(', ')} dazu, Stärke am Anfang ${m.staerkeStart?.toFixed(0)}, ${kaeufe} Käufe, längste Pause ${min(laengstePause)} min`);
+    console.log(`${name.padEnd(11)} Faktor ${AUSBAU.einheit.wachstum}  Raten ${[1, 2, 3].map((n) => min(m[`rate${n}`])).join('')}  Zimmer 2 bis 7 ${[2, 3, 4, 5, 6, 7].map((n) => min(m[`zimmer${n}`])).join('')}  Rivale ${min(m.rivaleStart)} bis ${min(m.sieg)} min`);
+    console.log(`  neues Zimmer bringt sofort ${[2, 3, 4, 5, 6, 7].map((n) => (m[`anteil${n}`] * 100).toFixed(0) + ' %').join(', ')} dazu, Stärke am Anfang ${m.staerkeStart?.toFixed(0)}, ${kaeufe} Käufe, längste Pause ${min(laengstePause)} min`);
     console.log('  Ende:', s.zimmer.map((z) => `${z.einheiten} (E${z.stufen.einsatz} W${z.stufen.werbung} G${z.stufen.getraenke} P${z.stufen.personal})`).join('  '), sp.erwarteteEinnahmen(s).toExponential(1), '$/s');
   }
 }

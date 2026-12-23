@@ -1,6 +1,6 @@
 # CasinoTycoon
 
-Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Fünf Zimmer: Hinterzimmer (Automaten), Bar (Blackjack), Saal (Roulette), Highroller (Crash) und Penthouse (Poker), danach endlos.
+Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Sieben Zimmer: Spielautomaten, Blackjack, Bar, Roulette, Toiletten, Crash und Poker, danach endlos.
 
 Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 

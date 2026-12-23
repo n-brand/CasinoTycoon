@@ -32,7 +32,7 @@ function zimmerFreischalten() {
   if (!sp.zimmerKaufen(stand)) return;
   const z = ZIMMER[stand.aktuell];
   ton('schulden');
-  anzeige.melden(`${z.name} ist offen. ${z.einheit} Nummer 1 steht schon da und verdient sofort Geld.`);
+  anzeige.melden(`${z.name}: offen. ${z.artikel === 'eine' ? 'Die erste' : 'Der erste'} ${z.einheit} steht schon da${z.art === 'service' ? '' : ' und verdient sofort Geld'}.`);
   sichern();
   zeichnen();
 }
@@ -132,7 +132,7 @@ function takt() {
     for (let i = 0; i < schritte; i++) {
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
-        if (e.art === 'runde' && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
+        if (e.art === 'runde' && e.einsatz && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
         if (e.art === 'sieg') {
           ton('sieg');
           sichern();
@@ -152,8 +152,8 @@ function takt() {
 anzeige.tonZeigen(tonAn(), lautstaerken());
 if (geladen) offline((Date.now() - geladen.gespeichert) / 1000);
 else anzeige.fragen({
-  titel: 'Dein Hinterzimmer',
-  text: 'Du hast ein pleitegegangenes Hinterzimmer geerbt: drei Automaten und ein Berg Schulden. Gäste kommen von allein. Baue aus, stelle den Hausvorteil ein und zahle die Schulden ab. Dein nächstes Ziel steht immer oben. Alles ist Spielgeld.',
+  titel: 'Dein Casino',
+  text: 'Du hast ein pleitegegangenes Casino geerbt: einen Raum mit drei Automaten und ein Berg Schulden. Gäste kommen von allein. Baue aus, stelle den Hausvorteil ein und zahle die Schulden ab. Dein nächstes Ziel steht immer oben. Alles ist Spielgeld.',
   ja: 'Aufschließen',
 });
 zeichnen();

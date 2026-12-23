@@ -129,6 +129,8 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-
 .menge [aria-pressed=true] { background: var(--flaeche); color: var(--messing); }
 h2 small { font-size: .9rem; font-weight: 400; color: var(--leise); }
 #spielTitel { margin-bottom: 10px; }
+.zufrieden { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 10px 0; } .zufrieden i { background: var(--gut); } .zufrieden b { font-size: 1.4rem; color: var(--gut); }
+#zufriedenRat { margin-top: 10px; font-size: .92rem; }
 .spielknoepfe { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .filz { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: #0f5a38; border: 3px solid #5a2c18; }
 .hand > div { display: flex; flex-wrap: wrap; gap: 6px; min-height: 68px; }

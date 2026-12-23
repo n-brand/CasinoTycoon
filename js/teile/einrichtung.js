@@ -20,11 +20,13 @@ function zylinder(par, ro, ru, h, farbe, x, y, z, seg = 16) {
 
 // Farben je Zimmer: Teppich, Muster, Rauten, Wand dunkel, Wand hell
 const FARBEN = {
-  hinterzimmer: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
-  bar: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
-  saal: ['#14264f', '#d4a640', '#7a1a2a', '#1b2036', '#2f3a5e'],
-  highroller: ['#241430', '#b070e0', '#0f6a7a', '#15101c', '#33204a'],
-  penthouse: ['#d9cdb4', '#a07a30', '#7d2a34', '#5d5140', '#8f7f64'],
+  automaten: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
+  blackjack: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
+  bar: ['#5a3418', '#e0a860', '#23404a', '#2c1c14', '#6a4426'],
+  toiletten: ['#b9cdd0', '#8fb0b6', '#5f8f9a', '#6f9aa2', '#a9c6ca'],
+  roulette: ['#14264f', '#d4a640', '#7a1a2a', '#1b2036', '#2f3a5e'],
+  crash: ['#241430', '#b070e0', '#0f6a7a', '#15101c', '#33204a'],
+  poker: ['#d9cdb4', '#a07a30', '#7d2a34', '#5d5140', '#8f7f64'],
 };
 
 const teppich = ([grund, muster, raute]) => (c, w, h) => {
@@ -170,7 +172,28 @@ function pokerTisch() {
   sitze.forEach(([x, z], i) => { karten(g, x * 0.62, z * 0.52, 0.91); stapel(g, x * 0.62 + 0.24, z * 0.52, 0.9, [0xc21d2b, 0x2266cc, 0x17181c, 0x6a2bb0, 0xd4a640][i], 3 + i); });
   return { g, sitze, croupier: [0, -1.25] };
 }
-const TISCHE = { blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
+function barTheke() {
+  const g = new THREE.Group();
+  kiste(g, 3.6, 1.05, 0.7, HOLZ, 0, 0.525, 0);
+  kiste(g, 3.8, 0.07, 0.9, GOLD, 0, 1.08, 0);
+  for (const x of [-1.2, 0, 1.2]) kiste(g, 1.0, 0.7, 0.03, 0x7a3f22, x, 0.52, 0.36);
+  // Zapfhahn und Regal mit Flaschen hinter dem Barkeeper
+  zylinder(g, 0.05, 0.06, 0.4, GOLD, 0.35, 1.3, -0.1);
+  kiste(g, 0.5, 0.08, 0.08, GOLD, 0.35, 1.5, -0.1);
+  kiste(g, 3.4, 1.9, 0.12, 0x3a2012, 0, 0.95, -1.35);
+  for (const y of [1.1, 1.55]) {
+    kiste(g, 3.3, 0.05, 0.3, GOLD, 0, y, -1.2);
+    for (let k = 0; k < 11; k++) {
+      const farbe = [0x3a7a3a, 0xa05a20, 0xd0c070, 0x8a1a2a, 0xe0e0e0, 0x2f6f9a][(k + (y > 1.2 ? 2 : 0)) % 6];
+      zylinder(g, 0.05, 0.05, 0.22, farbe, -1.45 + k * 0.29, y + 0.13, -1.2, 8);
+      zylinder(g, 0.02, 0.03, 0.1, farbe, -1.45 + k * 0.29, y + 0.28, -1.2, 8);
+    }
+  }
+  const sitze = [-1.35, -0.45, 0.45, 1.35].map((x) => [x, 1.0]);
+  sitze.forEach(([x], i) => { zylinder(g, 0.05, 0.04, 0.16, [0xe8b24a, 0x8a1a2a, 0xf3e8cf, 0xd9694f][i], x, 1.2, 0.18, 10); });
+  return { g, sitze, croupier: [-0.4, -0.72] };
+}
+const TISCHE = { bar: barTheke, blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
 const tischVorlagen = {};
 export function tischBauen(art) {
   if (!tischVorlagen[art]) {
@@ -180,4 +203,37 @@ export function tischBauen(art) {
   const v = tischVorlagen[art], g = v.fest.clone(), dreht = v.dreht?.clone();
   if (dreht) { dreht.position.copy(v.ort); g.add(dreht); }
   return { g, dreht, sitze: v.sitze, croupier: v.croupier };
+}
+
+// ---- Toiletten ----
+const TUERFARBE = 0x3f7f8c;
+let kabinenVorlage;
+// Kabine mit der Tür nach +z, oben offen. lampe zeigt frei (grün) oder besetzt (rot).
+export function kabineBauen() {
+  if (!kabinenVorlage) {
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) kiste(g, 0.05, 2.1, 1.5, 0xe8efee, s * 0.65, 1.05, 0);
+    kiste(g, 1.0, 1.85, 0.05, TUERFARBE, 0, 1.12, 0.74);
+    for (const s of [-1, 1]) kiste(g, 0.16, 2.1, 0.06, 0xe8efee, s * 0.58, 1.05, 0.74);
+    kiste(g, 0.05, 0.16, 0.05, 0xd8dde4, 0.36, 1.05, 0.79);
+    zylinder(g, 0.2, 0.15, 0.4, 0xffffff, 0, 0.2, -0.3, 20);
+    kiste(g, 0.42, 0.4, 0.18, 0xffffff, 0, 0.6, -0.6);
+    zylinder(g, 0.22, 0.22, 0.04, 0xdfe6e6, 0, 0.42, -0.3, 20);
+    kabinenVorlage = zusammenfassen(g);
+  }
+  const g = kabinenVorlage.clone(), lampe = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 8), new THREE.MeshBasicMaterial({ color: 0x4fd06a }));
+  lampe.position.set(0, 2.2, 0.74);
+  g.add(lampe);
+  return { g, lampe };
+}
+export function waschtischBauen() {
+  const g = new THREE.Group();
+  kiste(g, 3.2, 0.12, 0.6, 0xf2f4f2, 0, 0.88, 0);
+  kiste(g, 3.0, 0.8, 0.45, TUERFARBE, 0, 0.42, 0);
+  for (const x of [-1, 0, 1]) {
+    zylinder(g, 0.2, 0.14, 0.08, 0xc9d6d8, x, 0.95, 0.02, 20);
+    zylinder(g, 0.02, 0.02, 0.22, 0xd8dde4, x, 1.05, -0.2, 8);
+    kiste(g, 0.04, 0.03, 0.16, 0xd8dde4, x, 1.15, -0.13);
+  }
+  return zusammenfassen(g);
 }

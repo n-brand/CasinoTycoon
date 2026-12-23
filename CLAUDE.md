@@ -27,6 +27,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
 - Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Stufe bringt mehr als die vorige.
-- Zielzeiten der Zimmer 2 bis 5 für gutes Spiel: ungefähr 8, 18, 33 und 51 Minuten (`npm run simulation`, ein Test prüft es).
+- Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar) oder `service` (Toiletten: keine Einnahmen, heben Zufriedenheit, Einsätze und Trinkgeld).
+- Zielzeiten der Zimmer 2 bis 7 für gutes Spiel: ungefähr 8, 11, 21, 28, 35 und 49 Minuten (`npm run simulation`, ein Test prüft es).
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.
 - 3D-Teile dürfen aus Batverse kopiert werden. In Batverse selbst nichts ändern.

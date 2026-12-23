@@ -42,7 +42,7 @@
         <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen dreht die Ansicht</span></div>
       </section>
 
-      <section class="karte vorteil">
+      <section class="karte vorteil" id="vorteilKarte">
         <label for="hausvorteil"><h2>Hausvorteil <small id="vorteilZimmer"></small></h2><output id="vorteilWert" for="hausvorteil"></output></label>
         <input id="hausvorteil" type="range" min="2" max="15" step="1">
         <dl>
@@ -50,6 +50,16 @@
           <div><dt>Ein Gast bleibt etwa</dt><dd id="vorteilBleibt"></dd></div>
         </dl>
         <p id="vorteilRat"></p>
+      </section>
+
+      <section class="karte" id="zufriedenKarte" hidden>
+        <h2>Zufriedenheit im ganzen Haus</h2>
+        <div class="zufrieden"><div class="balken" id="zufriedenBalken"><i></i></div><b id="zufriedenWert"></b></div>
+        <dl>
+          <div><dt>Gäste setzen in den Spielzimmern</dt><dd id="zufriedenEinsatz"></dd></div>
+          <div><dt>Trinkgeld an der Bar</dt><dd id="zufriedenTrinkgeld"></dd></div>
+        </dl>
+        <p id="zufriedenRat"></p>
       </section>
     </div>
 
@@ -65,6 +75,8 @@
 
       <section class="karte" role="tabpanel" id="feld-spielen" aria-labelledby="reiter-spielen" hidden>
         <h2 id="spielTitel"></h2>
+        <p id="keinSpiel" hidden>Hier gibt es nichts zu spielen. Wähle oben ein Spielzimmer.</p>
+        <div id="spielbereich">
         <div id="spielfeld"></div>
         <p class="ergebnis" id="ergebnis" aria-live="polite"></p>
         <div class="einsaetze" id="einsaetze" role="group" aria-label="Einsatz"></div>
@@ -74,6 +86,7 @@
         <h3>Gewinne und echte Chancen</h3>
         <p class="hinweis" id="spielHinweis"></p>
         <table id="gewinntabelle"><thead><tr><th></th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
+        </div>
       </section>
 
       <section class="karte" role="tabpanel" id="feld-statistik" aria-labelledby="reiter-statistik" hidden>

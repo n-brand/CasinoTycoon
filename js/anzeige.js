@@ -1,6 +1,6 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE } from './balance.js';
+import { ZIMMER, AUSBAU, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, ZUFRIEDENHEIT } from './balance.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
@@ -114,7 +114,7 @@ function zimmerZeichnen(s) {
     el.className = da ? '' : naechstes && s.kasse >= z.preis ? 'kaufbar' : 'zu';
     el.disabled = !da && !(naechstes && s.kasse >= z.preis);
     setzen(el.firstElementChild, da || naechstes ? z.name : 'Gesperrt');
-    setzen(el.lastElementChild, da ? `${zahl(sp.einnahmenProSekunde(s, i), 1)} $ pro Sekunde` : naechstes ? `Freischalten: ${geld(z.preis)}` : 'Erst das Zimmer davor');
+    setzen(el.lastElementChild, da ? z.art === 'service' ? `Zufriedenheit ${prozent(sp.zufriedenheit(s), 0)}` : `${zahl(sp.einnahmenProSekunde(s, i), 1)} $ pro Sekunde` : naechstes ? `Freischalten: ${geld(z.preis)}` : 'Erst das Zimmer davor');
   });
 }
 
@@ -138,7 +138,7 @@ function zielZeichnen(s) {
   } else if (z.art === 'zimmer') {
     setzen($('zielNummer'), `Zimmer ${z.nummer} von ${ZIMMER.length}`);
     setzen($('zielName'), `Schalte frei: ${z.zimmer.name}, ${geld(z.betrag)}`);
-    setzen($('zielInfo'), `Dazu gibt es ${z.zimmer.artikel} ${z.zimmer.einheit} gratis, der sofort Geld verdient.`);
+    setzen($('zielInfo'), `Dazu gibt es ${z.zimmer.artikel} ${z.zimmer.einheit.replace(/Automat$/, 'Automaten')} gratis. ${{ spiel: 'Bringt sofort Geld.', verkauf: 'Verkauft sofort Getränke.', service: 'Bringt keine Einnahmen, aber zufriedene Gäste setzen mehr und geben Trinkgeld.' }[z.zimmer.art]}`);
     setzen(knopf, s.kasse >= z.betrag ? 'Freischalten' : `Noch ${kosten(z.betrag - s.kasse)}`);
     knopf.disabled = s.kasse < z.betrag;
   } else if (z.art === 'rivale') {
@@ -162,10 +162,24 @@ function zielZeichnen(s) {
   }
 }
 
+function zufriedenZeichnen(s) {
+  const wert = sp.zufriedenheit(s), wc = s.zimmer[sp.nummer('toiletten')];
+  balken($('zufriedenBalken'), wert);
+  setzen($('zufriedenWert'), prozent(wert, 0));
+  setzen($('zufriedenEinsatz'), `+${zahl(sp.mehrEinsatz(s) * 100)} %`);
+  setzen($('zufriedenTrinkgeld'), `${zahl(sp.trinkgeld(s) * 100)} % vom Preis`);
+  setzen($('zufriedenRat'), !wc ? 'Noch gibt es keine Toiletten. Mit ihnen werden Gäste zufrieden, setzen mehr und geben Trinkgeld.'
+    : wert < 1 ? 'Zu wenig Kabinen für alle Gäste im Haus. Mehr Kabinen oder schnellere Reinigung heben die Zufriedenheit.'
+      : 'Genug Kabinen für alle. Mehr bringt jetzt nur eine bessere Ausstattung.');
+}
+
 function vorteilZeichnen(s) {
   const i = s.aktuell, z = s.zimmer[i], regler = $('hausvorteil'), max = String(Math.round(sp.maxHausvorteil(s) * 100)), wert = String(Math.round(z.hausvorteil * 100));
   if (regler.max !== max) regler.max = max;
   if (regler.value !== wert) regler.value = wert;
+  $('vorteilKarte').hidden = !sp.istSpiel(i);
+  $('zufriedenKarte').hidden = sp.istSpiel(i);
+  if (!sp.istSpiel(i)) return zufriedenZeichnen(s);
   setzen($('vorteilZimmer'), ZIMMER[i].name);
   setzen($('vorteilWert'), `${wert} %`);
   const e = sp.einsatz(s, i);
@@ -182,15 +196,20 @@ function vorteilZeichnen(s) {
 // Was der Kauf bewirkt, immer mit jetzigem und neuem Wert
 function wirkungText(s, i, id, anzahl) {
   const z = s.zimmer[i], d = ZIMMER[i];
+  if (id === 'einheit' && d.art === 'service') return `Reicht für ${zahl(ZUFRIEDENHEIT.gaesteJeKabine * sp.wirkung('personal', z.stufen.personal))} Gäste mehr im Haus`;
   if (id === 'einheit') return d.sitze === 1 ? '1 Gast mehr gleichzeitig' : `${d.sitze} Gäste mehr gleichzeitig`;
   if (id === 'vergroessern') return `Platz für ${d.plaetze[z.groesse]} → ${d.plaetze[z.groesse + 1]} ${d.mehrzahl}`;
   const alt = z.stufen[id], neu = alt + anzahl, mal = (n) => sp.wirkung(id, n);
   if (id === 'einsatz') {
     const sprung = Math.floor(neu / AUSBAU.einsatz.sprungAlle) > Math.floor(alt / AUSBAU.einsatz.sprungAlle);
-    return `Gäste setzen ${geld(sp.einsatz(s, i))} → ${geld(sp.einsatz(s, i, neu))}${sprung ? ', mit Verdopplung' : ''}`;
+    return `${d.art === 'verkauf' ? 'Ein Getränk kostet' : 'Gäste setzen'} ${geld(sp.einsatz(s, i))} → ${geld(sp.einsatz(s, i, neu))}${sprung ? ', mit Verdopplung' : ''}`;
   }
   const plus = (n) => `${zahl((mal(n) - 1) * 100)} %`;
-  if (id === 'personal') return `Eine Runde dauert ${dauer(d.dauer / mal(alt))} → ${dauer(d.dauer / mal(neu))}`;
+  if (d.art === 'service') {
+    if (id === 'personal') return `Eine Kabine reicht für ${zahl(ZUFRIEDENHEIT.gaesteJeKabine * mal(alt))} → ${zahl(ZUFRIEDENHEIT.gaesteJeKabine * mal(neu))} Gäste`;
+    return `Gäste setzen mehr: +${zahl(sp.mehrEinsatz(s, alt) * 100)} % → +${zahl(sp.mehrEinsatz(s, neu) * 100)} %`;
+  }
+  if (id === 'personal') return `${d.art === 'verkauf' ? 'Ein Getränk' : 'Eine Runde'} dauert ${dauer(d.dauer / mal(alt))} → ${dauer(d.dauer / mal(neu))}`;
   return id === 'werbung' ? `Mehr Gäste: +${plus(alt)} → +${plus(neu)}` : `Gäste bleiben länger: +${plus(alt)} → +${plus(neu)}`;
 }
 
@@ -200,11 +219,17 @@ function ausbauZeichnen(s) {
   for (const m of mengenKnoepfe) m.el.setAttribute('aria-pressed', m.wert === menge);
   for (const id of KAEUFE) {
     const zeile = kaufzeilen[id], sperre = sp.sperre(s, i, id), a = sp.angebot(s, i, id, menge), stufen = sp.STUFEN.includes(id);
+    zeile.knopf.parentElement.hidden = stufen && !(id in d.stufen);
+    if (zeile.knopf.parentElement.hidden) continue;
     if (id === 'einheit') {
-      const bild = d.spiel === 'automat' || d.spiel === 'crash' ? 'automaten' : 'tisch';
+      const bild = { automat: 'automaten', crash: 'automaten', bar: 'getraenke', wc: 'kabine' }[d.spiel] ?? 'tisch';
       if (zeile.bild.dataset.bild !== bild) { zeile.bild.dataset.bild = bild; zeile.bild.innerHTML = VERBESSERUNGSBILD[bild]; }
     }
-    const name = id === 'einheit' ? `${d.einheit} kaufen` : id === 'vergroessern' ? 'Zimmer vergrössern' : AUSBAU[id].name;
+    const name = id === 'einheit' ? `${d.einheit} kaufen` : id === 'vergroessern' ? 'Zimmer vergrössern' : d.stufen[id];
+    if (id === 'getraenke') {
+      const bild = d.art === 'service' ? 'kabine' : 'getraenke';
+      if (zeile.bild.dataset.bild !== bild) { zeile.bild.dataset.bild = bild; zeile.bild.innerHTML = VERBESSERUNGSBILD[bild]; }
+    }
     setzen(zeile.name, name);
     setzen(zeile.text, sperre === 'platz' ? 'Kein Platz mehr, vergrössere zuerst das Zimmer' : sperre === 'max' ? 'Fertig ausgebaut' : wirkungText(s, i, id, a.anzahl));
     let stufe = id === 'einheit' ? `${z.einheiten} von ${sp.plaetze(s, i)} Plätzen belegt` : `Stufe ${id === 'vergroessern' ? z.groesse + 1 : z.stufen[id]}`;
@@ -219,6 +244,12 @@ function ausbauZeichnen(s) {
 
 function spielenZeichnen(s) {
   const i = s.offen.betrag ? s.offen.zimmer : s.aktuell; // eine laufende Runde bleibt, auch wenn man das Zimmer wechselt
+  $('spielbereich').hidden = !sp.istSpiel(i);
+  $('keinSpiel').hidden = sp.istSpiel(i);
+  if (!sp.istSpiel(i)) {
+    spielZimmer = -1;
+    return setzen($('spielTitel'), ZIMMER[i].name);
+  }
   if (spielZimmer !== i || !spiel) {
     spielZimmer = i;
     spiel = spielBauen(ZIMMER[i].spiel, {
@@ -252,6 +283,7 @@ function statistikZeichnen(s) {
     + zeile('Eingesetzt', (q) => geld(q.eingesetzt)) + zeile('Ausgezahlt', (q) => geld(q.ausgezahlt)) + zeile('Höchster Gewinn', (q) => geld(q.hoechster));
   $('zahlen').innerHTML = [
     ['Verdient insgesamt', geld(st.verdient)], ['davon während du weg warst', geld(st.offline)], ['Besucher', zahl(st.besucher)],
+    ...(st.getraenke ? [['Verkaufte Getränke', zahl(st.getraenke)], ['Trinkgeld an der Bar', geld(st.trinkgeld)]] : []),
     ...(st.cheats ? [['Geld aus Cheats', geld(st.cheats)]] : []),
     ['Gegangen, genug gespielt', zahl(st.gegangen.genug)], ['Gegangen, kein Platz frei', zahl(st.gegangen.voll)], ['Gespielte Zeit', dauer(s.zeit)],
     ...(st.siegZeit ? [['Spielhalle besiegt nach', dauer(st.siegZeit)]] : []),

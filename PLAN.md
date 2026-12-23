@@ -1,8 +1,8 @@
 # Plan
 
-## Fertig: fünf Zimmer
+## Fertig: sieben Zimmer
 
-Hinterzimmer (Automaten), Bar (Blackjack), Saal (Roulette), Highroller (Crash), Penthouse (Poker). Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Toiletten (Zufriedenheit statt Einnahmen), Crash, Poker. Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -11,7 +11,7 @@ Hinterzimmer (Automaten), Bar (Blackjack), Saal (Roulette), Highroller (Crash), 
 
 ## Ideen
 
-- Mines als zweites Spiel im Highroller, Poker gegen Figuren im Penthouse
+- Mines als zweites Spiel im Crash-Zimmer, Poker gegen Figuren
 - Eigener Rivale je Zimmer
 - Neustart mit dauerhaftem Bonus für den Endlosmodus
 
