@@ -49,7 +49,7 @@ export const istSpiel = (i) => ZIMMER[i].art === 'spiel';
 
 // ---- Wirkungen fürs ganze Haus: Toiletten, Eingang, Parkplatz ----
 const WC = nummer('toiletten'), EINGANG = nummer('eingang'), PARK = nummer('parkplatz');
-const plaetzeImHaus = (s) => s.zimmer.reduce((summe, _, i) => summe + (ZIMMER[i].art === 'service' || i === PARK ? 0 : sitze(s, i)), 0);
+export const plaetzeImHaus = (s) => s.zimmer.reduce((summe, _, i) => summe + (ZIMMER[i].art === 'service' || i === PARK ? 0 : sitze(s, i)), 0);
 const reicht = (s, i, jeEinheit) => (s.zimmer[i]
   ? Math.min(1, (s.zimmer[i].einheiten * jeEinheit * mehr('personal', s.zimmer[i].stufen.personal)) / plaetzeImHaus(s)) : 0);
 export const sicherheit = (s) => reicht(s, EINGANG, SICHERHEIT.gaesteJeKontrolle);

@@ -26,7 +26,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Verluste klingen nie wie Gewinne, auch nicht, wenn höchstens der Einsatz zurückkommt.
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
-- Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Stufe bringt mehr als die vorige.
+- Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Die Wirkung steht immer da, auch bei „Max.“. Jede Stufe bringt mehr als die vorige.
 - Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar, Parkplatz) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 - Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
 - Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).

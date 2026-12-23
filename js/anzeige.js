@@ -192,7 +192,8 @@ function infoZeichnen(s) {
   balken($('zufriedenBalken'), k.wert);
   setzen($('zufriedenWert'), prozent(k.wert, 0));
   k.zeilen.forEach(([name, wert], n) => { setzen($(`infoName${n + 1}`), name); setzen($(`infoWert${n + 1}`), wert); });
-  setzen($('zufriedenRat'), k.wert < 1 ? k.wenig : k.genug);
+  const fertig = KAEUFE.every((kauf) => sp.sperre(s, s.aktuell, kauf) === 'max');
+  setzen($('zufriedenRat'), k.wert < 1 ? k.wenig : fertig ? 'Alles voll ausgebaut, mehr geht nicht.' : k.genug);
 }
 
 function vorteilZeichnen(s) {
@@ -215,26 +216,31 @@ function vorteilZeichnen(s) {
         : `Mehr Hausvorteil bringt mehr je Runde, aber Gäste gehen früher. Möglich sind ${HAUSVORTEIL.min * 100} bis ${max} %.`);
 }
 
-// Was der Kauf bewirkt, immer mit jetzigem und neuem Wert
+// Was jede Verbesserung bringt: der jetzige Wert und, wenn noch etwas zu kaufen ist (anzahl > 0), der neue.
 const jeEinheit = (id) => (id === 'eingang' ? SICHERHEIT.gaesteJeKontrolle : ZUFRIEDENHEIT.gaesteJeKabine);
 function wirkungText(s, i, id, anzahl) {
-  const z = s.zimmer[i], d = ZIMMER[i];
-  if (id === 'einheit' && d.art === 'service') return `Reicht für ${zahl(jeEinheit(d.id) * sp.wirkung('personal', z.stufen.personal))} Gäste mehr im Haus`;
-  if (id === 'einheit') return d.sitze === 1 ? '1 Gast mehr gleichzeitig' : `${d.sitze} Gäste mehr gleichzeitig`;
-  if (id === 'vergroessern') return `Platz für ${d.plaetze[z.groesse]} → ${d.plaetze[z.groesse + 1]} ${d.mehrzahl}`;
-  const alt = z.stufen[id], neu = alt + anzahl, mal = (n) => sp.wirkung(id, n);
+  const z = s.zimmer[i], d = ZIMMER[i], alt = z.stufen[id], neu = alt + anzahl;
+  const werte = (text, a = alt, b = neu) => (anzahl ? `${text(a)} → ${text(b)}` : text(a));
+  if (id === 'einheit') {
+    const n = z.einheiten, wort = (x) => (x === 1 ? d.einheit : d.mehrzahl);
+    if (d.art !== 'service') return `Plätze für ${werte((x) => zahl(x * d.sitze), n, n + anzahl)} Gäste gleichzeitig`.replace('Gäste', d.id === 'parkplatz' ? 'Autos' : 'Gäste');
+    const je = jeEinheit(d.id) * sp.wirkung('personal', z.stufen.personal);
+    return `${n} ${wort(n)} ${n === 1 ? 'reicht' : 'reichen'} für ${werte((x) => zahl(x * je), n, n + anzahl)} Gäste, im Haus sind ${zahl(sp.plaetzeImHaus(s))} Plätze`;
+  }
+  if (id === 'vergroessern') return `Platz für ${werte((g) => d.plaetze[g], z.groesse, z.groesse + anzahl)} ${d.mehrzahl}`;
+  const mal = (n) => sp.wirkung(id, n), plus = (n) => `+${zahl((mal(n) - 1) * 100)} %`;
   if (id === 'einsatz') {
     const sprung = Math.floor(neu / AUSBAU.einsatz.sprungAlle) > Math.floor(alt / AUSBAU.einsatz.sprungAlle);
-    return `${d.art === 'verkauf' ? (d.id === 'parkplatz' ? 'Parken kostet' : 'Ein Getränk kostet') : 'Gäste setzen'} ${geld(sp.einsatz(s, i))} → ${geld(sp.einsatz(s, i, neu))}${sprung ? ', mit Verdopplung' : ''}`;
+    return `${{ bar: 'Ein Getränk kostet', parkplatz: 'Parken kostet' }[d.id] ?? 'Gäste setzen'} ${werte((n) => geld(sp.einsatz(s, i, n)))}${sprung ? ', mit Verdopplung' : ''}`;
   }
-  const plus = (n) => `${zahl((mal(n) - 1) * 100)} %`;
   if (d.art === 'service') {
-    if (id === 'personal') return `Eine ${d.einheit} reicht für ${zahl(jeEinheit(d.id) * mal(alt))} → ${zahl(jeEinheit(d.id) * mal(neu))} Gäste`;
-    if (d.id === 'eingang') return `VIPs unter den Gästen: ${zahl(sp.vipAnteil(s, alt) * 100, 1)} % → ${zahl(sp.vipAnteil(s, neu) * 100, 1)} %`;
-    return `Gäste setzen mehr: +${zahl(sp.mehrEinsatz(s, alt) * 100)} % → +${zahl(sp.mehrEinsatz(s, neu) * 100)} %`;
+    if (id === 'personal') return `Eine ${d.einheit} reicht für ${werte((n) => zahl(jeEinheit(d.id) * mal(n)))} Gäste`;
+    if (d.id === 'eingang') return `VIPs unter den Gästen: ${werte((n) => `${zahl(sp.vipAnteil(s, n) * 100, 1)} %`)}, sie setzen ${SICHERHEIT.vipEinsatz}-mal so viel`;
+    return `Einsätze in allen Spielzimmern: ${werte((n) => `+${zahl(sp.mehrEinsatz(s, n) * 100)} %`)}, Trinkgeld an der Bar: ${werte((n) => `${zahl(sp.mehrEinsatz(s, n) * ZUFRIEDENHEIT.trinkgeld * 100)} %`)}`;
   }
-  if (id === 'personal') return `${{ bar: 'Ein Getränk', parkplatz: 'Parken' }[d.id] ?? 'Eine Runde'} dauert ${dauer(d.dauer / mal(alt))} → ${dauer(d.dauer / mal(neu))}`;
-  return id === 'werbung' ? `Mehr Gäste: +${plus(alt)} → +${plus(neu)}` : `Gäste bleiben länger: +${plus(alt)} → +${plus(neu)}`;
+  if (id === 'personal') return `${{ bar: 'Ein Getränk', parkplatz: 'Parken' }[d.id] ?? 'Eine Runde'} dauert ${werte((n) => dauer(d.dauer / mal(n)))} statt ${dauer(d.dauer)}`;
+  if (id === 'werbung') return `Mehr ${d.id === 'parkplatz' ? 'Autos' : 'Gäste'}: ${werte(plus)}`;
+  return `Gäste bleiben länger: ${werte(plus)}`;
 }
 
 function ausbauZeichnen(s) {
@@ -255,9 +261,10 @@ function ausbauZeichnen(s) {
       if (zeile.bild.dataset.bild !== bild) { zeile.bild.dataset.bild = bild; zeile.bild.innerHTML = VERBESSERUNGSBILD[bild]; }
     }
     setzen(zeile.name, name);
-    setzen(zeile.text, sperre === 'platz' ? 'Kein Platz mehr, vergrössere zuerst das Zimmer' : sperre === 'max' ? 'Fertig ausgebaut' : wirkungText(s, i, id, a.anzahl));
+    setzen(zeile.text, wirkungText(s, i, id, a?.anzahl ?? 0));
     let stufe = id === 'einheit' ? `${z.einheiten} von ${sp.plaetze(s, i)} Plätzen belegt` : `Stufe ${id === 'vergroessern' ? z.groesse + 1 : z.stufen[id]}`;
-    if (sperre === 'max') stufe = 'Max.';
+    if (sperre === 'max') stufe = ''; // „Max.“ steht schon auf dem Knopf
+    else if (sperre === 'platz') stufe += ', vergrössere zuerst das Zimmer';
     else if (id === 'einsatz') stufe += `, Verdopplung bei Stufe ${(Math.floor(z.stufen.einsatz / AUSBAU.einsatz.sprungAlle) + 1) * AUSBAU.einsatz.sprungAlle}`;
     setzen(zeile.stufe, stufe);
     setzen(zeile.knopf, sperre === 'max' ? 'Max.' : sperre ? 'Voll' : `${stufen && a.anzahl > 1 ? `${a.anzahl}× ` : ''}${geld(a.preis)}`);
