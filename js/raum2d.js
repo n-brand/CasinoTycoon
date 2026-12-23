@@ -1,24 +1,25 @@
 // Das Hinterzimmer in 2D: für Browser ohne 3D und unter /?2d. Gleiche Schnittstelle wie halle.js.
 import * as sp from './spiel.js';
-import { SYMBOLE } from './balance.js';
+import { SYMBOLE, ZIMMER } from './balance.js';
+import { zahl } from './zahlen.js';
 import { WALZENBILD, VERBESSERUNGSBILD, gastBild } from './symbole.js';
 
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-const zahl = (n, stellen = 0) => n.toLocaleString('de-CH', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 const setzen = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
 export function raum2dBauen(behaelter) {
   behaelter.classList.add('flach');
-  behaelter.innerHTML = '<div class="wand"><div class="schild">Hinterzimmer</div><div class="regal"></div><div class="team"></div></div><div class="boden"></div><div class="warteschlange"></div>';
+  behaelter.innerHTML = '<div class="wand"><div class="schild"></div><div class="regal"></div><div class="team"></div></div><div class="boden"></div><div class="warteschlange"></div>';
   const [schild, regal, team, boden, schlange] = ['schild', 'regal', 'team', 'boden', 'warteschlange'].map((k) => behaelter.querySelector(`.${k}`));
   const plaetze = [];
+  let raum = -1;
 
   function platzAnlegen() {
     const el = document.createElement('div');
     el.className = 'platz';
-    el.innerHTML = '<div class="geraet"><div class="fensterchen"><i></i><i></i><i></i></div></div><div class="gast"></div><span class="bilanz"></span>';
+    el.innerHTML = `<div class="geraet">${ZIMMER[raum].spiel === 'automat' ? '<div class="fensterchen"><i></i><i></i><i></i></div>' : '<div class="kurz"></div>'}</div><div class="gast"></div><span class="bilanz"></span>`;
     boden.append(el);
-    const platz = { el, gast: el.querySelector('.gast'), bilanz: el.querySelector('.bilanz'), bilder: [...el.querySelectorAll('i')], gastId: null };
+    const platz = { el, gast: el.querySelector('.gast'), bilanz: el.querySelector('.bilanz'), bilder: [...el.querySelectorAll('i')], kurz: el.querySelector('.kurz'), gastId: null };
     platz.bilder.forEach((b) => { b.innerHTML = WALZENBILD[SYMBOLE[Math.floor(Math.random() * SYMBOLE.length)].id]; });
     plaetze.push(platz);
   }
@@ -28,9 +29,16 @@ export function raum2dBauen(behaelter) {
     eigenerAutomat() {},
     eigeneRunde() {},
     zeichnen(s) {
-      while (plaetze.length < sp.automaten(s)) platzAnlegen();
-      while (plaetze.length > sp.automaten(s)) plaetze.pop().el.remove();
-      const amPlatz = new Map(s.gaeste.filter((g) => g.platz >= 0).map((g) => [g.platz, g]));
+      const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);
+      if (raum !== s.aktuell) {
+        raum = s.aktuell;
+        boden.replaceChildren();
+        plaetze.length = 0;
+        schild.textContent = ZIMMER[raum].name;
+      }
+      while (plaetze.length < n) platzAnlegen();
+      while (plaetze.length > n) plaetze.pop().el.remove();
+      const amPlatz = new Map(z.gaeste.filter((g) => g.platz >= 0).map((g) => [g.platz, g]));
       plaetze.forEach((p, i) => {
         const g = amPlatz.get(i);
         if (p.gastId !== (g?.id ?? null)) {
@@ -41,20 +49,21 @@ export function raum2dBauen(behaelter) {
         setzen(p.bilanz, g ? `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
         p.bilanz.classList.toggle('plus', !!g && g.bilanz > 0);
       });
-      const wartend = s.gaeste.filter((g) => g.platz < 0), ids = wartend.map((g) => g.id).join();
+      const wartend = z.gaeste.filter((g) => g.platz < 0), ids = wartend.map((g) => g.id).join();
       if (schlange.dataset.ids !== ids) {
         schlange.dataset.ids = ids;
         schlange.innerHTML = wartend.map((g) => gastBild(g.id)).join('');
       }
-      schild.style.setProperty('--licht', s.stufen.werbung / 10);
-      if (regal.childElementCount !== s.stufen.getraenke) regal.innerHTML = '<i></i>'.repeat(s.stufen.getraenke);
-      if (team.childElementCount !== s.stufen.personal) team.innerHTML = `<b>${VERBESSERUNGSBILD.personal}</b>`.repeat(s.stufen.personal);
+      schild.style.setProperty('--licht', z.stufen.werbung / 15);
+      if (regal.childElementCount !== z.stufen.getraenke) regal.innerHTML = '<i></i>'.repeat(z.stufen.getraenke);
+      if (team.childElementCount !== z.stufen.personal) team.innerHTML = `<b>${VERBESSERUNGSBILD.personal}</b>`.repeat(z.stufen.personal);
     },
     ereignis(e) {
-      const p = e.art === 'runde' && plaetze[e.gast.platz];
+      const p = e.art === 'runde' && e.zimmer === raum && plaetze[e.gast.platz];
       if (!p) return;
-      e.walzen.forEach((id, i) => { p.bilder[i].innerHTML = WALZENBILD[id]; });
-      p.el.classList.toggle('gewinn', e.gewinn > 0);
+      e.ergebnis.walzen?.forEach((id, i) => { p.bilder[i].innerHTML = WALZENBILD[id]; });
+      if (p.kurz) p.kurz.textContent = e.ergebnis.kurz;
+      p.el.classList.toggle('gewinn', e.gewinn > e.einsatz);
       if (ruhig.matches) return;
       const plus = document.createElement('span');
       plus.className = 'plusGeld';

@@ -3,7 +3,7 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
-import { RATEN, RIVALE, OFFLINE } from './balance.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER } from './balance.js';
 import { raum2dBauen } from './raum2d.js';
 
 const SCHRITT = 0.1;
@@ -28,47 +28,62 @@ const raumBauen = await raumWaehlen();
 const zeichnen = () => anzeige.zeichnen(stand);
 const sichern = () => speichern(stand);
 
+function zimmerFreischalten() {
+  if (!sp.zimmerKaufen(stand)) return;
+  const z = ZIMMER[stand.aktuell];
+  ton('schulden');
+  anzeige.melden(`${z.name} ist offen. ${z.einheit} Nummer 1 steht schon da und verdient sofort Geld.`);
+  sichern();
+  zeichnen();
+}
+
 anzeige.aufbauen({
   neuZeichnen: zeichnen,
-  kaufen(id) {
-    if (!sp.kaufen(stand, id)) return;
+  kaufen(id, menge) {
+    if (!sp.kaufen(stand, stand.aktuell, id, menge)) return;
     ton('kauf');
     sichern();
     zeichnen();
   },
+  zimmer(i) {
+    if (i < stand.zimmer.length) stand.aktuell = i; else if (i === stand.zimmer.length) zimmerFreischalten();
+    zeichnen();
+  },
   hausvorteil(wert) {
-    sp.setzeHausvorteil(stand, wert);
+    sp.setzeHausvorteil(stand, stand.aktuell, wert);
     zeichnen();
   },
   zielKnopf() {
     const ziel = sp.naechstesZiel(stand);
-    if (ziel.art === 'rivale') {
+    if (ziel.art === 'zimmer') {
+      zimmerFreischalten();
+    } else if (ziel.art === 'rivale') {
       if (sp.freispieleStarten(stand)) ton('kauf');
     } else if (ziel.art === 'rate' && sp.rateZahlen(stand)) {
       ton('schulden');
       if (stand.raten < RATEN.length) anzeige.melden(`Rate ${stand.raten} bezahlt. ${ziel.belohnung}.`);
       else anzeige.fragen({
         titel: 'Schuldenfrei',
-        text: `Das Hinterzimmer gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Werde stärker als sie, dann wechseln alle zu dir.`,
+        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald du ${RIVALE.abZimmer} Zimmer hast, beginnt der Kampf um sie.`,
         ja: 'Los geht’s',
       });
     }
     sichern();
     zeichnen();
   },
-  async drehen(stufe) {
-    const ergebnis = sp.selbstSpielen(stand, stufe);
-    if (!ergebnis) return;
-    sichern();
-    ton('hebel');
-    ton('walzenAn');
-    const fertig = anzeige.walzenDrehen(ergebnis, () => ton('walze'));
-    zeichnen();
-    await fertig;
-    ton('walzenAus');
-    ton(gewinnKlang(ergebnis.gewinn, ergebnis.einsatz));
-    zeichnen();
+  einsetzen(i, stufe) {
+    const e = sp.einsetzen(stand, i, stufe);
+    if (e) sichern();
+    return e;
   },
+  abrechnen(faktor) {
+    const { betrag } = stand.offen, gewinn = sp.abrechnen(stand, faktor);
+    ton(gewinnKlang(gewinn, betrag));
+    sichern();
+    zeichnen();
+    return gewinn;
+  },
+  klang: ton,
   async zuruecksetzen() {
     const ja = await anzeige.fragen({
       titel: 'Alles zurücksetzen?',
@@ -117,20 +132,20 @@ function takt() {
     for (let i = 0; i < schritte; i++) {
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
-        if (e.art === 'runde' && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / sp.einsatz(stand));
+        if (e.art === 'runde' && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
         if (e.art === 'sieg') {
           ton('sieg');
           sichern();
           anzeige.fragen({
-            titel: 'Hinterzimmer geschafft',
-            text: `Alle Kunden kommen jetzt zu dir und die ${RIVALE.name} schließt. Ihre ${RIVALE.beuteAutomaten} Automaten stehen ab sofort bei dir. Die Bar im nächsten Stockwerk ist noch nicht gebaut.`,
+            titel: 'Spielhalle besiegt',
+            text: `Alle Kunden kommen jetzt zu dir und die ${RIVALE.name} schließt. Ab sofort setzen Gäste in allen Zimmern doppelt so viel.`,
             ja: 'Weiterspielen',
           });
         }
       }
     }
   }
-  if (anzeige.hatAtmosphaere()) atmosphaere(stand.gaeste.length);
+  if (anzeige.hatAtmosphaere()) atmosphaere(stand.zimmer[stand.aktuell].gaeste.length);
   if (!document.hidden) zeichnen();
 }
 

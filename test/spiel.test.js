@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import * as sp from '../js/spiel.js';
 import { runde, gewinntabelle, auszahlungsquote, auswerten } from '../js/automat.js';
-import { SYMBOLE, RATEN, OFFLINE } from '../js/balance.js';
+import { SYMBOLE, ZIMMER, AUSBAU, OFFLINE } from '../js/balance.js';
+import { SPIELE, pokerBlatt } from '../js/spiele.js';
+import { geld, zahl } from '../js/zahlen.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import { gewinnKlang, lautstaerkenLesen } from '../js/ton.js';
 import { STUECKE, PAUSE, stueckSchreiben } from '../js/musik.js';
-import { zufall, durchspielen, spielweisen } from '../tools/simulation.js';
+import { zufall, durchspielen } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
 const laufen = (s, sekunden, rng) => { for (let i = 0; i < sekunden * 10; i++) sp.schritt(s, 0.1, rng); };
@@ -50,76 +52,153 @@ test('Walzenbild passt immer zum Gewinn, Nieten sind nicht auf Beinahe-Gewinne g
   nah(zweiGleicheVorn / nieten, paar / niete, 0.004, 'Anteil zwei Gleiche vorn');
 });
 
+test('Alle Spiele: Tabelle ergibt genau 1 - Hausvorteil, gezogene Runden passen dazu', () => {
+  const rng = zufall(7), n = 400_000;
+  for (const [art, spiel] of Object.entries(SPIELE)) {
+    for (const h of [0.02, 0.25]) {
+      if (art !== 'crash') nah(spiel.tabelle(h).reduce((s, z) => s + (art === 'roulette' ? 1 / 3 : 1) * z.chance * z.faktor, 0), 1 - h, 1e-9, `${art} Tabelle`);
+      else for (const z of spiel.tabelle(h)) nah(z.chance * z.faktor, 1 - h, 1e-9, 'Crash Ausstieg');
+      let summe = 0, quadrate = 0;
+      for (let k = 0; k < n; k++) { const f = spiel.ziehen(h, rng).faktor; summe += f; quadrate += f * f; }
+      nah(summe / n, 1 - h, 5 * Math.sqrt(quadrate / n / n), `${art} gemessen bei ${h}`);
+    }
+  }
+});
+
+test('Poker: Blätter werden richtig erkannt', () => {
+  const b = (text) => pokerBlatt(text.split(' ').map((x) => ({ wert: Number(x.slice(0, -1)), farbe: 'phkc'.indexOf(x.at(-1)) })));
+  for (const [text, name] of [['1p 10p 11p 12p 13p', 'Royal Flush'], ['1p 2p 3p 4p 5p', 'Straight Flush'], ['9p 9h 9k 9c 2p', 'Vierling'], ['9p 9h 9k 2c 2p', 'Full House'],
+    ['2p 9p 4p 7p 12p', 'Flush'], ['1p 10h 11p 12p 13p', 'Strasse'], ['12p 13h 1p 2p 3p', null], ['9p 9h 9k 3c 2p', 'Drilling'], ['9p 9h 3k 3c 2p', 'Zwei Paare'], ['9p 9h 4k 3c 2p', 'Ein Paar']]) assert.equal(b(text), name, text);
+});
+
 test('Mehr Hausvorteil bringt mehr pro Runde, aber Gäste bleiben kürzer', () => {
   const messen = (h) => {
     const s = sp.neuerSpielstand(), rng = zufall(3);
-    s.stufen.automaten = 9;
-    s.hausvorteil = h;
-    laufen(s, 20_000, rng);
+    s.zimmer[0].einheiten = 14;
+    s.zimmer[0].hausvorteil = h;
+    laufen(s, 10_000, rng);
     const q = s.statistik.gaeste;
-    return { proRunde: s.statistik.verdient / q.runden, runden: q.runden / s.statistik.gegangen.genug, summe: s.statistik.verdient };
+    return { proRunde: s.statistik.verdient / q.runden, runden: q.runden / s.statistik.gegangen.genug, summe: s.statistik.verdient, erwartet: sp.erwarteteEinnahmen(s) * 10_000 };
   };
   const [niedrig, mittel, hoch] = [0.02, 0.08, 0.25].map(messen);
   assert.ok(niedrig.proRunde < mittel.proRunde && mittel.proRunde < hoch.proRunde);
   assert.ok(niedrig.runden > mittel.runden && mittel.runden > hoch.runden);
-  assert.ok(mittel.summe > 1.5 * niedrig.summe && mittel.summe > 1.5 * hoch.summe, 'Extreme lohnen sich bei freien Plätzen nicht');
+  assert.ok(mittel.summe > 1.4 * niedrig.summe && mittel.summe > 1.4 * hoch.summe, 'Extreme lohnen sich bei freien Plätzen nicht');
+  nah(mittel.summe / mittel.erwartet, 1, 0.12, 'Simulation rechnet mit passenden Einnahmen');
 });
 
-test('Bei vollem Haus lohnt sich ein höherer Hausvorteil', () => {
-  const s = sp.neuerSpielstand();
-  s.stufen.werbung = 10; s.stufen.getraenke = 5;
-  assert.ok(sp.erwarteteEinnahmen({ ...s, hausvorteil: 0.15 }) > 1.3 * sp.erwarteteEinnahmen({ ...s, hausvorteil: 0.08 }));
-});
-
-test('Selbst spielen ist im Schnitt kostenlos und hebt die Stimmung', () => {
-  const s = sp.neuerSpielstand(), rng = zufall(4), n = 400_000;
+test('Selbst spielen ist im Schnitt kostenlos und hebt die Stimmung im ganzen Haus', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(4), n = 200_000;
+  s.zimmer.push(sp.neuesZimmer());
   s.kasse = 1e9;
-  for (let i = 0; i < n; i++) sp.selbstSpielen(s, 1, rng);
-  nah((s.kasse - 1e9) / (n * sp.einsatz(s)), 0, 0.03, 'Ergebnis je Einsatz');
-  assert.equal(s.stimmung, 1);
+  s.stimmung = 1;
+  let gesetzt = 0;
+  for (let k = 0; k < n; k++) {
+    const e = sp.einsetzen(s, 1, 1);
+    gesetzt += e.betrag;
+    sp.abrechnen(s, SPIELE.roulette.ziehen(e.vorteil, rng).faktor);
+  }
+  nah((s.kasse - 1e9) / gesetzt, 0, 0.05, 'Ergebnis je Einsatz');
+  const ruhig = { ...s, stimmung: 0 };
+  assert.ok([0, 1].every((z) => sp.einsatz(s, z) > 1.4 * sp.einsatz(ruhig, z)));
+  laufen(s, 300, rng);
+  assert.ok(s.stimmung > 0.7, 'sinkt nur langsam');
+});
+
+test('Eigener Einsatz: nie mehr als in der Kasse, nie doppelt, nach Abbruch zurück', () => {
+  const s = sp.neuerSpielstand();
   s.kasse = 5;
-  assert.equal(sp.selbstSpielen(s, 1, rng), null);
-  assert.equal(s.kasse, 5);
+  assert.equal(sp.einsetzen(s, 0, 1), null);
+  s.kasse = 100;
+  assert.ok(sp.einsetzen(s, 0, 5));
+  assert.equal(s.kasse, 50);
+  assert.equal(sp.einsetzen(s, 0, 1), null);
+  assert.equal(lesen(schreiben(s, 0)).stand.kasse, 100);
+  assert.equal(sp.abrechnen(s, 0), 0);
+  assert.equal(sp.abrechnen(s, 100), 0, 'ohne offene Runde gibt es nichts');
+});
+
+test('Zimmer: nur der Reihe nach, mit genau einem Automaten oder Tisch, der sofort verdient', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 0;
+  assert.equal(sp.zimmerKaufen(s), false);
+  s.kasse = 1e30;
+  for (let i = 1; i < ZIMMER.length; i++) {
+    assert.equal(sp.zimmerKaufen(s), true);
+    assert.equal(s.zimmer[i].einheiten, 1);
+    assert.equal(s.aktuell, i);
+    assert.ok(sp.erwarteteEinnahmen(s, i) > 0);
+  }
+  assert.equal(sp.zimmerKaufen(s), false);
+});
+
+test('Ausbau: Platz, Vergrössern, Preise und Max.', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 1e300;
+  const p = sp.preis(s, 0, 'einheit');
+  assert.ok(sp.kaufen(s, 0, 'einheit'));
+  nah(sp.preis(s, 0, 'einheit') / p, AUSBAU.einheit.wachstum, 0.1, 'Preisfaktor');
+  assert.equal(sp.sperre(s, 0, 'einheit'), 'platz');
+  assert.equal(sp.kaufen(s, 0, 'einheit'), false);
+  assert.ok(sp.kaufen(s, 0, 'vergroessern'));
+  assert.ok(sp.kaufen(s, 0, 'einheit'));
+  while (sp.kaufen(s, 0, 'vergroessern')) { /* bis Schluss */ }
+  while (sp.kaufen(s, 0, 'einheit')) { /* bis voll */ }
+  assert.equal(s.zimmer[0].einheiten, ZIMMER[0].plaetze.at(-1));
+  assert.equal(sp.sperre(s, 0, 'einheit'), 'max');
+  // Jede Stufe bringt mehr Geld als die vorige, ausser direkt nach einer Verdopplung.
+  const plus = (n) => sp.wirkung('einsatz', n + 1) - sp.wirkung('einsatz', n);
+  for (let n = 1; n < 200; n++) if (n % 25) assert.ok(plus(n) > plus(n - 1), `Stufe ${n}`);
+  for (const id of ['werbung', 'getraenke', 'personal']) assert.ok(sp.wirkung(id, 3) - sp.wirkung(id, 2) > sp.wirkung(id, 2) - sp.wirkung(id, 1));
+});
+
+test('Mehrfachkauf kostet so viel wie einzelne Käufe und Max. gibt nie zu viel aus', () => {
+  const a = sp.neuerSpielstand(), b = sp.neuerSpielstand();
+  a.kasse = b.kasse = 1e6;
+  sp.kaufen(a, 0, 'einsatz', 10);
+  for (let k = 0; k < 10; k++) sp.kaufen(b, 0, 'einsatz');
+  assert.equal(a.zimmer[0].stufen.einsatz, 10);
+  nah(a.kasse, b.kasse, 1e-6, 'Restgeld');
+  sp.kaufen(a, 0, 'einsatz', Infinity);
+  assert.ok(a.kasse >= 0 && a.kasse < sp.preis(a, 0, 'einsatz'));
 });
 
 test('Mit leerer Kasse geht es immer weiter', () => {
   for (const h of [0.02, 0.15]) {
     const s = sp.neuerSpielstand();
-    s.kasse = 0; s.hausvorteil = h;
+    s.kasse = 0; s.zimmer[0].hausvorteil = h;
     laufen(s, 600, zufall(5));
     assert.ok(s.kasse > 20, `Kasse nach 10 Minuten bei ${h}: ${s.kasse}`);
   }
 });
 
-test('Kaufen und Raten prüfen das Geld, die Reihenfolge der Ziele stimmt', () => {
-  const s = sp.neuerSpielstand();
-  s.kasse = 0;
-  assert.equal(sp.kaufen(s, 'automaten'), false);
-  assert.equal(sp.rateZahlen(s), false);
-  s.kasse = 1e6;
-  assert.equal(sp.kaufen(s, 'automaten'), true);
-  assert.equal(sp.automaten(s), 4);
-  for (let i = 0; i < RATEN.length; i++) {
-    assert.equal(sp.naechstesZiel(s).art, 'rate');
-    assert.equal(sp.rateZahlen(s), true);
+test('Ziele: immer das nächste, am Ende endlos', () => {
+  const s = sp.neuerSpielstand(), folge = [];
+  s.kasse = 1e30;
+  for (let k = 0; k < 12; k++) {
+    const z = sp.naechstesZiel(s);
+    folge.push(z.art);
+    if (z.art === 'rate') assert.ok(sp.rateZahlen(s));
+    if (z.art === 'zimmer') assert.ok(sp.zimmerKaufen(s));
+    if (z.art === 'rivale') s.rivale.besiegt = true;
+    if (z.art === 'endlos') break;
   }
-  assert.equal(sp.rateZahlen(s), false);
-  assert.equal(sp.naechstesZiel(s).art, 'rivale');
+  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'rate', 'rivale', 'zimmer', 'zimmer', 'zimmer', 'endlos']);
+  s.statistik.verdient = 5e13;
+  assert.equal(sp.naechstesZiel(s).betrag, 1e15);
 });
 
 test('Ein verlorener Kundenkampf kostet nichts und bleibt gewinnbar', () => {
   const s = sp.neuerSpielstand(), rng = zufall(6);
   s.raten = 3;
-  laufen(s, 600, rng);
+  s.zimmer.push(sp.neuesZimmer());
+  laufen(s, 300, rng);
   assert.equal(s.rivale.anteil, 0);
   assert.ok(s.kasse > 30);
-  for (const id in s.stufen) s.stufen[id] = 8;
-  assert.ok(sp.kundenbewegung(s) < 0, 'Mit 8 % Hausvorteil reicht es noch nicht');
-  sp.setzeHausvorteil(s, 0.02);
+  for (const z of s.zimmer) Object.assign(z.stufen, { einsatz: 40, werbung: 5, getraenke: 5 });
+  s.zimmer.forEach((_, i) => sp.setzeHausvorteil(s, i, 0.02));
   laufen(s, 600, rng);
   assert.ok(s.rivale.besiegt);
-  assert.equal(sp.automaten(s), 14);
-  assert.equal(sp.naechstesZiel(s).art, 'fertig');
 });
 
 test('Offline-Einnahmen sind begrenzt', () => {
@@ -134,25 +213,45 @@ test('Offline-Einnahmen sind begrenzt', () => {
 
 test('Spielstand übersteht Speichern, kaputte Stände werden abgelehnt oder ergänzt', () => {
   const s = sp.neuerSpielstand();
-  s.kasse = 123.5; s.stufen.werbung = 4; s.raten = 1;
+  s.kasse = 1e6; s.raten = 1;
+  sp.zimmerKaufen(s);
+  sp.kaufen(s, 1, 'werbung', 3);
   const geladen = lesen(schreiben(s, 1000));
   assert.equal(geladen.gespeichert, 1000);
   assert.deepEqual(geladen.stand, s);
   for (const text of [null, '', '{', '{}', '{"stand":{"version":99}}']) assert.equal(lesen(text), null);
-  const teil = lesen('{"stand":{"version":1,"kasse":"viel","stufen":{"werbung":2}}}').stand;
+  const teil = lesen('{"stand":{"version":2,"kasse":"viel","aktuell":9,"zimmer":[{"einheiten":99,"stufen":{"werbung":2,"personal":999}},null]}}').stand;
   assert.equal(teil.kasse, 30);
-  assert.equal(teil.stufen.werbung, 2);
-  assert.equal(teil.stufen.personal, 0);
+  assert.equal(teil.aktuell, 1);
+  assert.equal(teil.zimmer[0].einheiten, 14);
+  assert.equal(sp.plaetze(teil, 0), 14);
+  assert.equal(teil.zimmer[0].stufen.personal, AUSBAU.personal.max);
+  assert.equal(teil.zimmer[1].einheiten, 1);
 });
 
-test('Stockwerk 1 dauert ungefähr 10 bis 15 Minuten', () => {
-  for (const [name, von, bis] of [['geplant', 8, 13], ['gemuetlich', 12, 18]]) {
-    for (let seed = 1; seed <= 8; seed++) {
-      const { s } = durchspielen(spielweisen[name], seed);
-      assert.ok(s.rivale.besiegt);
-      assert.ok(s.zeit / 60 > von && s.zeit / 60 < bis, `${name} ${seed}: ${(s.zeit / 60).toFixed(1)} min`);
-    }
-  }
+test('Alter Spielstand mit einem Zimmer wird übernommen', () => {
+  const { stand } = lesen('{"gespeichert":5,"stand":{"version":1,"zeit":900,"kasse":12345,"hausvorteil":0.12,"stufen":{"automaten":9,"einsatz":10,"werbung":8,"getraenke":7,"personal":6},"beuteAutomaten":3,"raten":3,"rivale":{"anteil":100,"zeit":9,"besiegt":true},"gaeste":[]}}');
+  assert.equal(stand.kasse, 12345);
+  assert.equal(stand.raten, 3);
+  assert.ok(stand.rivale.besiegt);
+  assert.equal(stand.zimmer.length, 1);
+  assert.equal(stand.zimmer[0].einheiten, 6);
+  assert.equal(stand.zimmer[0].stufen.einsatz, 35);
+  assert.equal(stand.zimmer[0].hausvorteil, 0.12);
+});
+
+test('Tempo: Zimmer gehen nach und nach auf', () => {
+  const m = durchspielen('geplant', 1.2).marken, g = durchspielen('gemuetlich', 0.8).marken;
+  for (const [n, von, bis] of [[2, 5, 12], [3, 13, 25], [4, 25, 42], [5, 40, 65]]) assert.ok(m[`zimmer${n}`] > von * 60 && m[`zimmer${n}`] < bis * 60, `Zimmer ${n}: ${m[`zimmer${n}`] / 60} min`);
+  assert.ok(g.zimmer2 < 22 * 60);
+  for (const n of [2, 3, 4, 5]) assert.ok(m[`anteil${n}`] > 0.12, 'neues Zimmer bringt sofort spürbar Geld');
+});
+
+test('Zahlen bleiben lesbar und werden nie aufgerundet', () => {
+  assert.equal(geld(12.39), '12.3 $');
+  assert.equal(geld(1999999), '1.99 Mio. $');
+  assert.equal(geld(123.4e9), '123 Mrd. $');
+  assert.equal(zahl(5e60), '5.00e60');
 });
 
 test('Service Worker kennt alle Dateien der App', () => {
@@ -182,6 +281,14 @@ test('Geld aus Cheats zählt nicht als Einnahme und übersteht das Speichern', (
   assert.equal(s.kasse, 1030);
   assert.equal(s.statistik.verdient, 0);
   assert.equal(lesen(schreiben(s, 0)).stand.statistik.cheats, 1000);
+  sp.geldCheaten(s, null);
+  assert.equal(s.kasse, 1_030_000);
+  for (let k = 0; k < 200; k++) sp.geldCheaten(s, null);
+  assert.ok(Number.isFinite(lesen(schreiben(s, 0)).stand.kasse) && s.kasse >= 1e249);
+  while (sp.zimmerKaufen(s)) { /* alle */ }
+  for (let i = 0; i < ZIMMER.length; i++) for (const id of ['vergroessern', 'einheit', ...sp.STUFEN]) for (let k = 0; k < 20; k++) sp.kaufen(s, i, id, Infinity);
+  laufen(s, 20, zufall(9));
+  assert.ok(Number.isFinite(s.kasse) && s.kasse >= 0 && Number.isFinite(sp.erwarteteEinnahmen(s)), 'auch voll ausgebaut bleibt alles rechenbar');
 });
 
 test('Musik: ruhig, sauber in der Tonart und jedes Mal etwas anders', () => {

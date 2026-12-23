@@ -16,7 +16,7 @@
   <header class="kopf">
     <div class="kasse"><span>Kasse</span><b id="kasse">0 $</b></div>
     <div class="wert"><span>pro Sekunde</span><b id="proSekunde">0 $</b></div>
-    <div class="wert"><span>Gäste</span><b id="gaesteZahl">0 / 3</b></div>
+    <div class="wert gaeste"><span>Gäste</span><b id="gaesteZahl">0 / 3</b></div>
     <div class="kopfknoepfe">
       <button id="ton" class="klein" type="button"></button>
       <button id="einstellungenKnopf" class="klein" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg></button>
@@ -33,15 +33,17 @@
     </div>
   </section>
 
+  <nav class="zimmer" id="zimmer" aria-label="Zimmer"></nav>
+
   <main>
     <div class="links">
-      <section class="raum" aria-label="Hinterzimmer">
+      <section class="raum" aria-label="Zimmer">
         <div class="halle" id="halle"></div>
         <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen dreht die Ansicht</span></div>
       </section>
 
       <section class="karte vorteil">
-        <label for="hausvorteil"><h2>Hausvorteil</h2><output id="vorteilWert" for="hausvorteil"></output></label>
+        <label for="hausvorteil"><h2>Hausvorteil <small id="vorteilZimmer"></small></h2><output id="vorteilWert" for="hausvorteil"></output></label>
         <input id="hausvorteil" type="range" min="2" max="15" step="1">
         <dl>
           <div><dt>Du verdienst je Runde</dt><dd id="vorteilRunde"></dd></div>
@@ -59,17 +61,19 @@
         <button role="tab" id="reiter-cheats" aria-controls="feld-cheats" aria-selected="false" type="button">Cheats</button>
       </div>
 
-      <section class="karte" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau"><div id="verbesserungen"></div></section>
+      <section class="karte" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau"><div class="ausbauKopf"><h2 id="ausbauTitel"></h2><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div><div id="verbesserungen"></div></section>
 
       <section class="karte" role="tabpanel" id="feld-spielen" aria-labelledby="reiter-spielen" hidden>
-        <div class="walzen" id="walzen"><div><i></i></div><div><i></i></div><div><i></i></div></div>
-        <p class="ergebnis" id="ergebnis" aria-live="polite">Wähle deinen Einsatz und drehe.</p>
+        <h2 id="spielTitel"></h2>
+        <div id="spielfeld"></div>
+        <p class="ergebnis" id="ergebnis" aria-live="polite"></p>
         <div class="einsaetze" id="einsaetze" role="group" aria-label="Einsatz"></div>
-        <button id="drehen" class="haupt gross" type="button">Drehen</button>
+        <div class="spielknoepfe" id="spielknoepfe"></div>
         <div class="stimmung"><span>Stimmung</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
-        <p class="hinweis">Wenn du spielst, steigt die Stimmung und mehr Gäste kommen. Du spielst mit derselben Quote wie sie. Der Hausvorteil fließt in deine eigene Kasse zurück, darum spielst du im Schnitt null auf null.</p>
+        <p class="hinweis">Jede eigene Runde hebt die Stimmung im ganzen Haus. Sie sinkt nur langsam, und Gäste setzen in allen Zimmern mehr. Du spielst mit derselben Quote wie sie. Der Hausvorteil fließt in deine eigene Kasse zurück, darum spielst du im Schnitt null auf null.</p>
         <h3>Gewinne und echte Chancen</h3>
-        <table id="gewinntabelle"><thead><tr><th>Bild</th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
+        <p class="hinweis" id="spielHinweis"></p>
+        <table id="gewinntabelle"><thead><tr><th></th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
       </section>
 
       <section class="karte" role="tabpanel" id="feld-statistik" aria-labelledby="reiter-statistik" hidden>

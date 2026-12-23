@@ -1,27 +1,25 @@
 # Plan
 
-## Phase 1: Hinterzimmer (spielbar)
+## Fertig: fünf Zimmer
 
-Automaten, Gäste, 5 Verbesserungen, Hausvorteil, Schulden in 3 Raten, Kundenkampf gegen die Spielhalle gegenüber, Spielstand, Offline-Einnahmen, Statistik.
+Hinterzimmer (Automaten), Bar (Blackjack), Saal (Roulette), Highroller (Crash), Penthouse (Poker). Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
-## Phase 2: Bar mit Blackjack
+## Warum jeder weitere Automat 10-mal so viel kostet
 
-- Stockwerke als eigene Bausteine, frühere Stockwerke verdienen weiter
-- Blackjack selbst spielen, Gäste an Tischen, Dealer als Personal
-- Eigener Rivale
+- Übliche Incrementals verteuern einzelne Stufen um 1.07 bis 1.15 und ganze neue Einnahmequellen um rund 12 (AdVenture Capitalist). Quellen: https://www.kongregate.com/en/pages/the-math-of-idle-games-part-i und https://github.com/ac2522/IdleFramework/blob/main/IDLE_GAME_MECHANICS_RESEARCH.md
+- Eigene Simulation mit 3, 5, 8, 10, 12 und 20: Bei 3 bis 5 sind die Zimmer zu schnell voll, 8 bis 12 laufen fast gleich, bei 20 lohnt sich spät kaum noch ein Tisch. Darum 10 (`AUSBAU.einheit.wachstum`).
 
-## Phase 3: Saal mit Roulette
+## Ideen
 
-## Phase 4: Highroller mit Crash und Mines
-
-## Phase 5: Penthouse mit Poker-Finale, danach Endlosmodus
+- Mines als zweites Spiel im Highroller, Poker gegen Figuren im Penthouse
+- Eigener Rivale je Zimmer
+- Neustart mit dauerhaftem Bonus für den Endlosmodus
 
 ## 3D
 
 3D ist seit dem 23.12.2026 die Hauptversion. Aus Batverse (`C:\Source\random\sachen\batverse`, Kopieren erlaubt von Nicolas) stammen Spielautomat, Figuren, Personal und Jetons, dazu Teppich, Wände, Theke und Kronleuchter nach dem Casino v2.
 
 - Auf einem echten Handy ausprobieren
-- Für spätere Stockwerke: Blackjack-, Roulette- und Pokertisch, Kasse und High-Limit-Raum aus `js/gotham/casino-v2.js` (`buildCasino2`), Spielregeln aus `js/ui/casino-spiele.js` und `js/ui/roulette.js`
 
 ## Vor einer Veröffentlichung entscheiden
 

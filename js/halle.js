@@ -1,29 +1,37 @@
-// Das Hinterzimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
+// Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
 import { OrbitControls } from '../lib/OrbitControls.js';
-import { SYMBOLE } from './balance.js';
+import { SYMBOLE, ZIMMER, AUSBAU } from './balance.js';
+import { zahl } from './zahlen.js';
 import { canvasTex, zusammenfassen } from './teile/helfer.js';
 import { buildSpielautomat, slotSymDraw } from './teile/spielautomat.js';
 import { buildFigur, FIG_PERSONAL } from './teile/figur.js';
 import { jetStacks } from './teile/jetons.js';
-import { raumBauen, schildBauen, thekeBauen, flascheBauen, kronleuchterBauen } from './teile/einrichtung.js';
+import { raumBauen, schildBauen, thekeBauen, flascheBauen, kronleuchterBauen, tischBauen } from './teile/einrichtung.js';
 
-const RAUM = { breite: 13, tiefe: 11.5, hoehe: 4.4, tuerZ: 3.3 };
-const TUER = new THREE.Vector3(6.1, 0, RAUM.tuerZ);
-const TREFFPUNKT = new THREE.Vector3(3.1, 0, 2.7); // hier biegen Gäste ab, damit sie nicht durch Automaten laufen
 const TEMPO = 4.2; // Meter pro Sekunde
 const ZEICHEN = { sieben: '7', diamant: 'D', glocke: 'G', stern: 'S', zitrone: 'L', kirsche: 'C' };
 const FARBEN = [0x6a1ab0, 0xb01028, 0x1a4ab0, 0x0f7a4a, 0x8a6a10];
 const GOLDEN = 0xd4a640;
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 
-// Stellplätze: [x, z, Blickrichtung x, z]. Erst die Rückwand von der Mitte aus, dann abwechselnd links und rechts.
-const STELLPLAETZE = [
-  ...[0, -1, 1, -2, 2, -3, 3].map((i) => [i * 1.35, -5.05, 0, 1]),
-  ...[-3, -1.5, 0, 1.5].flatMap((z) => [[-5.8, z, 1, 0], [5.8, z, -1, 0]]),
-];
-const EIGENER_PLATZ = [5.45, -4.7, -Math.SQRT1_2, Math.SQRT1_2];
-const PERSONALPLAETZE = [[-4.1, 3.2, Math.PI], [-5.7, -4.8, -2.36], [6, 4.8, Math.PI / 2], [-3.2, 3.2, Math.PI], [-6, 5, -Math.PI / 2]];
+// Grundriss eines Zimmers. stellplaetze: [x, z, Blickrichtung x, z], bei Tischen sitzen die Gäste in Blickrichtung.
+const ABSTAND = { blackjack: 4.2, roulette: 5.4, poker: 5.4 };
+function grundriss(nr, groesse) {
+  const { spiel, plaetze, id } = ZIMMER[nr];
+  if (ABSTAND[spiel]) {
+    const n = plaetze[groesse], spalten = Math.ceil(Math.sqrt(n)), reihen = Math.ceil(n / spalten);
+    const breite = Math.max(11, spalten * ABSTAND[spiel] + 2.4), tiefe = reihen * 3.7 + 5.4;
+    const stellplaetze = Array.from({ length: n }, (_, k) => [((k % spalten) - (spalten - 1) / 2) * ABSTAND[spiel], -tiefe / 2 + 2.3 + Math.floor(k / spalten) * 3.7, 0, 1]);
+    return { id, spiel, breite, tiefe, stellplaetze, gang: ABSTAND[spiel] / 2 + 0.1 };
+  }
+  // Automaten: erst die Rückwand von der Mitte aus, dann abwechselnd links und rechts
+  const breite = 8.8 + groesse, tiefe = 9 + groesse * 0.55, hinten = Math.floor((breite - 3.5) / 1.35), seite = Math.floor((tiefe - 7) / 1.5) + 1;
+  return { id, spiel, breite, tiefe, stellplaetze: [
+    ...Array.from({ length: hinten }, (_, k) => (k - (hinten - 1) / 2) * 1.35).sort((a, b) => Math.abs(a) - Math.abs(b)).map((x) => [x, -tiefe / 2 + 0.7, 0, 1]),
+    ...Array.from({ length: seite }, (_, k) => -tiefe / 2 + 2.75 + k * 1.5).flatMap((z) => [[-breite / 2 + 0.7, z, 1, 0], [breite / 2 - 0.7, z, -1, 0]]),
+  ] };
+}
 
 const symbolbilder = {};
 function symbolbild(id) {
@@ -37,10 +45,21 @@ function symbolbild(id) {
 }
 const zufallssymbol = () => SYMBOLE[Math.floor(Math.random() * SYMBOLE.length)].id;
 
-function bildschirmMalen(c, { walzen, gewinn = false, zeile = '', an = true }) {
+function bildschirmMalen(c, { walzen, text, gewinn = false, zeile = '', an = true }) {
   c.fillStyle = gewinn ? '#0d5a2a' : '#1a0630';
   c.fillRect(0, 0, 320, 240);
-  walzen.forEach((id, i) => {
+  if (text !== undefined) { // Crash: Kurve und Faktor
+    c.strokeStyle = gewinn ? '#8fdc9a' : '#e8b24a';
+    c.lineWidth = 7;
+    c.beginPath();
+    c.moveTo(20, 150);
+    c.quadraticCurveTo(200, 145, 300, 30);
+    c.stroke();
+    c.fillStyle = an ? '#ffffff' : '#8d8794';
+    c.font = `bold ${text.length > 6 ? 40 : 58}px Arial, sans-serif`;
+    c.textAlign = 'left';
+    c.fillText(text, 22, 84);
+  } else walzen.forEach((id, i) => {
     const x = 14 + i * 100;
     c.fillStyle = gewinn ? '#e9ffe9' : an ? '#ffffff' : '#8d8794';
     c.fillRect(x, 28, 92, 128);
@@ -53,15 +72,16 @@ function bildschirmMalen(c, { walzen, gewinn = false, zeile = '', an = true }) {
 }
 
 const vorlagen = new Map();
-function automatBauen([x, z, dx, dz], farbe) {
-  if (!vorlagen.has(farbe)) {
-    const m = buildSpielautomat(farbe, { sign: 'CASINO' });
+function automatBauen([x, z, dx, dz], farbe, spiel) {
+  const art = `${spiel}${farbe}`;
+  if (!vorlagen.has(art)) {
+    const m = buildSpielautomat(farbe, { sign: spiel === 'crash' ? 'CRASH' : 'CASINO' });
     const { screen, hebel } = m.userData;
     m.scale.setScalar(1);
     screen.userData.bildschirm = true;
-    vorlagen.set(farbe, { koerper: zusammenfassen(m, { ausser: [hebel], glanz: true }), hebel: zusammenfassen(hebel, { glanz: true }), achse: hebel.position.clone() });
+    vorlagen.set(art, { koerper: zusammenfassen(m, { ausser: [hebel], glanz: true }), hebel: zusammenfassen(hebel, { glanz: true }), achse: hebel.position.clone() });
   }
-  const v = vorlagen.get(farbe), g = v.koerper.clone(), hebel = v.hebel.clone();
+  const v = vorlagen.get(art), g = v.koerper.clone(), hebel = v.hebel.clone();
   hebel.position.copy(v.achse);
   g.add(hebel);
   g.scale.setScalar(1.25);
@@ -72,11 +92,31 @@ function automatBauen([x, z, dx, dz], farbe) {
   schirm.material = new THREE.MeshBasicMaterial({ map: tex });
   const a = {
     g, hebel, tex, walzen: [zufallssymbol(), zufallssymbol(), zufallssymbol()], zug: 0, gastId: null,
-    ort: new THREE.Vector3(x + dx * 1.2, 0, z + dz * 1.2), blick: Math.atan2(dx, dz),
-    malen(o) { bildschirmMalen(tex.image.getContext('2d'), { walzen: this.walzen, ...o }); tex.needsUpdate = true; },
+    sitze: [{ ort: new THREE.Vector3(x + dx * 1.2, 0, z + dz * 1.2), blick: Math.atan2(dx, dz) }], hoehe: 2.75, hebelArm: true,
+    text: spiel === 'crash' ? 'Crash' : undefined,
+    malen(o) { bildschirmMalen(tex.image.getContext('2d'), { walzen: this.walzen, text: this.text, ...o }); tex.needsUpdate = true; },
   };
   a.malen({ zeile: 'frei', an: false });
   return a;
+}
+
+const croupiers = [];
+function spieltischBauen([x, z], spiel, nr) {
+  const { g, dreht, sitze, croupier } = tischBauen(spiel), n = nr % FIG_PERSONAL.croupier.length;
+  g.position.set(x, 0, z);
+  croupiers[n] ??= figurVorlage(FIG_PERSONAL.croupier[n]);
+  const c = croupiers[n].clone();
+  c.position.set(croupier[0], 0, croupier[1]);
+  c.rotation.y = Math.PI;
+  g.add(c);
+  const gang = ABSTAND[spiel] / 2 + 0.1;
+  return {
+    g, dreht, hoehe: 2.1, zug: 0, malen() {},
+    sitze: sitze.map(([sx, sz]) => {
+      const ort = new THREE.Vector3(x + sx, 0, z + sz), seite = x + (sx < 0 ? -gang : gang);
+      return { ort, blick: Math.atan2(sx * 0.6, sz), weg: [new THREE.Vector3(seite, 0, z + 2.05)] };
+    }),
+  };
 }
 
 // Figur mit beweglichen Armen und Beinen, alles andere zusammengefasst.
@@ -123,7 +163,7 @@ function schwebetext(text) {
       texte.clear();
     }
     texte.set(text, new THREE.SpriteMaterial({ depthTest: false, map: canvasTex(256, 96, (c) => {
-      c.font = 'bold 64px "Trebuchet MS", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = `bold ${Math.min(64, Math.floor(420 / text.length))}px "Trebuchet MS", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       c.lineWidth = 10; c.strokeStyle = '#2a1204'; c.strokeText(text, 128, 48); c.fillStyle = '#ffdf8f'; c.fillText(text, 128, 48);
     }) }));
   }
@@ -133,7 +173,6 @@ function schwebetext(text) {
   return s;
 }
 
-const zahl = (n, stellen = 0) => n.toLocaleString('de-CH', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 const bilanz = (g) => `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}`;
 
 export function halleBauen(behaelter) {
@@ -155,56 +194,104 @@ export function halleBauen(behaelter) {
   schildlicht.position.set(0, 3.4, -4.2);
   szene.add(schildlicht);
 
-  szene.add(raumBauen(RAUM));
-  const schild = schildBauen('HINTERZIMMER');
-  schild.position.set(0, 3.75, -RAUM.tiefe / 2 + 0.06);
-  szene.add(schild);
-  const theke = thekeBauen();
-  theke.position.set(-3.9, 0, 3.9);
-  szene.add(theke);
-  const leuchter = kronleuchterBauen();
-  leuchter.position.set(0, 3.7, -1);
-  leuchter.visible = false;
-  szene.add(leuchter);
-  const flaschen = new THREE.Group(), team = new THREE.Group(), jetons = new THREE.Group();
-  flaschen.position.set(-5.25, 1.115, 3.75);
-  jetons.position.set(-2.95, 1.115, 4);
-  szene.add(flaschen, team, jetons);
-
+  // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
+  let bau = null, gebaut = '';
+  let schild, leuchter, flaschen, team, jetons, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
-  const NAH = { ort: new THREE.Vector3(3.35, 2.35, -2.5), ziel: new THREE.Vector3(5.45, 1.6, -4.7) };
+  let nahAnsicht;
   kamera.position.copy(ANSICHT.ort);
   const steuerung = new OrbitControls(kamera, leinwand);
   steuerung.target.copy(ANSICHT.ziel);
   Object.assign(steuerung, { enablePan: false, enableDamping: true, minDistance: 6, maxDistance: 15, minPolarAngle: 0.35, maxPolarAngle: 1.35, minAzimuthAngle: -0.85, maxAzimuthAngle: 0.85 });
   leinwand.style.touchAction = 'pan-y'; // senkrecht wischen scrollt die Seite, waagrecht dreht die Ansicht
 
-  const automaten = [];
-  const eigener = automatBauen(EIGENER_PLATZ, GOLDEN);
-  eigener.malen({ zeile: 'für dich' });
-  szene.add(eigener.g);
   const figuren = new Map(); // Gast-ID -> Figur
   const personal = [];
   const texteInLuft = [];
-  let flug = null, gemerkt = null, eigeneRunde = null;
+  let flug = null, gemerkt = null, eigeneRunde = null, nah = false, nachbau = false;
+
+  // sitz: Nummer des Gästeplatzes im Zimmer -> Automat oder Tisch und Stuhl
+  const sitzFinden = (platz) => { const je = automaten[0].sitze.length; const a = automaten[Math.floor(platz / je)]; return a && { a, sitz: a.sitze[platz % je] }; };
+
+  function umbauen(s) {
+    const plan = grundriss(s.aktuell, s.zimmer[s.aktuell].groesse), { breite: W, tiefe: D, spiel } = plan;
+    if (bau) {
+      szene.remove(bau);
+      bau.traverse((o) => { if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } });
+      for (const a of [...automaten, eigener]) a?.tex?.dispose();
+    }
+    for (const f of figuren.values()) szene.remove(f.g);
+    figuren.clear();
+    for (const x of texteInLuft.splice(0)) szene.remove(x.t);
+    bau = new THREE.Group();
+    szene.add(bau);
+    automaten = [];
+    eigener = null;
+    eigeneRunde = null;
+    personal.length = 0;
+    tuer = new THREE.Vector3(W / 2 - 0.4, 0, D / 2 - 2.4);
+    treffpunkt = new THREE.Vector3(W / 2 - 3.2, 0, D / 2 - 2.9);
+    personalplaetze = [[-W / 2 + 2.4, D / 2 - 2.55, Math.PI], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [-W / 2 + 3.3, D / 2 - 2.55, Math.PI], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
+    const raum = raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: tuer.z, id: plan.id });
+    schild = schildBauen(ZIMMER[s.aktuell].name.toUpperCase());
+    for (const o of [...raum.children, schild]) if (o.isMesh) o.userData.eigen = true;
+    schild.position.set(0, 3.75, -D / 2 + 0.06);
+    schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
+    const theke = thekeBauen();
+    theke.position.set(-W / 2 + 2.6, 0, D / 2 - 1.85);
+    leuchter = kronleuchterBauen();
+    leuchter.position.set(0, 3.7, -1);
+    flaschen = new THREE.Group();
+    team = new THREE.Group();
+    jetons = new THREE.Group();
+    flaschen.position.set(-W / 2 + 1.25, 1.115, D / 2 - 2);
+    jetons.position.set(-W / 2 + 3.55, 1.115, D / 2 - 1.75);
+    bau.add(raum, schild, theke, leuchter, flaschen, team, jetons);
+    if (spiel === 'automat' || spiel === 'crash') {
+      const [x, z] = [W / 2 - 1.05, -D / 2 + 1.05];
+      eigener = automatBauen([x, z, -Math.SQRT1_2, Math.SQRT1_2], GOLDEN, spiel);
+      eigener.malen({ zeile: 'für dich' });
+      bau.add(eigener.g);
+      nahAnsicht = { ort: new THREE.Vector3(x - 2.1, 2.35, z + 2.2), ziel: new THREE.Vector3(x, 1.6, z) };
+    } else {
+      const [x, z] = plan.stellplaetze[0];
+      nahAnsicht = { ort: new THREE.Vector3(x, 3.3, z + 3.6), ziel: new THREE.Vector3(x, 0.9, z - 0.1) };
+    }
+    const k = Math.max(W / 13, D / 11.5);
+    ANSICHT.ort.set(0, 7.6 * k, 12.2 * k);
+    steuerung.minDistance = 5;
+    steuerung.maxDistance = 16 * k;
+    flug = null;
+    const da = nah ? nahAnsicht : ANSICHT;
+    if (nah) gemerkt = { ort: ANSICHT.ort.clone(), ziel: ANSICHT.ziel.clone() };
+    kamera.position.copy(da.ort);
+    steuerung.target.copy(da.ziel);
+    kamera.lookAt(da.ziel);
+    steuerung.enabled = !nah;
+    return plan;
+  }
+  let plan = null;
 
   function figurSchicken(f, ...punkte) {
     f.weg = punkte.map((p) => p.clone());
     if (ruhig.matches) { f.g.position.copy(f.weg.at(-1)); f.weg = []; }
   }
 
+  // Bei Tischen führt der Weg vorne durch den Gang und dann zwischen den Tischen hindurch.
+  const gangWeg = (sitz) => (sitz?.weg ? [new THREE.Vector3(sitz.weg[0].x, 0, plan.tiefe / 2 - 2.9), ...sitz.weg] : []);
+
   function gaesteAbgleichen(s) {
     let warteplatz = 0;
     const da = new Set();
-    for (const gast of s.gaeste) {
+    for (const gast of s.zimmer[s.aktuell].gaeste) {
       da.add(gast.id);
       const platz = gast.platz < 0 ? `w${warteplatz}` : `a${gast.platz}`;
       let f = figuren.get(gast.id);
       if (f?.geht) { f.geht = false; f.platz = null; } // nach dem Zurücksetzen beginnen die Nummern neu
       if (!f) {
         const g = gastBauen(gast.id);
-        g.position.copy(TUER);
+        g.position.copy(tuer);
         f = { g, gelenke: gelenkeVon(g), weg: [], phase: gast.id, platz: null, automat: null, geht: false };
         figuren.set(gast.id, f);
         szene.add(g);
@@ -212,10 +299,13 @@ export function halleBauen(behaelter) {
       if (f.platz !== platz) {
         const neu = f.platz === null;
         f.platz = platz;
-        f.automat = gast.platz < 0 ? null : automaten[gast.platz];
-        const ziel = f.automat ? f.automat.ort : new THREE.Vector3(2.9 - warteplatz * 0.85, 0, 4.6);
-        f.blick = f.automat ? f.automat.blick : 0;
-        figurSchicken(f, ...(neu ? [TREFFPUNKT] : []), ziel);
+        const p = gast.platz < 0 ? null : sitzFinden(gast.platz);
+        f.automat = p?.a ?? null;
+        f.sitz = p?.sitz ?? null;
+        const ziel = p ? p.sitz.ort : new THREE.Vector3(plan.breite / 2 - 3.6 - warteplatz * 0.85, 0, plan.tiefe / 2 - 0.35);
+        f.blick = p ? p.sitz.blick : 0;
+        // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie.
+        if (nachbau) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
       }
       if (gast.platz < 0) warteplatz++;
     }
@@ -223,7 +313,7 @@ export function halleBauen(behaelter) {
       if (da.has(id) || f.geht) continue;
       f.geht = true;
       f.automat = null;
-      figurSchicken(f, TREFFPUNKT, TUER);
+      figurSchicken(f, ...gangWeg(f.sitz).reverse(), treffpunkt, tuer);
     }
   }
 
@@ -234,37 +324,47 @@ export function halleBauen(behaelter) {
   }
 
   function zeichnen(s) {
-    const n = 3 + s.stufen.automaten + s.beuteAutomaten;
+    const z = s.zimmer[s.aktuell], schluessel = `${s.aktuell}/${z.groesse}`;
+    if (gebaut !== schluessel) {
+      gebaut = schluessel;
+      plan = umbauen(s);
+      nachbau = true;
+    }
+    const n = z.einheiten;
     while (automaten.length < n) {
-      const i = automaten.length, a = automatBauen(STELLPLAETZE[i], FARBEN[i % FARBEN.length]);
+      const i = automaten.length, ort = plan.stellplaetze[i];
+      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel) : spieltischBauen(ort, plan.spiel, i);
       automaten.push(a);
-      szene.add(a.g);
+      bau.add(a.g);
     }
     while (automaten.length > n) {
       const a = automaten.pop();
-      szene.remove(a.g);
-      a.tex.dispose();
+      bau.remove(a.g);
+      a.tex?.dispose();
     }
     gaesteAbgleichen(s);
-    const besetzt = new Map(s.gaeste.filter((g) => g.platz >= 0).map((g) => [g.platz, g]));
-    automaten.forEach((a, i) => {
-      const g = besetzt.get(i), id = g?.id ?? null;
-      if (a.gastId === id) return;
-      a.gastId = id;
-      a.malen(g ? { zeile: bilanz(g) } : { zeile: 'frei', an: false });
-    });
+    nachbau = false;
+    if (automaten[0].tex) {
+      const besetzt = new Map(z.gaeste.filter((g) => g.platz >= 0).map((g) => [g.platz, g]));
+      automaten.forEach((a, i) => {
+        const g = besetzt.get(i), id = g?.id ?? null;
+        if (a.gastId === id) return;
+        a.gastId = id;
+        a.malen(g ? { zeile: bilanz(g) } : { zeile: 'frei', an: false });
+      });
+    }
     // Ausbau sichtbar machen
-    const licht = s.stufen.werbung / 10;
+    const licht = z.stufen.werbung / AUSBAU.werbung.max;
     schild.material.color.setScalar(0.35 + 0.65 * licht);
     schildlicht.intensity = 34 * licht;
     leuchter.visible = s.raten >= 3;
-    anzahl(flaschen, s.stufen.getraenke, (i) => {
+    anzahl(flaschen, z.stufen.getraenke, (i) => {
       const f = flascheBauen(i);
       f.position.set((i % 5) * 0.24, 0, Math.floor(i / 5) * 0.22);
       return f;
     });
-    anzahl(team, Math.ceil(s.stufen.personal / 2), (i) => {
-      const art = i % 3 === 0 ? 'kasse' : 'croupier', [x, z, ry] = PERSONALPLAETZE[i];
+    anzahl(team, Math.min(5, Math.ceil(z.stufen.personal / 2)), (i) => {
+      const art = i % 3 === 0 ? 'kasse' : 'croupier', [x, z, ry] = personalplaetze[i];
       const g = figurVorlage(FIG_PERSONAL[art][i % FIG_PERSONAL[art].length]);
       g.position.set(x, 0, z);
       g.rotation.y = ry;
@@ -272,33 +372,36 @@ export function halleBauen(behaelter) {
       return g;
     });
     personal.length = team.children.length;
-    if (jetons.userData.stufe !== s.stufen.einsatz) {
-      jetons.userData.stufe = s.stufen.einsatz;
+    const stapel = Math.min(12, 1 + Math.floor(z.stufen.einsatz / 8));
+    if (jetons.userData.stapel !== stapel) {
+      jetons.userData.stapel = stapel;
       jetons.clear();
       const wert = [10, 100, 1000, 10000];
-      jetons.add(jetStacks(Array.from({ length: 1 + s.stufen.einsatz }, (_, i) => [wert[Math.min(3, Math.floor(i / 3))], 5 + ((i * 3) % 6), (i % 4) * 0.2, Math.floor(i / 4) * 0.2 - 0.25]), 4));
+      jetons.add(jetStacks(Array.from({ length: stapel }, (_, i) => [wert[Math.min(3, Math.floor(i / 3))], 5 + ((i * 3) % 6), (i % 4) * 0.2, Math.floor(i / 4) * 0.2 - 0.25]), 4));
     }
   }
 
   function ereignis(e) {
-    if (e.art !== 'runde') return;
-    const a = automaten[e.gast.platz];
+    if (e.art !== 'runde' || gebaut.split('/')[0] !== String(e.zimmer) || !automaten.length) return;
+    const p = sitzFinden(e.gast.platz), a = p?.a;
     if (!a) return;
-    a.walzen = e.walzen;
-    a.gastId = e.gast.id;
-    a.malen({ gewinn: e.gewinn > 0, zeile: bilanz(e.gast) });
+    if (e.ergebnis.walzen) a.walzen = e.ergebnis.walzen; else if (a.tex) a.text = e.ergebnis.kurz;
+    a.gastId = a.tex ? e.gast.id : null;
+    a.malen({ gewinn: e.gewinn > e.einsatz, zeile: bilanz(e.gast) });
     a.zug = 1;
     if (ruhig.matches || texteInLuft.length > 30) return;
     const t = schwebetext(`+${zahl(e.einnahme, e.einnahme < 10 ? 1 : 0)}`);
-    t.position.copy(a.g.position).setY(2.75);
+    if (a.hebelArm) t.position.copy(a.g.position); else t.position.copy(p.sitz.ort);
+    t.position.y = a.hoehe;
     szene.add(t);
     texteInLuft.push({ t, alter: 0 });
   }
 
-  function eigenerAutomat(nah) {
-    if (nah === !!gemerkt) return;
+  function eigenerAutomat(neu) {
+    if (neu === nah) return;
+    nah = neu;
     if (nah) gemerkt = { ort: kamera.position.clone(), ziel: steuerung.target.clone() };
-    const ende = nah ? NAH : gemerkt;
+    const ende = nah ? nahAnsicht : gemerkt;
     if (!nah) gemerkt = null;
     steuerung.enabled = false;
     flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: steuerung.target.clone(), ort: ende.ort, ziel: ende.ziel, frei: !nah };
@@ -306,6 +409,7 @@ export function halleBauen(behaelter) {
 
   // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis.
   function eigeneRundeZeigen(r) {
+    if (!eigener || !r.walzen) return;
     eigener.zug = 1;
     eigeneRunde = { r, t: ruhig.matches ? 9 : 0, bild: 0 };
   }
@@ -347,9 +451,10 @@ export function halleBauen(behaelter) {
       p.gelenke.kopf.rotation.y = Math.sin(p.phase * 0.35) * 0.45;
       p.gelenke.rumpf.position.y = 0.95 + Math.sin(p.phase * 2) * 0.01;
     }
-    for (const a of [...automaten, eigener]) {
+    for (const a of eigener ? [...automaten, eigener] : automaten) {
       a.zug = Math.max(0, a.zug - dt * 2.4);
-      a.hebel.rotation.x = -Math.sin(a.zug * Math.PI) * 0.9;
+      if (a.dreht) a.dreht.rotation.y += dt * (0.6 + a.zug * 5);
+      if (a.hebel) a.hebel.rotation.x = -Math.sin(a.zug * Math.PI) * 0.9;
     }
     for (let i = texteInLuft.length - 1; i >= 0; i--) {
       const x = texteInLuft[i];

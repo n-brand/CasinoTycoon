@@ -17,6 +17,8 @@ export const gastBild = (id) => svg(
   + `<path d="M8.500 13c0-7 4-10 9.500-10s9.500 3 9.500 10c-4-1-6-4-7-5-2 3-7 5-12 5z" fill="${['#3a2a20', '#7b5230', '#1f1c1c', '#b8863c', '#8b8b8b'][id % 5]}"/>`, '0 0 36 40');
 
 export const VERBESSERUNGSBILD = {
+  tisch: svg('<ellipse cx="20" cy="17" rx="17" ry="9" fill="#5a2c18"/><ellipse cx="20" cy="15.500" rx="15" ry="7" fill="#14733f"/><path d="M17 25h6v9h5v3H12v-3h5z" fill="#5a2c18"/><rect x="13" y="11" width="5" height="7" rx="1" fill="#f3e8cf"/><circle cx="25" cy="15" r="3" fill="#c13a2e"/>'),
+  vergroessern: svg('<path d="M5 5h12M5 5v12M35 35H23M35 35V23M5 5l11 11M35 35L24 24" stroke="#e8b24a" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="24" y="5" width="11" height="11" rx="2" fill="#2f5b52"/><rect x="5" y="24" width="11" height="11" rx="2" fill="#2f5b52"/>'),
   automaten: svg('<rect x="8" y="4" width="22" height="32" rx="4" fill="#c13a2e"/><rect x="11" y="10" width="16" height="9" rx="1" fill="#f3e8cf"/><path d="M33 12v12" stroke="#e8b24a" stroke-width="3"/><circle cx="33" cy="11" r="3" fill="#e8b24a"/><rect x="13" y="27" width="12" height="4" rx="1" fill="#6d1a12"/>'),
   einsatz: svg('<circle cx="20" cy="20" r="15" fill="#e8b24a"/><circle cx="20" cy="20" r="10" fill="none" stroke="#9a6410" stroke-width="2" stroke-dasharray="4 3"/><path d="M20 13v14M15 18l5-5 5 5" stroke="#6b430a" stroke-width="3" fill="none"/>'),
   werbung: svg('<path d="M6 16h7l16-9v26l-16-9H6z" fill="#d9694f"/><path d="M11 25l3 9h5l-3-9z" fill="#8f3524"/><path d="M33 14c3 3 3 9 0 12" stroke="#e8b24a" stroke-width="2.500" fill="none"/>'),

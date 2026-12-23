@@ -18,8 +18,17 @@ function zylinder(par, ro, ru, h, farbe, x, y, z, seg = 16) {
   return o;
 }
 
-const teppich = (c, w, h) => {
-  c.fillStyle = '#5a0f1c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9a23a'; c.lineWidth = 3;
+// Farben je Zimmer: Teppich, Muster, Rauten, Wand dunkel, Wand hell
+const FARBEN = {
+  hinterzimmer: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
+  bar: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
+  saal: ['#14264f', '#d4a640', '#7a1a2a', '#1b2036', '#2f3a5e'],
+  highroller: ['#241430', '#b070e0', '#0f6a7a', '#15101c', '#33204a'],
+  penthouse: ['#d9cdb4', '#a07a30', '#7d2a34', '#5d5140', '#8f7f64'],
+};
+
+const teppich = ([grund, muster, raute]) => (c, w, h) => {
+  c.fillStyle = grund; c.fillRect(0, 0, w, h); c.strokeStyle = muster; c.lineWidth = 3;
   for (const [x, y] of [[64, 64], [192, 192], [64, 192], [192, 64]]) {
     c.beginPath(); c.arc(x, y, 26, 0, Math.PI * 2); c.stroke();
     for (let k = 0; k < 8; k++) {
@@ -28,24 +37,25 @@ const teppich = (c, w, h) => {
       c.quadraticCurveTo(x + Math.cos(a + 0.3) * 44, y + Math.sin(a + 0.3) * 44, x + Math.cos(a + 0.6) * 30, y + Math.sin(a + 0.6) * 30); c.stroke();
     }
   }
-  c.fillStyle = '#1d3a6a';
+  c.fillStyle = raute;
   for (const [x, y] of [[128, 0], [0, 128], [128, 128], [128, 256], [256, 128]]) {
     c.beginPath(); c.moveTo(x, y - 18); c.lineTo(x + 18, y); c.lineTo(x, y + 18); c.lineTo(x - 18, y); c.fill();
   }
 };
-const paneel = (c, w, h) => {
+const paneel = ([, muster, , dunkel, hell]) => (c, w, h) => {
   const gr = c.createLinearGradient(0, 0, w, 0);
-  gr.addColorStop(0, '#3a1a10'); gr.addColorStop(0.5, '#5a2a18'); gr.addColorStop(1, '#3a1a10');
-  c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9a23a'; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20);
+  gr.addColorStop(0, dunkel); gr.addColorStop(0.5, hell); gr.addColorStop(1, dunkel);
+  c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = muster; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20);
 };
 
 // Wände sind nur von innen sichtbar. Dreht man die Ansicht hinter eine Wand, sieht man deshalb trotzdem hinein.
-export function raumBauen({ breite: W, tiefe: D, hoehe: H, tuerZ }) {
+export function raumBauen({ breite: W, tiefe: D, hoehe: H, tuerZ, id }) {
+  const farben = FARBEN[id];
   const g = new THREE.Group();
-  const boden = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), M(0xffffff, { map: canvasTex(256, 256, teppich, W / 4, D / 4), roughness: 0.95 }));
+  const boden = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), M(0xffffff, { map: canvasTex(256, 256, teppich(farben), W / 4, D / 4), roughness: 0.95 }));
   g.add(boden);
   for (const [w, x, z, ry] of [[W, 0, -D / 2, 0], [D, -W / 2, 0, Math.PI / 2], [D, W / 2, 0, -Math.PI / 2]]) {
-    const wand = new THREE.Mesh(new THREE.PlaneGeometry(w, H), M(0xffffff, { map: canvasTex(256, 256, paneel, Math.round(w / 2.2), 1), roughness: 0.8 }));
+    const wand = new THREE.Mesh(new THREE.PlaneGeometry(w, H), M(0xffffff, { map: canvasTex(256, 256, paneel(farben), Math.round(w / 2.2), 1), roughness: 0.8 }));
     wand.position.set(x, H / 2, z);
     wand.rotation.y = ry;
     g.add(wand);
@@ -107,4 +117,67 @@ export function kronleuchterBauen() {
     g.add(k);
   }
   return zusammenfassen(g);
+}
+
+// ---- Spieltische. Front mit den Gästen nach +z, der Croupier steht bei -z. ----
+const FILZ = 0x0f5a32;
+const karten = (g, x, z, y) => [-0.07, 0.07].forEach((d) => { const k = kiste(g, 0.12, 0.008, 0.17, 0xf6f1e4, x + d, y, z); k.rotation.y = d * 2; });
+const stapel = (g, x, z, y, farbe, n) => zylinder(g, 0.05, 0.05, 0.022 * n, farbe, x, y + 0.011 * n, z, 14);
+
+function blackjackTisch() {
+  const g = new THREE.Group();
+  for (const [r, h, farbe, y] of [[1.25, 0.85, HOLZ, 0.42], [1.29, 0.07, GOLD, 0.84], [1.16, 0.05, FILZ, 0.87]]) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28, 1, false, -Math.PI / 2, Math.PI), M(farbe));
+    t.position.y = y;
+    g.add(t);
+  }
+  kiste(g, 2.5, 0.85, 0.06, HOLZ, 0, 0.42, 0);
+  karten(g, 0, 0.3, 0.9);
+  for (const a of [-0.95, 0, 0.95]) {
+    karten(g, Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0.9);
+    stapel(g, Math.sin(a + 0.22) * 0.95, Math.cos(a + 0.22) * 0.95, 0.89, [0xc21d2b, 0x2266cc, 0x17181c][Math.round(a + 1)], 4);
+  }
+  return { g, sitze: [-0.95, 0, 0.95].map((a) => [Math.sin(a) * 1.62, Math.cos(a) * 1.62]), croupier: [0, -0.42] };
+}
+function rouletteTisch() {
+  const g = new THREE.Group();
+  kiste(g, 3.2, 0.85, 1.5, HOLZ, 0, 0.42, 0);
+  kiste(g, 3.3, 0.06, 1.6, GOLD, 0, 0.84, 0);
+  kiste(g, 3.0, 0.05, 1.32, FILZ, 0, 0.87, 0);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 12; k++) kiste(g, 0.13, 0.01, 0.2, (r + k) % 2 ? 0x9c1f1f : 0x141416, -0.3 + k * 0.15, 0.9, -0.28 + r * 0.24);
+  stapel(g, 0.3, 0.45, 0.89, 0x2266cc, 5); stapel(g, 0.9, 0.42, 0.89, 0xc21d2b, 3); stapel(g, 1.3, -0.45, 0.89, 0x17181c, 6);
+  zylinder(g, 0.56, 0.6, 0.16, 0x2a1408, -1.0, 0.97, 0, 32);
+  const rad = new THREE.Group();
+  for (let k = 0; k < 37; k++) {
+    const a = (k / 37) * Math.PI * 2, f = kiste(rad, 0.07, 0.02, 0.16, k === 0 ? 0x14733f : k % 2 ? 0xb3261e : 0x141416, Math.sin(a) * 0.42, 0, Math.cos(a) * 0.42);
+    f.rotation.y = a;
+  }
+  zylinder(rad, 0.33, 0.33, 0.03, 0x6a3a1c, 0, 0, 0, 24);
+  zylinder(rad, 0.03, 0.06, 0.14, GOLD, 0, 0.07, 0, 10);
+  const kugel = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), M(0xffffff));
+  kugel.position.set(0, 0.03, 0.5);
+  rad.add(kugel);
+  rad.position.set(-1.0, 1.06, 0);
+  g.add(rad);
+  return { g, dreht: rad, sitze: [[-0.2, 1.2], [0.6, 1.2], [1.4, 1.2], [2.05, 0]], croupier: [0.3, -1.1] };
+}
+function pokerTisch() {
+  const g = new THREE.Group();
+  for (const [r, h, farbe, y] of [[1, 0.1, 0x3a1a10, 0.83], [0.9, 0.04, 0x7a1420, 0.88]]) zylinder(g, r, r, h, farbe, 0, y, 0, 40).scale.set(1.7, 1, 1);
+  zylinder(g, 0.3, 0.5, 0.8, HOLZ, 0, 0.4, 0);
+  for (let k = 0; k < 5; k++) kiste(g, 0.14, 0.01, 0.2, 0xf6f1e4, -0.36 + k * 0.18, 0.905, -0.1);
+  const sitze = [[-1.1, 1.25], [0, 1.4], [1.1, 1.25], [-2.05, 0.2], [2.05, 0.2]];
+  sitze.forEach(([x, z], i) => { karten(g, x * 0.62, z * 0.52, 0.91); stapel(g, x * 0.62 + 0.24, z * 0.52, 0.9, [0xc21d2b, 0x2266cc, 0x17181c, 0x6a2bb0, 0xd4a640][i], 3 + i); });
+  return { g, sitze, croupier: [0, -1.25] };
+}
+const TISCHE = { blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
+const tischVorlagen = {};
+export function tischBauen(art) {
+  if (!tischVorlagen[art]) {
+    const t = TISCHE[art]();
+    tischVorlagen[art] = { ...t, fest: zusammenfassen(t.g, { ausser: t.dreht ? [t.dreht] : [] }), dreht: t.dreht && zusammenfassen(t.dreht), ort: t.dreht?.position };
+  }
+  const v = tischVorlagen[art], g = v.fest.clone(), dreht = v.dreht?.clone();
+  if (dreht) { dreht.position.copy(v.ort); g.add(dreht); }
+  return { g, dreht, sitze: v.sitze, croupier: v.croupier };
 }

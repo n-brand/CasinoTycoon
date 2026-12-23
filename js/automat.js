@@ -16,6 +16,9 @@ export function gewinntabelle(hausvorteil) {
   return GRUNDTABELLE.map((z) => ({ ...z, chance: z.chance * skala }));
 }
 
+const gemerkt = new Map();
+const tabelle = (h) => { if (!gemerkt.has(h)) gemerkt.set(h, gewinntabelle(h)); return gemerkt.get(h); };
+
 export function auszahlungsquote(hausvorteil) {
   return gewinntabelle(hausvorteil).reduce((summe, z) => summe + z.chance * z.faktor, 0);
 }
@@ -49,7 +52,7 @@ function nietenbild(rng) {
 
 export function runde(hausvorteil, rng = Math.random) {
   let rest = rng();
-  for (const z of gewinntabelle(hausvorteil)) {
+  for (const z of tabelle(hausvorteil)) {
     rest -= z.chance;
     if (rest < 0) return { walzen: gewinnbild(z.id, rng), faktor: z.faktor, name: z.name };
   }

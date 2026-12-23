@@ -11,7 +11,7 @@
   --gut: #8fdc9a;
   --teppich: #6d2620;
 }
-* { box-sizing: border-box; margin: 0; }
+*, ::before, ::after { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 body {
   min-height: 100dvh; background: var(--wand2); color: var(--papier);
@@ -116,6 +116,36 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-align: right; border-bottom: 1px solid var(--linie); } th:first-child, td:first-child { text-align: left; } th { font-weight: 400; color: var(--leise); }
 .quoten + .hinweis { margin: 8px 0 14px; }
 .cheats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+
+.zimmer { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.zimmer button { flex: 1 0 auto; min-width: 128px; min-height: 54px; padding: 6px 14px; text-align: left; line-height: 1.25; border: 1px solid var(--linie); border-radius: 10px; background: var(--wand); }
+.zimmer b, .zimmer span { display: block; white-space: nowrap; } .zimmer span { font-size: .85rem; color: var(--leise); }
+.zimmer [aria-current=true] { border-color: var(--messing); box-shadow: inset 0 3px 0 var(--messing); }
+.zimmer .kaufbar { background: var(--messing); color: #2a1a04; border-color: var(--messing); } .zimmer .kaufbar span { color: #4a3208; }
+.zimmer .zu { background: none; border-style: dashed; color: var(--leise); }
+.ausbauKopf { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.menge { display: flex; } .menge button { min-width: 48px; min-height: 40px; border: 1px solid var(--linie); background: none; font-weight: 700; }
+.menge button:first-child { border-radius: 8px 0 0 8px; } .menge button:last-child { border-radius: 0 8px 8px 0; } .menge button + button { border-left: 0; }
+.menge [aria-pressed=true] { background: var(--flaeche); color: var(--messing); }
+h2 small { font-size: .9rem; font-weight: 400; color: var(--leise); }
+#spielTitel { margin-bottom: 10px; }
+.spielknoepfe { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.filz { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: #0f5a38; border: 3px solid #5a2c18; }
+.hand > div { display: flex; flex-wrap: wrap; gap: 6px; min-height: 68px; }
+.spielkarte { display: grid; place-items: center; width: 48px; height: 66px; border-radius: 6px; background: var(--papier); color: #1c1c1c; font-weight: 700; font-size: 1.1rem; }
+.spielkarte.rot { color: #b8202c; } .spielkarte.zu { background: repeating-linear-gradient(45deg, #8c2a22 0 5px, #a8382e 5px 10px); border: 3px solid var(--papier); }
+.kessel { position: relative; overflow: hidden; border-radius: 10px; border: 3px solid var(--messing); background: #111; }
+.kessel::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: 48px; margin-left: -24px; border: 3px solid var(--messing); border-radius: 4px; }
+.band { display: flex; width: max-content; } .band i { flex: none; display: grid; place-items: center; width: 44px; height: 56px; font-style: normal; font-weight: 700; }
+.band .rot { background: #b3261e; } .band .schwarz { background: #1b1b1e; } .band .gruen { background: #14733f; }
+.wetten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.wetten button, .wetten label { min-height: 44px; border: 2px solid var(--linie); border-radius: 8px; background: none; font-size: .9rem; }
+.wetten label { display: flex; align-items: center; justify-content: center; gap: 4px; } .wetten input { width: 2.6em; min-height: 32px; font: inherit; color: inherit; background: var(--wand2); border: 0; border-radius: 4px; text-align: center; }
+.wetten [aria-pressed=true], .wetten .an { border-color: var(--messing); background: var(--flaeche); }
+.kurve { position: relative; border-radius: 10px; background: #0b1b18; border: 1px solid var(--linie); } .kurve canvas { display: block; width: 100%; }
+.kurve b { position: absolute; left: 16px; top: 10px; font-size: 2rem; }
+.auto { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; } .auto select { min-height: 40px; font: inherit; color: inherit; background: var(--wand2); border: 1px solid var(--linie); border-radius: 8px; padding: 0 8px; }
+.kurz { display: grid; place-items: center; height: 28px; font-size: .72rem; font-weight: 700; color: #2b2418; background: var(--papier); border-radius: 2px; }
 footer { padding-top: 16px; text-align: center; font-size: .85rem; color: var(--leise); }
 
 #meldungen { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
@@ -132,7 +162,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .kopf { gap: 14px; } .kopf .kasse { min-width: 0; flex: 1; } .kopfknoepfe { margin: 0; }
 }
 @media (max-width: 480px) {
-  .kopf .kasse b { font-size: 1.35rem; } .kopf b { font-size: 1rem; } .kopfknoepfe { gap: 4px; } .kopfknoepfe button { width: 40px; height: 44px; padding: 7px; }
+  .kopf .kasse b { font-size: 1.3rem; } .kopf .gaeste { display: none; } .zimmer { scrollbar-width: none; } .kopf b { font-size: 1rem; } .kopfknoepfe { gap: 4px; } .kopfknoepfe button { width: 40px; height: 44px; padding: 7px; }
   .ziel { grid-template-columns: 1fr; }
   .halle { height: 270px; }
   .boden { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 4px; padding-inline: 8px; }

@@ -124,6 +124,7 @@ const KLAENGE = {
     note(150, 0, 0.09, { bis: 85, pegel: 0.32 });
     geraeusch(0, 0.035, { pegel: 0.25, hoehe: 1200 });
   },
+  karte() { geraeusch(0, 0.05, { pegel: 0.3, hoehe: 2600, guete: 0.8 }); geraeusch(0.03, 0.03, { pegel: 0.15, hoehe: 1100 }); },
   gewinnKlein() { folge([659, 880], 0.09, (h, t) => glocke(h, t, 0.3)); },
   gewinnMittel() { folge([523, 659, 784, 1047], 0.09, (h, t, ende) => glocke(h, t, ende ? 0.7 : 0.35)); },
   gewinnGross() {

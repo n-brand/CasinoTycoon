@@ -1,0 +1,254 @@
+// Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
+//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)
+import { SYMBOLE } from './balance.js';
+import { runde } from './automat.js';
+import {
+  karteZiehen, karteText, karteRot, handWert, blackjackTipp, blackjackErgebnis, dealerSpielen,
+  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, absturzZiehen, crashFaktor, blattZiehen, SPIELE,
+} from './spiele.js';
+import { WALZENBILD } from './symbole.js';
+import { geld, faktorText } from './zahlen.js';
+
+const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+const warten = (ms) => new Promise((r) => setTimeout(r, ruhig.matches ? 0 : ms));
+const zufallssymbol = () => WALZENBILD[SYMBOLE[Math.floor(Math.random() * SYMBOLE.length)].id];
+// Bewegt ein Element. Im Hintergrund-Tab halten Browser Animationen an, darum endet das Warten spätestens nach der Dauer.
+const bewegen = (el, bilder, ms, easing) => {
+  if (ruhig.matches) return Promise.resolve();
+  const a = el.animate(bilder, { duration: ms, easing });
+  return Promise.race([a.finished.catch(() => {}), warten(ms + 60)]);
+};
+const kartenHtml = (karten, verdeckt = 0) => karten.map((k) => `<span class="spielkarte${karteRot(k) ? ' rot' : ''}">${karteText(k)}</span>`).join('') + '<span class="spielkarte zu"></span>'.repeat(verdeckt);
+
+const BAUEN = {
+  automat(feld, api) {
+    feld.innerHTML = '<div class="walzen"><div><i></i></div><div><i></i></div><div><i></i></div></div>';
+    const walzen = [...feld.querySelectorAll('.walzen > div')];
+    walzen.forEach((w) => { w.firstElementChild.innerHTML = zufallssymbol(); });
+    return [{ text: 'Drehen', start: true, async tun() {
+      const e = api.einsetzen();
+      if (!e) return;
+      const r = runde(e.vorteil);
+      api.raum({ ...r, gewinn: r.faktor * e.betrag });
+      api.klang('hebel');
+      api.klang('walzenAn');
+      api.sagen('Die Walzen drehen sich');
+      await Promise.all(walzen.map(async (walze, i) => { // Die Dauer hängt nie vom Ergebnis ab.
+        const band = walze.firstElementChild;
+        band.innerHTML = WALZENBILD[r.walzen[i]] + Array.from({ length: 8 + i * 4 }, zufallssymbol).join('') + band.firstElementChild.outerHTML;
+        const n = band.childElementCount;
+        await bewegen(band, [{ transform: `translateY(-${((n - 1) / n) * 100}%)` }, { transform: 'translateY(0)' }], 650 + i * 300, 'cubic-bezier(.2,.6,.3,1)');
+        band.innerHTML = WALZENBILD[r.walzen[i]];
+        api.klang('walze');
+      }));
+      api.klang('walzenAus');
+      api.fertig(r.faktor, r.name);
+    } }];
+  },
+
+  blackjack(feld, api) {
+    feld.innerHTML = '<div class="filz"><div class="hand"><span>Dealer <b></b></span><div></div></div><div class="hand"><span>Du <b></b></span><div></div></div></div>';
+    const [dealerFeld, meinFeld] = [...feld.querySelectorAll('.hand')].map((h) => ({ wert: h.querySelector('b'), karten: h.querySelector('div') }));
+    dealerFeld.karten.innerHTML = kartenHtml([], 2);
+    meinFeld.karten.innerHTML = kartenHtml([], 2);
+    let spieler = [], dealer = [], einsatz = null;
+    const zeigen = (verdeckt) => {
+      dealerFeld.karten.innerHTML = kartenHtml(dealer, verdeckt);
+      meinFeld.karten.innerHTML = kartenHtml(spieler);
+      dealerFeld.wert.textContent = handWert(dealer).summe;
+      meinFeld.wert.textContent = handWert(spieler).summe;
+    };
+    const tipp = () => api.sagen(`Tipp: ${blackjackTipp(spieler, dealer[0]) ? 'Karte nehmen' : 'Halten'}`);
+    async function abschluss() {
+      api.sperren(true);
+      if (handWert(spieler).summe <= 21) {
+        const ganze = dealerSpielen([...dealer], Math.random);
+        while (dealer.length < ganze.length) {
+          await warten(480);
+          dealer.push(ganze[dealer.length]);
+          api.klang('karte');
+          zeigen(0);
+        }
+        await warten(300);
+      } else zeigen(0);
+      const e = blackjackErgebnis(spieler, dealer, einsatz.vorteil);
+      einsatz = null;
+      api.fertig(e.faktor, e.name);
+    }
+    return [
+      { text: 'Geben', start: true, tun() {
+        einsatz = api.einsetzen();
+        if (!einsatz) return;
+        spieler = [karteZiehen(), karteZiehen()];
+        dealer = [karteZiehen()];
+        api.klang('karte');
+        zeigen(1);
+        if (handWert(spieler).summe === 21) return abschluss();
+        tipp();
+        api.sperren(false);
+      } },
+      { text: 'Karte', tun() {
+        spieler.push(karteZiehen());
+        api.klang('karte');
+        zeigen(1);
+        if (handWert(spieler).summe >= 21) return abschluss();
+        tipp();
+      } },
+      { text: 'Halten', tun: abschluss },
+    ];
+  },
+
+  roulette(feld, api) {
+    const farbe = (z) => (z === 0 ? 'gruen' : ROT.has(z) ? 'rot' : 'schwarz');
+    const zelle = (z) => `<i class="${farbe(z)}">${z}</i>`;
+    feld.innerHTML = `<div class="kessel"><div class="band">${RAD.slice(0, 15).map(zelle).join('')}</div></div>
+      <div class="wetten" role="group" aria-label="Wette">${Object.entries(WETTEN).map(([id, w]) => `<button type="button" data-wette="${id}">${w.name}</button>`).join('')}
+      <label>Zahl <input type="number" min="0" max="36" value="17" inputmode="numeric"></label></div>`;
+    const band = feld.querySelector('.band'), eingabe = feld.querySelector('input'), knoepfe = [...feld.querySelectorAll('[data-wette]')];
+    let wette = 'rot';
+    const markieren = () => {
+      knoepfe.forEach((k) => k.setAttribute('aria-pressed', k.dataset.wette === wette));
+      eingabe.parentElement.classList.toggle('an', !(wette in WETTEN));
+    };
+    knoepfe.forEach((k) => k.addEventListener('click', () => { wette = k.dataset.wette; markieren(); }));
+    const zahlWaehlen = () => {
+      const n = Math.min(36, Math.max(0, Math.floor(Number(eingabe.value) || 0)));
+      wette = String(n);
+      markieren();
+    };
+    eingabe.addEventListener('focus', zahlWaehlen);
+    eingabe.addEventListener('input', zahlWaehlen);
+    markieren();
+    return [{ text: 'Kugel werfen', start: true, async tun() {
+      const e = api.einsetzen();
+      if (!e) return;
+      const gewaehlt = wette, z = kugelWerfen(), start = RAD.indexOf(z);
+      api.klang('walzenAn');
+      api.sagen('Die Kugel rollt');
+      // Das Band zeigt die echte Reihenfolge im Kessel, die Zahl landet in der Mitte.
+      const felder = Array.from({ length: 74 }, (_, k) => RAD[(start - 66 + k + 37 * 3) % 37]);
+      band.innerHTML = felder.map(zelle).join('');
+      const breite = band.firstElementChild.getBoundingClientRect().width || 44, mitte = band.parentElement.clientWidth / 2;
+      const ziel = `translateX(${mitte - (66 + 0.5) * breite}px)`;
+      band.style.transform = ziel;
+      await bewegen(band, [{ transform: `translateX(${mitte - 4.5 * breite}px)` }, { transform: ziel }], 2600, 'cubic-bezier(.15,.6,.2,1)');
+      api.klang('walzenAus');
+      api.klang('walze');
+      const r = rouletteErgebnis(gewaehlt, z, e.vorteil);
+      api.fertig(r.faktor, `${z} ${{ gruen: 'Grün', rot: 'Rot', schwarz: 'Schwarz' }[farbe(z)]}, gesetzt auf ${r.name}`);
+    } }];
+  },
+
+  crash(feld, api) {
+    feld.innerHTML = `<div class="kurve"><canvas width="640" height="260"></canvas><b>1.00×</b></div>
+      <label class="auto">Automatisch aussteigen bei <select><option value="">nie</option>${[1.5, 2, 3, 5, 10].map((x) => `<option value="${x}">${x}×</option>`).join('')}</select></label>`;
+    const flaeche = feld.querySelector('canvas'), c = flaeche.getContext('2d'), anzeige = feld.querySelector('b'), auto = feld.querySelector('select');
+    let lauf = null;
+    const malen = (t, farbe) => {
+      const m = crashFaktor(t), hoch = Math.max(2, m) - 1, breit = Math.max(5, t);
+      c.clearRect(0, 0, 640, 260);
+      c.lineWidth = 6;
+      c.lineCap = 'round';
+      c.strokeStyle = farbe;
+      c.beginPath();
+      for (let k = 0; k <= 60; k++) {
+        const u = (k / 60) * t;
+        c[k ? 'lineTo' : 'moveTo'](20 + (u / breit) * 590, 240 - ((Math.exp(u * 0.16) - 1) / hoch) * 205);
+      }
+      c.stroke();
+    };
+    function ende(faktor, text) {
+      clearInterval(lauf.uhr);
+      document.removeEventListener('visibilitychange', lauf.weg);
+      malen((performance.now() - lauf.seit) / 1000, faktor ? '#8fdc9a' : '#d9694f');
+      anzeige.textContent = faktorText(faktor || lauf.absturz);
+      lauf = null;
+      if (!faktor) api.klang('walze');
+      api.fertig(faktor, text);
+    }
+    const aussteigen = () => {
+      if (!lauf) return;
+      const m = crashFaktor((performance.now() - lauf.seit) / 1000);
+      if (m <= lauf.absturz) ende(m, `Ausgestiegen bei ${faktorText(m)}`); else ende(0, `Abgestürzt bei ${faktorText(lauf.absturz)}`);
+    };
+    return [
+      { text: 'Starten', start: true, tun() {
+        const e = api.einsetzen();
+        if (!e) return;
+        const ziel = Number(auto.value) || Infinity;
+        lauf = { seit: performance.now(), absturz: Math.floor(absturzZiehen(e.vorteil) * 100) / 100 };
+        lauf.weg = () => { if (document.hidden) aussteigen(); }; // wer den Tab wechselt, steigt aus statt abzustürzen
+        document.addEventListener('visibilitychange', lauf.weg);
+        api.klang('hebel');
+        api.sagen('Steig aus, bevor die Kurve abstürzt');
+        api.sperren(false);
+        lauf.uhr = setInterval(() => {
+          const t = (performance.now() - lauf.seit) / 1000, m = crashFaktor(t);
+          if (ziel <= m && ziel <= lauf.absturz) return ende(ziel, `Ausgestiegen bei ${faktorText(ziel)}`);
+          if (m > lauf.absturz) return ende(0, `Abgestürzt bei ${faktorText(lauf.absturz)}`);
+          anzeige.textContent = faktorText(m);
+          malen(t, '#e8b24a');
+        }, 40);
+      } },
+      { text: 'Aussteigen', tun: aussteigen },
+    ];
+  },
+
+  poker(feld, api) {
+    feld.innerHTML = '<div class="filz"><div class="hand"><div></div></div></div>';
+    const hand = feld.querySelector('.hand div');
+    hand.innerHTML = kartenHtml([], 5);
+    return [{ text: 'Fünf Karten geben', start: true, async tun() {
+      const e = api.einsetzen();
+      if (!e) return;
+      const karten = blattZiehen(), r = SPIELE.poker.auswerten(karten, e.vorteil);
+      hand.innerHTML = kartenHtml([], 5);
+      api.sagen('Karten werden aufgedeckt');
+      for (let k = 1; k <= 5; k++) {
+        await warten(330);
+        hand.innerHTML = kartenHtml(karten.slice(0, k), 5 - k);
+        api.klang('karte');
+      }
+      await warten(200);
+      api.fertig(r.faktor, r.name ?? 'Kein Paar');
+    } }];
+  },
+};
+
+// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde.
+export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum }) {
+  let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
+  const api = {
+    klang, raum,
+    sagen(text) { ergebnis.className = 'ergebnis'; ergebnis.textContent = text; },
+    einsetzen() { const e = einsetzen(); if (e) zustand = 'laeuft'; api.einsatz = e?.betrag; return e; },
+    sperren(ja) { zustand = ja ? 'laeuft' : 'dran'; aktualisieren(); },
+    fertig(faktor, name) {
+      zustand = 'bereit';
+      const betrag = api.einsatz, gewinn = abrechnen(faktor);
+      ergebnis.className = `ergebnis${faktor > 1 ? ' gewonnen' : ''}`;
+      ergebnis.textContent = faktor > 1 ? `${name}: ${geld(gewinn)} gewonnen` : faktor === 1 ? `${name}, ${geld(betrag)} zurück` : `${name ? `${name}. ` : ''}Kein Gewinn, ${geld(betrag)} eingesetzt`;
+      aktualisieren();
+    },
+  };
+  let genug = true;
+  const liste = BAUEN[art](feld, api).map((k) => {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'haupt gross';
+    el.textContent = k.text;
+    el.addEventListener('click', () => { if (zustand === (k.start ? 'bereit' : 'dran')) { k.tun(); aktualisieren(); } });
+    return { ...k, el };
+  });
+  knoepfe.replaceChildren(...liste.map((k) => k.el));
+  api.sagen('Wähle deinen Einsatz.');
+  function aktualisieren(hatGeld = genug) {
+    genug = hatGeld;
+    for (const k of liste) {
+      k.el.disabled = k.start ? zustand !== 'bereit' || !genug : zustand !== 'dran';
+      const text = k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : k.text;
+      if (k.el.textContent !== text) k.el.textContent = text;
+    }
+  }
+  return { art, aktualisieren };
+}

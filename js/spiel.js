@@ -1,28 +1,35 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
-  START, HAUSVORTEIL, GAESTE, VERBESSERUNGEN, STIMMUNG, RATEN, RATE1_GAESTE, RIVALE, STAERKE, FREISPIELE, OFFLINE,
+  START, ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
 } from './balance.js';
-import { runde } from './automat.js';
+import { SPIELE } from './spiele.js';
 
-export const VERSION = 1;
-const V = Object.fromEntries(VERBESSERUNGEN.map((v) => [v.id, v]));
+export const VERSION = 2;
+export const STUFEN = ['einsatz', 'werbung', 'getraenke', 'personal'];
 const leereQuote = () => ({ runden: 0, treffer: 0, eingesetzt: 0, ausgezahlt: 0, erwartet: 0, hoechster: 0 });
+
+export const neuesZimmer = (einheiten = 1) => ({
+  einheiten,
+  groesse: 0,
+  stufen: Object.fromEntries(STUFEN.map((id) => [id, 0])),
+  hausvorteil: START.hausvorteil,
+  gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz }
+  naechsterGast: 1,
+  einnahmen: [], // letzte Sekunden, für die Anzeige pro Sekunde
+});
 
 export function neuerSpielstand() {
   return {
     version: VERSION,
     zeit: 0, // gespielte Sekunden
     kasse: START.kasse,
-    hausvorteil: START.hausvorteil,
-    stufen: Object.fromEntries(VERBESSERUNGEN.map((v) => [v.id, 0])),
-    beuteAutomaten: 0,
+    zimmer: [neuesZimmer(START.einheiten)], // nur freigeschaltete, Reihenfolge wie ZIMMER
+    aktuell: 0, // angezeigtes Zimmer
     raten: 0,
     rivale: { anteil: RIVALE.startAnteil, zeit: 0, besiegt: false },
     freispiele: 0, // restliche Sekunden
     stimmung: 0,
-    gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz }
-    naechsterGast: 1,
-    einnahmen: [], // letzte Sekunden, für die Anzeige pro Sekunde
+    offen: { betrag: 0, zimmer: 0, vorteil: 0 }, // eigener Einsatz einer laufenden Runde
     statistik: {
       verdient: 0, offline: 0, cheats: 0, besucher: 0, siegZeit: null,
       gegangen: { genug: 0, voll: 0 },
@@ -31,63 +38,119 @@ export function neuerSpielstand() {
   };
 }
 
-// ---- abgeleitete Werte ----
-export const automaten = (s) => START.automaten + s.stufen.automaten + s.beuteAutomaten;
-export const einsatz = (s) => Math.round(GAESTE.einsatz * V.einsatz.faktor ** s.stufen.einsatz);
-export const rundenDauer = (s) => GAESTE.rundenDauer / V.personal.faktor ** s.stufen.personal;
-export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
-export const rundenJeGast = (s, h = s.hausvorteil) => Math.max(1,
-  HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit) * V.getraenke.faktor ** s.stufen.getraenke);
-export const gaesteProSekunde = (s) => GAESTE.proSekunde * V.werbung.faktor ** s.stufen.werbung
-  * (s.raten >= 1 ? RATE1_GAESTE : 1) * (1 + STIMMUNG.mehrGaeste * s.stimmung);
-export const preis = (s, id) => Math.round(V[id].preis * V[id].wachstum ** s.stufen[id]);
-export const ausgebaut = (s, id) => s.stufen[id] >= V[id].max;
+// ---- abgeleitete Werte, i = Nummer des Zimmers ----
+const mehr = (id, n) => 1 + AUSBAU[id].plus * n + AUSBAU[id].mehr * n * n;
+export const wirkung = (id, n) => (id === 'einsatz'
+  ? AUSBAU.einsatz.faktor ** n * AUSBAU.einsatz.sprung ** Math.floor(n / AUSBAU.einsatz.sprungAlle) : mehr(id, n));
 
-export function erwarteteEinnahmen(s) {
-  const besetzt = Math.min(automaten(s), gaesteProSekunde(s) * rundenJeGast(s) * rundenDauer(s));
-  return (besetzt * einsatz(s) * s.hausvorteil) / rundenDauer(s);
+export const plaetze = (s, i) => ZIMMER[i].plaetze[s.zimmer[i].groesse];
+export const sitze = (s, i) => s.zimmer[i].einheiten * ZIMMER[i].sitze;
+export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => Math.round(ZIMMER[i].einsatz * wirkung('einsatz', stufe)
+  * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung));
+export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
+export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
+export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1,
+  HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit) * mehr('getraenke', s.zimmer[i].stufen.getraenke));
+export const gaesteProSekunde = (s, i) => GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1);
+
+export function erwarteteEinnahmen(s, i) {
+  if (i === undefined) return s.zimmer.reduce((summe, _, k) => summe + erwarteteEinnahmen(s, k), 0);
+  const dauer = rundenDauer(s, i), besetzt = Math.min(sitze(s, i), gaesteProSekunde(s, i) * rundenJeGast(s, i) * dauer);
+  return (besetzt * einsatz(s, i) * s.zimmer[i].hausvorteil) / dauer;
 }
 
 const FENSTER = 15;
-export const einnahmenProSekunde = (s) => (s.einnahmen.length
-  ? s.einnahmen.reduce((a, b) => a + b, 0) / s.einnahmen.length : 0);
+const schnitt = (liste) => (liste.length ? liste.reduce((a, b) => a + b, 0) / liste.length : 0);
+export const einnahmenProSekunde = (s, i) => (i === undefined
+  ? s.zimmer.reduce((summe, z) => summe + schnitt(z.einnahmen), 0) : schnitt(s.zimmer[i].einnahmen));
 
-// ---- Rivale ----
-export const rivaleAktiv = (s) => s.raten >= RATEN.length && !s.rivale.besiegt;
-export const rivaleMitAktion = (s) => s.rivale.zeit % RIVALE.aktionAlle >= RIVALE.aktionAlle - RIVALE.aktionDauer;
-export const staerkeRivale = (s) => RIVALE.staerke * (rivaleMitAktion(s) ? RIVALE.aktionFaktor : 1);
-export const staerke = (s) => 100
-  * (1 + STAERKE.werbung * s.stufen.werbung + STAERKE.getraenke * s.stufen.getraenke
-    + STAERKE.automat * (automaten(s) - START.automaten))
-  * Math.exp((START.hausvorteil - s.hausvorteil) / STAERKE.vorteilWirkung)
-  * (1 + STAERKE.stimmung * s.stimmung)
-  * (s.freispiele > 0 ? FREISPIELE.faktor : 1);
-export const kundenbewegung = (s) => Math.max(-RIVALE.maxVerlust,
-  Math.min(RIVALE.maxGewinn, (staerke(s) / staerkeRivale(s) - 1) * RIVALE.tempo));
-export const freispielePreis = (s) => Math.max(FREISPIELE.mindestpreis,
-  Math.round(erwarteteEinnahmen(s) * FREISPIELE.sekundenEinkommen));
+// ---- Preise ----
+const grundwert = (i) => (ZIMMER[i].sitze * ZIMMER[i].einsatz * START.hausvorteil) / ZIMMER[i].dauer; // Einnahmen pro Sekunde des ersten Automaten oder Tisches
+const runden2 = (n) => { if (n < 100) return Math.round(n); const p = 10 ** (Math.floor(Math.log10(n)) - 2); return Math.round(n / p) * p; };
+const gekauft = (i, einheiten) => einheiten - (i === 0 ? START.einheiten : 1);
+const einheitPreis = (i, einheiten) => grundwert(i) * AUSBAU.einheit.preis * AUSBAU.einheit.wachstum ** gekauft(i, einheiten);
 
-// ---- Ziel ----
-export function naechstesZiel(s) {
-  if (s.raten < RATEN.length) {
-    const r = RATEN[s.raten];
-    return { art: 'rate', nummer: s.raten + 1, von: RATEN.length, betrag: r.betrag, belohnung: r.belohnung,
-      fortschritt: Math.min(1, s.kasse / r.betrag) };
-  }
-  if (!s.rivale.besiegt) return { art: 'rivale', fortschritt: s.rivale.anteil / 100 };
-  return { art: 'fertig', fortschritt: 1 };
+export function preis(s, i, id, stufe = s.zimmer[i].stufen[id]) {
+  const z = s.zimmer[i];
+  if (id === 'einheit') return runden2(einheitPreis(i, z.einheiten));
+  if (id === 'vergroessern') return runden2(einheitPreis(i, plaetze(s, i)) * AUSBAU.vergroessern.anteil);
+  return runden2(grundwert(i) * AUSBAU[id].preis * AUSBAU[id].wachstum ** stufe);
+}
+// 'max' = fertig ausgebaut, 'platz' = erst vergrössern, null = kaufbar
+export function sperre(s, i, id) {
+  const z = s.zimmer[i], letzte = z.groesse >= ZIMMER[i].plaetze.length - 1;
+  if (id === 'einheit') return z.einheiten < plaetze(s, i) ? null : letzte ? 'max' : 'platz';
+  if (id === 'vergroessern') return letzte ? 'max' : null;
+  return z.stufen[id] >= AUSBAU[id].max ? 'max' : null;
 }
 
-// ---- Aktionen des Spielers ----
-export function kaufen(s, id) {
-  if (ausgebaut(s, id) || s.kasse < preis(s, id)) return false;
-  s.kasse -= preis(s, id);
-  s.stufen[id] += 1;
+// Wie viele Stufen für "menge" (1, 10 oder Infinity) drin sind und was sie zusammen kosten.
+// Bei 1 und 10 wird der volle Preis genannt, bei Infinity so viel, wie die Kasse hergibt (mindestens eine Stufe).
+export function angebot(s, i, id, menge = 1) {
+  if (sperre(s, i, id)) return null;
+  if (!STUFEN.includes(id)) return { anzahl: 1, preis: preis(s, i, id) };
+  const ab = s.zimmer[i].stufen[id], hoechstens = Math.min(menge, AUSBAU[id].max - ab);
+  let summe = preis(s, i, id, ab), anzahl = 1;
+  while (anzahl < hoechstens) {
+    const p = preis(s, i, id, ab + anzahl);
+    if (menge === Infinity && summe + p > s.kasse) break;
+    summe += p;
+    anzahl++;
+  }
+  return { anzahl, preis: summe };
+}
+
+export function kaufen(s, i, id, menge = 1) {
+  const a = angebot(s, i, id, menge);
+  if (!a || s.kasse < a.preis) return false;
+  s.kasse -= a.preis;
+  if (id === 'einheit') s.zimmer[i].einheiten += 1;
+  else if (id === 'vergroessern') s.zimmer[i].groesse += 1;
+  else s.zimmer[i].stufen[id] += a.anzahl;
   return true;
 }
 
-export function setzeHausvorteil(s, wert) {
-  s.hausvorteil = Math.min(maxHausvorteil(s), Math.max(HAUSVORTEIL.min, Math.round(wert * 100) / 100));
+export function zimmerKaufen(s) {
+  const naechstes = ZIMMER[s.zimmer.length];
+  if (!naechstes || s.kasse < naechstes.preis) return false;
+  s.kasse -= naechstes.preis;
+  s.zimmer.push(neuesZimmer());
+  s.aktuell = s.zimmer.length - 1;
+  return true;
+}
+
+export function setzeHausvorteil(s, i, wert) {
+  s.zimmer[i].hausvorteil = Math.min(maxHausvorteil(s), Math.max(HAUSVORTEIL.min, Math.round(wert * 100) / 100));
+}
+
+// ---- Rivale ----
+export const rivaleAktiv = (s) => s.raten >= RATEN.length && s.zimmer.length >= RIVALE.abZimmer && !s.rivale.besiegt;
+export const rivaleMitAktion = (s) => s.rivale.zeit % RIVALE.aktionAlle >= RIVALE.aktionAlle - RIVALE.aktionDauer;
+export const staerkeRivale = (s) => RIVALE.staerke * (rivaleMitAktion(s) ? RIVALE.aktionFaktor : 1);
+export function staerke(s) {
+  let bonus = 1, vorteil = 0;
+  s.zimmer.forEach((z, i) => {
+    bonus += STAERKE.werbung * z.stufen.werbung + STAERKE.getraenke * z.stufen.getraenke + STAERKE.einheit * gekauft(i, z.einheiten) + STAERKE.einsatz * z.stufen.einsatz;
+    vorteil += z.hausvorteil / s.zimmer.length;
+  });
+  return 100 * bonus * Math.exp((START.hausvorteil - vorteil) / STAERKE.vorteilWirkung)
+    * (1 + STAERKE.stimmung * s.stimmung) * (s.freispiele > 0 ? FREISPIELE.faktor : 1);
+}
+export const kundenbewegung = (s) => Math.max(-RIVALE.maxVerlust,
+  Math.min(RIVALE.maxGewinn, (staerke(s) / staerkeRivale(s) - 1) * RIVALE.tempo));
+export const freispielePreis = (s) => Math.max(FREISPIELE.mindestpreis, runden2(erwarteteEinnahmen(s) * FREISPIELE.sekundenEinkommen));
+
+// ---- Ziel ----
+export function naechstesZiel(s) {
+  const r = RATEN[s.raten], z = ZIMMER[s.zimmer.length];
+  if (r && !(z?.preis < r.betrag)) {
+    return { art: 'rate', nummer: s.raten + 1, von: RATEN.length, betrag: r.betrag, belohnung: r.belohnung, fortschritt: Math.min(1, s.kasse / r.betrag) };
+  }
+  if (rivaleAktiv(s)) return { art: 'rivale', fortschritt: s.rivale.anteil / 100 };
+  if (z) return { art: 'zimmer', zimmer: z, nummer: s.zimmer.length + 1, betrag: z.preis, fortschritt: Math.min(1, s.kasse / z.preis) };
+  // Endlos: nächste Tausendermarke der gesamten Einnahmen
+  const v = Math.max(1e9, s.statistik.verdient), stufe = Math.floor(Math.log10(v) / 3 + 1e-9);
+  return { art: 'endlos', betrag: 10 ** (3 * (stufe + 1)), fortschritt: Math.log10(v) / 3 - stufe };
 }
 
 export function rateZahlen(s) {
@@ -105,62 +168,63 @@ export function freispieleStarten(s) {
   return true;
 }
 
-// Nur zum Testen. Zählt nicht als Einnahme.
+// Nur zum Testen. Zählt nicht als Einnahme. Ohne Betrag: Kasse mal 1000. Grenze, damit Zahlen speicherbar bleiben.
 export function geldCheaten(s, betrag) {
-  s.kasse += betrag;
-  s.statistik.cheats += betrag;
+  const plus = Math.max(0, Math.min(betrag ?? Math.max(1, s.kasse) * 999, 1e250 - s.kasse));
+  s.kasse += plus;
+  s.statistik.cheats += plus;
 }
 
-function buchen(quote, betrag, ergebnis, hausvorteil) {
-  const gewinn = betrag * ergebnis.faktor;
+function buchen(quote, betrag, faktor, hausvorteil) {
+  const gewinn = betrag * faktor;
   quote.runden += 1;
   quote.eingesetzt += betrag;
   quote.ausgezahlt += gewinn;
   quote.erwartet += betrag * (1 - hausvorteil);
-  if (gewinn) quote.treffer += 1;
+  if (faktor > 1) quote.treffer += 1;
   quote.hoechster = Math.max(quote.hoechster, gewinn);
   return gewinn;
 }
 
-// Eigene Runde: Der Hausvorteil landet wieder in der eigenen Kasse, im Schnitt kostet Selbstspielen also nichts.
-export function selbstSpielen(s, stufe, rng = Math.random) {
-  const betrag = einsatz(s) * stufe;
-  if (!STIMMUNG.einsatzStufen.includes(stufe) || s.kasse < betrag) return null;
-  const ergebnis = runde(s.hausvorteil, rng);
-  const gewinn = buchen(s.statistik.selbst, betrag, ergebnis, s.hausvorteil);
-  s.kasse += gewinn - betrag + betrag * s.hausvorteil;
+// ---- Selbst spielen: erst einsetzen, dann mit dem Ergebnis abrechnen ----
+// Der Hausvorteil landet wieder in der eigenen Kasse, im Schnitt kostet Selbstspielen also nichts.
+export function einsetzen(s, i, stufe) {
+  const betrag = einsatz(s, i) * stufe;
+  if (s.offen.betrag || !STIMMUNG.einsatzStufen.includes(stufe) || s.kasse < betrag) return null;
+  s.kasse -= betrag;
+  s.offen = { betrag, zimmer: i, vorteil: s.zimmer[i].hausvorteil };
+  return { ...s.offen };
+}
+export function abrechnen(s, faktor) {
+  const { betrag, vorteil } = s.offen;
+  if (!betrag) return 0;
+  const gewinn = buchen(s.statistik.selbst, betrag, faktor, vorteil);
+  s.kasse += gewinn + betrag * vorteil;
+  s.offen = { betrag: 0, zimmer: 0, vorteil: 0 };
   s.stimmung = Math.min(1, s.stimmung + STIMMUNG.proRunde);
-  return { ...ergebnis, einsatz: betrag, gewinn };
+  return gewinn;
+}
+// Nach dem Schließen mitten in einer Runde: Einsatz zurück, damit nichts verloren geht.
+export function offeneRundeErstatten(s) {
+  s.kasse += s.offen.betrag;
+  s.offen = { betrag: 0, zimmer: 0, vorteil: 0 };
 }
 
 // ---- Zeit ----
-// Gäste: Ein Teil jedes Einsatzes (Hausvorteil) geht in die Kasse, der Rest in den Gewinntopf, aus dem Gewinne bezahlt werden.
-export function schritt(s, dt, rng = Math.random) {
-  const ereignisse = [];
-  const vorher = Math.floor(s.zeit);
-  s.zeit += dt;
-  if (Math.floor(s.zeit) !== vorher || !s.einnahmen.length) {
-    s.einnahmen.push(0);
-    if (s.einnahmen.length > FENSTER) s.einnahmen.shift();
-  }
-  s.stimmung = Math.max(0, s.stimmung - STIMMUNG.abbauProSekunde * dt);
-  s.freispiele = Math.max(0, s.freispiele - dt);
-
-  if (rng() < gaesteProSekunde(s) * dt) {
-    const wartend = s.gaeste.filter((g) => g.platz < 0).length;
-    if (wartend < GAESTE.maxWartend) {
-      s.gaeste.push({ id: s.naechsterGast++, platz: -1, uhr: 0, bilanz: 0 });
+// Ein Teil jedes Einsatzes (Hausvorteil) geht in die Kasse, der Rest in den Gewinntopf, aus dem Gewinne bezahlt werden.
+function zimmerSchritt(s, i, dt, rng, ereignisse) {
+  const z = s.zimmer[i], spiel = SPIELE[ZIMMER[i].spiel];
+  if (rng() < gaesteProSekunde(s, i) * dt) {
+    if (z.gaeste.filter((g) => g.platz < 0).length < GAESTE.maxWartend) {
+      z.gaeste.push({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0 });
       s.statistik.besucher += 1;
     } else s.statistik.gegangen.voll += 1;
   }
+  const belegt = new Set(z.gaeste.map((g) => g.platz)), frei = [];
+  for (let p = 0; p < sitze(s, i); p++) if (!belegt.has(p)) frei.push(p);
 
-  const belegt = new Set(s.gaeste.map((g) => g.platz));
-  const frei = [];
-  for (let p = 0; p < automaten(s); p++) if (!belegt.has(p)) frei.push(p);
-
-  const dauer = rundenDauer(s);
-  const bleibt = [];
-  for (const g of s.gaeste) {
+  const dauer = rundenDauer(s, i), betrag = einsatz(s, i), ende = 1 / rundenJeGast(s, i);
+  z.gaeste = z.gaeste.filter((g) => {
     g.uhr += dt;
     if (g.platz < 0) {
       if (frei.length) {
@@ -168,36 +232,42 @@ export function schritt(s, dt, rng = Math.random) {
         g.uhr = 0;
       } else if (g.uhr > GAESTE.geduld) {
         s.statistik.gegangen.voll += 1;
-        ereignisse.push({ art: 'gegangen', gast: g, grund: 'voll' });
-        continue;
+        return false;
       }
-    } else if (g.uhr >= dauer) {
-      g.uhr -= dauer;
-      const betrag = einsatz(s);
-      const ergebnis = runde(s.hausvorteil, rng);
-      const gewinn = buchen(s.statistik.gaeste, betrag, ergebnis, s.hausvorteil);
-      const einnahme = betrag * s.hausvorteil;
-      g.bilanz += gewinn - betrag;
-      s.kasse += einnahme;
-      s.statistik.verdient += einnahme;
-      s.einnahmen[s.einnahmen.length - 1] += einnahme;
-      ereignisse.push({ art: 'runde', gast: g, walzen: ergebnis.walzen, gewinn, einnahme });
-      if (rng() < 1 / rundenJeGast(s)) {
-        s.statistik.gegangen.genug += 1;
-        ereignisse.push({ art: 'gegangen', gast: g, grund: 'genug' });
-        continue;
-      }
+      return true;
     }
-    bleibt.push(g);
+    if (g.uhr < dauer) return true;
+    g.uhr -= dauer;
+    const ergebnis = spiel.ziehen(z.hausvorteil, rng), gewinn = buchen(s.statistik.gaeste, betrag, ergebnis.faktor, z.hausvorteil);
+    const einnahme = betrag * z.hausvorteil;
+    g.bilanz += gewinn - betrag;
+    s.kasse += einnahme;
+    s.statistik.verdient += einnahme;
+    z.einnahmen[z.einnahmen.length - 1] += einnahme;
+    ereignisse.push({ art: 'runde', zimmer: i, gast: g, ergebnis, gewinn, einsatz: betrag, einnahme });
+    if (rng() >= ende) return true;
+    s.statistik.gegangen.genug += 1;
+    return false;
+  });
+}
+
+export function schritt(s, dt, rng = Math.random) {
+  const ereignisse = [], vorher = Math.floor(s.zeit);
+  s.zeit += dt;
+  for (const z of s.zimmer) {
+    if (Math.floor(s.zeit) === vorher && z.einnahmen.length) continue;
+    z.einnahmen.push(0);
+    if (z.einnahmen.length > FENSTER) z.einnahmen.shift();
   }
-  s.gaeste = bleibt;
+  s.stimmung = Math.max(0, s.stimmung - dt / STIMMUNG.abbauSekunden);
+  s.freispiele = Math.max(0, s.freispiele - dt);
+  for (let i = 0; i < s.zimmer.length; i++) zimmerSchritt(s, i, dt, rng, ereignisse);
 
   if (rivaleAktiv(s)) {
     s.rivale.zeit += dt;
     s.rivale.anteil = Math.max(0, Math.min(100, s.rivale.anteil + kundenbewegung(s) * dt));
     if (s.rivale.anteil >= 100) {
       s.rivale.besiegt = true;
-      s.beuteAutomaten = RIVALE.beuteAutomaten;
       s.statistik.siegZeit = s.zeit;
       ereignisse.push({ art: 'sieg' });
     }
@@ -207,8 +277,7 @@ export function schritt(s, dt, rng = Math.random) {
 
 export function offlineGutschreiben(s, sekunden) {
   if (!(sekunden >= OFFLINE.abSekunden)) return 0;
-  const betrag = Math.floor(erwarteteEinnahmen({ ...s, stimmung: 0 })
-    * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
+  const betrag = Math.floor(erwarteteEinnahmen({ ...s, stimmung: 0 }) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
   s.kasse += betrag;
   s.statistik.verdient += betrag;
   s.statistik.offline += betrag;

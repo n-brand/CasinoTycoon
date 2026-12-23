@@ -5,8 +5,10 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 ## Aufbau
 
 - `js/balance.js`: alle Zahlen. Nach Änderungen `npm test` und `npm run simulation`.
-- `js/automat.js`: Gewinntabelle und Ziehung einer Runde.
-- `js/spiel.js`: Spiellogik, kein DOM, Zufall wird übergeben.
+- `js/automat.js`: Gewinntabelle und Ziehung des Spielautomaten. `js/spiele.js`: alle fünf Spiele mit gleicher Schnittstelle (`tabelle`, `ziehen`), jedes zahlt genau 1 - Hausvorteil aus.
+- `js/selbstspielen.js`: Spielfelder zum Selbstspielen. Erst `einsetzen`, dann `abrechnen`, dazwischen liegt der Einsatz in `stand.offen`.
+- `js/zahlen.js`: Beträge lesbar machen (Mio., Mrd., Bio. ...).
+- `js/spiel.js`: Spiellogik, kein DOM, Zufall wird übergeben. `stand.zimmer[i]` gehört zu `ZIMMER[i]` in `balance.js`, jedes Zimmer hat eigenen Ausbau, Hausvorteil und Gäste. Stimmung, Raten und Rivale gelten fürs ganze Haus.
 - `js/speicher.js`: localStorage. Ändert sich die Form des Spielstands unverträglich, `VERSION` in `spiel.js` erhöhen und alte Stände umwandeln.
 - `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles und wählt die Raumansicht.
 - `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`.
@@ -24,6 +26,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Verluste klingen nie wie Gewinne, auch nicht, wenn höchstens der Einsatz zurückkommt.
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
-- Ziel für Stockwerk 1: ungefähr 10 bis 15 Minuten.
+- Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Stufe bringt mehr als die vorige.
+- Zielzeiten der Zimmer 2 bis 5 für gutes Spiel: ungefähr 8, 18, 33 und 51 Minuten (`npm run simulation`, ein Test prüft es).
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.
 - 3D-Teile dürfen aus Batverse kopiert werden. In Batverse selbst nichts ändern.
