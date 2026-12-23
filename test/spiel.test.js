@@ -6,6 +6,7 @@ import { runde, gewinntabelle, auszahlungsquote, auswerten } from '../js/automat
 import { SYMBOLE, RATEN, OFFLINE } from '../js/balance.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import { gewinnKlang, lautstaerkenLesen } from '../js/ton.js';
+import { STUECKE, PAUSE, stueckSchreiben } from '../js/musik.js';
 import { zufall, durchspielen, spielweisen } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
@@ -181,4 +182,24 @@ test('Geld aus Cheats zählt nicht als Einnahme und übersteht das Speichern', (
   assert.equal(s.kasse, 1030);
   assert.equal(s.statistik.verdient, 0);
   assert.equal(lesen(schreiben(s, 0)).stand.statistik.cheats, 1000);
+});
+
+test('Musik: ruhig, sauber in der Tonart und jedes Mal etwas anders', () => {
+  assert.ok(PAUSE[0] >= 5);
+  for (const v of STUECKE) {
+    for (let seed = 1; seed <= 40; seed++) {
+      const { toene, laenge } = stueckSchreiben(v, zufall(seed));
+      assert.ok(laenge > 60 && laenge < 130, `${v.name}: ${laenge} s`);
+      const klavier = toene.filter((t) => t.art === 'klavier');
+      assert.ok(klavier.length / laenge < 1.7, `${v.name}: ${(klavier.length / laenge).toFixed(2)} Töne pro Sekunde`);
+      let vorher = 0;
+      for (const t of toene) {
+        assert.ok(t.t >= vorher && t.t + t.dauer <= laenge + v.takt, 'Reihenfolge und Ende');
+        assert.ok(t.midi >= 33 && t.midi <= 90, `Tonhöhe ${t.midi}`);
+        assert.ok(v.leiter.includes((t.midi - v.grundton + 120) % 12), `${v.name}: ${t.midi - v.grundton} liegt neben der Tonart`);
+        vorher = t.t;
+      }
+    }
+    assert.notDeepEqual(stueckSchreiben(v, zufall(1)), stueckSchreiben(v, zufall(2)));
+  }
 });

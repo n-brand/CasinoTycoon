@@ -11,7 +11,8 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles und wählt die Raumansicht.
 - `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`.
 - `js/teile/`: Modelle aus Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
-- `js/ton.js`: alle Klänge und Lautstärken. `js/musik.js`: Hintergrundmusik. Alles per Web Audio erzeugt, keine Dateien. Start erst nach dem ersten Klick.
+- `js/ton.js`: alle Klänge und Lautstärken. Per Web Audio erzeugt, keine Dateien. Start erst nach dem ersten Klick, im Hintergrund-Tab still.
+- `js/musik.js`: ruhige Hintergrundmusik. `STUECKE` enthält eigene Akkordfolgen, `stueckSchreiben` macht daraus jedes Mal eine etwas andere Fassung. Keine fremden Melodien nachbauen. `js/klavier.js`: Klavierton, Kopie aus SoundtracksCreatedwithAI.
 - `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
 - `3D/index.html`: leitet nur die alte Adresse weiter.
 - `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/` und `lib/`).

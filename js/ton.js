@@ -61,7 +61,7 @@ function starten() {
   rauschen = kontext.createBuffer(1, kontext.sampleRate * 3, kontext.sampleRate);
   const daten = rauschen.getChannelData(0);
   for (let i = 0; i < daten.length; i++) daten[i] = Math.random() * 2 - 1;
-  musik = musikBauen(kontext, regler.musik, rauschen);
+  musik = musikBauen(kontext, regler.musik);
   pegeln();
 }
 if (typeof window !== 'undefined') {
