@@ -38,4 +38,5 @@ export function buildFigur(o = {}) { o = { ...FIGUR_STD, ...o }; const g = new T
 export const FIG_PERSONAL = {
   croupier: [{ oberteil: 0x111214, hose: 0x111214, schuhe: 0x0b0b0c, haar: 0x2a1a10, frisur: 0, schulter: 1.05 }, { haut: 0xd8a880, oberteil: 0x111214, hose: 0x111214, haar: 0xb03a20, frisur: 1, schulter: 0.9, groesse: 0.97 }, { haut: 0x8a5a3a, oberteil: 0x111214, hose: 0x111214, haar: 0x1a1a1a, frisur: 2 }],
   kasse: [{ oberteil: 0x6a1420, hose: 0x111214, haar: 0x3a2414, frisur: 1, schulter: 0.9, groesse: 0.96 }, { haut: 0xc68a60, oberteil: 0x6a1420, hose: 0x111214, haar: 0x0e0a08, frisur: 0 }],
+  security: [{ oberteil: 0x1b2c4f, hose: 0x1b2c4f, schuhe: 0x0b0b0c, haar: 0x2a1a10, frisur: 0, schulter: 1.12 }, { haut: 0xb07850, oberteil: 0x1b2c4f, hose: 0x1b2c4f, schuhe: 0x0b0b0c, haar: 0x0e0a08, frisur: 3, bart: true, schulter: 1.15 }],
 };

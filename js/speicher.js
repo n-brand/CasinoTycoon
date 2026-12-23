@@ -18,19 +18,13 @@ function abgleichen(vorlage, wert) {
 }
 const ganz = (n, max) => Math.min(max, Math.floor(n));
 
-// Früher gab es keine Bar und keine Toiletten. Wer schon weiter war, bekommt sie geschenkt.
-const ALTE_REIHENFOLGE = ['automaten', 'blackjack', 'roulette', 'crash', 'poker'];
-function vonVersion2(alt) {
-  const da = Array.isArray(alt.zimmer) ? alt.zimmer.slice(0, ALTE_REIHENFOLGE.length) : [];
-  const bis = da.length ? ZIMMER.findIndex((z) => z.id === ALTE_REIHENFOLGE[da.length - 1]) : 0;
-  const stelle = (id) => ALTE_REIHENFOLGE.indexOf(id);
-  return {
-    ...alt,
-    version: VERSION,
-    zimmer: ZIMMER.slice(0, bis + 1).map((z) => da[stelle(z.id)] ?? {}),
-    aktuell: Math.max(0, ZIMMER.findIndex((z) => z.id === ALTE_REIHENFOLGE[alt.aktuell])),
-    offen: alt.offen,
-  };
+// Reihenfolge der Zimmer in alten Ständen, die noch keine id gespeichert haben
+const FRUEHER = { 2: ['automaten', 'blackjack', 'roulette', 'crash', 'poker'], 3: ['automaten', 'blackjack', 'bar', 'roulette', 'toiletten', 'crash', 'poker'] };
+// Ordnet Zimmer nach id. Kommt später ein Zimmer dazwischen neu dazu, bekommt es geschenkt, wer schon weiter war.
+function zimmerOrdnen(alt) {
+  const liste = (Array.isArray(alt.zimmer) ? alt.zimmer : []).map((z, n) => ({ ...z, id: z?.id ?? FRUEHER[alt.version]?.[n] ?? ZIMMER[n]?.id }));
+  const bis = Math.max(0, ZIMMER.findLastIndex((z) => liste.some((x) => x.id === z.id)));
+  return { zimmer: ZIMMER.slice(0, bis + 1).map((z) => liste.find((x) => x.id === z.id) ?? {}), aktuell: Math.max(0, ZIMMER.findIndex((z) => z.id === liste[alt.aktuell]?.id)) };
 }
 
 // Stand aus der Zeit mit nur einem Zimmer. Automaten sind seither viel wertvoller, darum höchstens 6.
@@ -52,11 +46,10 @@ export function lesen(text) {
     const roh = JSON.parse(text);
     let alt = roh?.stand;
     if (alt?.version === 1) alt = vonVersion1(alt);
-    if (alt?.version === 2) alt = vonVersion2(alt);
-    if (alt?.version !== VERSION) return null;
+    if (![2, 3, VERSION].includes(alt?.version)) return null;
+    alt = { ...alt, ...zimmerOrdnen(alt), version: VERSION };
     const stand = abgleichen(neuerSpielstand(), alt);
-    const zimmer = Array.isArray(alt.zimmer) ? alt.zimmer.slice(0, ZIMMER.length) : [];
-    stand.zimmer = (zimmer.length ? zimmer : stand.zimmer).map((quelle, i) => {
+    stand.zimmer = alt.zimmer.map((quelle, i) => {
       const z = abgleichen(neuesZimmer(i ? 1 : 3), quelle), { plaetze } = ZIMMER[i];
       for (const id of STUFEN) z.stufen[id] = id in ZIMMER[i].stufen ? ganz(z.stufen[id], AUSBAU[id].max) : 0;
       z.einheiten = Math.max(1, ganz(z.einheiten, plaetze.at(-1)));
@@ -75,7 +68,7 @@ export function lesen(text) {
 
 export const schreiben = (stand, jetzt) => JSON.stringify({
   gespeichert: jetzt,
-  stand: { ...stand, zimmer: stand.zimmer.map((z) => ({ ...z, gaeste: [], einnahmen: [] })) },
+  stand: { ...stand, zimmer: stand.zimmer.map((z, i) => ({ ...z, id: ZIMMER[i].id, gaeste: [], einnahmen: [] })) },
 });
 
 export function laden() {

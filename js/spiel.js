@@ -1,11 +1,11 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, BAR,
+  ZUFRIEDENHEIT, SICHERHEIT, PARKPLATZ, EIGENER_EINSATZ,
 } from './balance.js';
 import { SPIELE } from './spiele.js';
 
-export const VERSION = 3;
+export const VERSION = 4;
 export const STUFEN = ['einsatz', 'werbung', 'getraenke', 'personal'];
 const leereQuote = () => ({ runden: 0, treffer: 0, eingesetzt: 0, ausgezahlt: 0, erwartet: 0, hoechster: 0 });
 
@@ -14,7 +14,7 @@ export const neuesZimmer = (einheiten = 1) => ({
   groesse: 0,
   stufen: Object.fromEntries(STUFEN.map((id) => [id, 0])),
   hausvorteil: START.hausvorteil,
-  gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz }
+  gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz, vip }
   naechsterGast: 1,
   einnahmen: [], // letzte Sekunden, für die Anzeige pro Sekunde
 });
@@ -32,7 +32,7 @@ export function neuerSpielstand() {
     stimmung: 0,
     offen: { betrag: 0, zimmer: 0, vorteil: 0 }, // eigener Einsatz einer laufenden Runde
     statistik: {
-      verdient: 0, offline: 0, cheats: 0, getraenke: 0, trinkgeld: 0, besucher: 0, siegZeit: null,
+      verdient: 0, offline: 0, cheats: 0, getraenke: 0, trinkgeld: 0, autos: 0, vips: 0, besucher: 0, siegZeit: null,
       gegangen: { genug: 0, voll: 0 },
       gaeste: leereQuote(), selbst: leereQuote(),
     },
@@ -47,12 +47,16 @@ export const wirkung = (id, n) => (id === 'einsatz'
 export const nummer = (id) => ZIMMER.findIndex((z) => z.id === id);
 export const istSpiel = (i) => ZIMMER[i].art === 'spiel';
 
-// ---- Zufriedenheit: genug Toiletten für alle Plätze im Haus ----
-const WC = nummer('toiletten');
+// ---- Wirkungen fürs ganze Haus: Toiletten, Eingang, Parkplatz ----
+const WC = nummer('toiletten'), EINGANG = nummer('eingang'), PARK = nummer('parkplatz');
+const plaetzeImHaus = (s) => s.zimmer.reduce((summe, _, i) => summe + (ZIMMER[i].art === 'service' || i === PARK ? 0 : sitze(s, i)), 0);
+const reicht = (s, i, jeEinheit) => (s.zimmer[i]
+  ? Math.min(1, (s.zimmer[i].einheiten * jeEinheit * mehr('personal', s.zimmer[i].stufen.personal)) / plaetzeImHaus(s)) : 0);
+export const sicherheit = (s) => reicht(s, EINGANG, SICHERHEIT.gaesteJeKontrolle);
+export const vipAnteil = (s, n = s.zimmer[EINGANG]?.stufen.getraenke ?? 0) => sicherheit(s) * (SICHERHEIT.vip + SICHERHEIT.plus * n + SICHERHEIT.mehr * n * n);
+export const parkWirkung = (s) => reicht(s, PARK, ZIMMER[PARK].sitze * PARKPLATZ.gaesteJeStellplatz) * PARKPLATZ.mehrGaeste; // mehr Gäste im Haus
 export function zufriedenheit(s) {
-  const z = s.zimmer[WC];
-  if (!z) return 0;
-  return Math.min(1, (z.einheiten * ZUFRIEDENHEIT.gaesteJeKabine * mehr('personal', z.stufen.personal)) / plaetzeImHaus(s));
+  return reicht(s, WC, ZUFRIEDENHEIT.gaesteJeKabine);
 }
 export const mehrEinsatz = (s, n = s.zimmer[WC]?.stufen.getraenke ?? 0) => zufriedenheit(s) * (ZUFRIEDENHEIT.einsatz + ZUFRIEDENHEIT.plus * n + ZUFRIEDENHEIT.mehr * n * n);
 export const trinkgeld = (s) => mehrEinsatz(s) * ZUFRIEDENHEIT.trinkgeld; // Anteil vom Getränkepreis
@@ -65,14 +69,16 @@ export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => Math.round(
 export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
 export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
 const grundrunden = (i, h) => ({
-  spiel: HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit), verkauf: BAR.getraenkeJeGast, service: 0,
+  spiel: HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit), verkauf: ZIMMER[i].runden, service: 0,
 })[ZIMMER[i].art];
 export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, grundrunden(i, h) * mehr('getraenke', s.zimmer[i].stufen.getraenke));
-const plaetzeImHaus = (s) => s.zimmer.reduce((summe, _, i) => summe + (i === WC ? 0 : sitze(s, i)), 0);
-// Zur Toilette geht jeder Gast im Haus ab und zu, sonst zählt die Werbung des Zimmers.
-export const gaesteProSekunde = (s, i) => (ZIMMER[i].art === 'service' ? plaetzeImHaus(s) / ZUFRIEDENHEIT.sekundenBisToilette : GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
+// Durch den Eingang und zur Toilette geht jeder Gast im Haus ab und zu, sonst zählen Werbung und Parkplatz.
+export const gaesteProSekunde = (s, i) => (ZIMMER[i].art === 'service'
+  ? plaetzeImHaus(s) / (i === WC ? ZUFRIEDENHEIT.sekundenBisToilette : SICHERHEIT.sekundenBisEingang)
+  : (i === PARK ? 1 : 1 + parkWirkung(s)) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
 
-export const einnahmeJeRunde = (s, i) => einsatz(s, i) * (istSpiel(i) ? s.zimmer[i].hausvorteil : 1 + trinkgeld(s));
+export const einnahmeJeRunde = (s, i) => einsatz(s, i) * (istSpiel(i)
+  ? s.zimmer[i].hausvorteil * (1 + vipAnteil(s) * (SICHERHEIT.vipEinsatz - 1)) : ZIMMER[i].trinkgeld ? 1 + trinkgeld(s) : 1);
 
 export function erwarteteEinnahmen(s, i) {
   if (i === undefined) return s.zimmer.reduce((summe, _, k) => summe + erwarteteEinnahmen(s, k), 0);
@@ -209,9 +215,13 @@ function buchen(quote, betrag, faktor, hausvorteil) {
 
 // ---- Selbst spielen: erst einsetzen, dann mit dem Ergebnis abrechnen ----
 // Der Hausvorteil landet wieder in der eigenen Kasse, im Schnitt kostet Selbstspielen also nichts.
-export function einsetzen(s, i, stufe) {
-  const betrag = einsatz(s, i) * stufe;
-  if (!istSpiel(i) || s.offen.betrag || !STIMMUNG.einsatzStufen.includes(stufe) || s.kasse < betrag) return null;
+export const eigenerEinsatz = (s, prozent) => {
+  const roh = Math.max(0, s.kasse) * Math.min(EIGENER_EINSATZ.max, Math.max(1, prozent)) / 100;
+  return roh < 100 ? Math.floor(roh * 10) / 10 : Math.min(s.kasse, runden2(roh));
+};
+export function einsetzen(s, i, prozent) {
+  const betrag = eigenerEinsatz(s, prozent);
+  if (!istSpiel(i) || s.offen.betrag || !(betrag > 0)) return null;
   s.kasse -= betrag;
   s.offen = { betrag, zimmer: i, vorteil: s.zimmer[i].hausvorteil };
   return { ...s.offen };
@@ -234,17 +244,19 @@ export function offeneRundeErstatten(s) {
 // ---- Zeit ----
 // Ein Teil jedes Einsatzes (Hausvorteil) geht in die Kasse, der Rest in den Gewinntopf, aus dem Gewinne bezahlt werden.
 function zimmerSchritt(s, i, dt, rng, ereignisse) {
-  const z = s.zimmer[i], spiel = SPIELE[ZIMMER[i].spiel];
+  const z = s.zimmer[i], spiel = SPIELE[ZIMMER[i].spiel], { art, angebot } = ZIMMER[i];
   if (rng() < gaesteProSekunde(s, i) * dt) {
     if (z.gaeste.filter((g) => g.platz < 0).length < GAESTE.maxWartend) {
-      z.gaeste.push({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0 });
+      const vip = art === 'spiel' && rng() < vipAnteil(s);
+      if (vip) s.statistik.vips += 1;
+      z.gaeste.push({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip });
       s.statistik.besucher += 1;
     } else s.statistik.gegangen.voll += 1;
   }
   const belegt = new Set(z.gaeste.map((g) => g.platz)), frei = [];
   for (let p = 0; p < sitze(s, i); p++) if (!belegt.has(p)) frei.push(p);
 
-  const dauer = rundenDauer(s, i), betrag = einsatz(s, i), ende = 1 / rundenJeGast(s, i), { art } = ZIMMER[i], tip = art === 'verkauf' ? betrag * trinkgeld(s) : 0;
+  const dauer = rundenDauer(s, i), grundbetrag = einsatz(s, i), ende = 1 / rundenJeGast(s, i), tip = ZIMMER[i].trinkgeld ? grundbetrag * trinkgeld(s) : 0;
   z.gaeste = z.gaeste.filter((g) => {
     g.uhr += dt;
     if (g.platz < 0) {
@@ -259,15 +271,16 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
     }
     if (g.uhr < dauer) return true;
     g.uhr -= dauer;
+    const betrag = g.vip ? grundbetrag * SICHERHEIT.vipEinsatz : grundbetrag;
     let ergebnis, gewinn = 0, einnahme = 0;
     if (art === 'spiel') {
       ergebnis = spiel.ziehen(z.hausvorteil, rng);
       gewinn = buchen(s.statistik.gaeste, betrag, ergebnis.faktor, z.hausvorteil);
       einnahme = betrag * z.hausvorteil;
     } else if (art === 'verkauf') {
-      ergebnis = { kurz: BAR.angebot[Math.floor(rng() * BAR.angebot.length)] };
+      ergebnis = { kurz: angebot[Math.floor(rng() * angebot.length)] };
       einnahme = betrag + tip;
-      s.statistik.getraenke += 1;
+      s.statistik[i === PARK ? 'autos' : 'getraenke'] += 1;
       s.statistik.trinkgeld += tip;
     } else ergebnis = { kurz: 'fertig' };
     g.bilanz += gewinn - betrag - tip;

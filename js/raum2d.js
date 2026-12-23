@@ -46,7 +46,7 @@ export function raum2dBauen(behaelter) {
           p.gast.innerHTML = g ? gastBild(g.id) : '';
           p.el.classList.toggle('besetzt', !!g);
         }
-        setzen(p.bilanz, g && ZIMMER[raum].art === 'service' ? 'besetzt' : g ? `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
+        setzen(p.bilanz, g && ZIMMER[raum].art === 'service' ? 'besetzt' : g ? `${g.vip ? 'VIP ' : ''}${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
         p.bilanz.classList.toggle('plus', !!g && g.bilanz > 0);
       });
       const wartend = z.gaeste.filter((g) => g.platz < 0), ids = wartend.map((g) => g.id).join();

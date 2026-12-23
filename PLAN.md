@@ -1,8 +1,8 @@
 # Plan
 
-## Fertig: sieben Zimmer
+## Fertig: neun Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Toiletten (Zufriedenheit statt Einnahmen), Crash, Poker. Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Parkplatz (Gebühren und mehr Gäste), Poker. Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -10,6 +10,17 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Toiletten (Zufrie
 - Eigene Simulation mit 3, 5, 8, 10, 12 und 20: Bei 3 bis 5 sind die Zimmer zu schnell voll, 8 bis 12 laufen fast gleich, bei 20 lohnt sich spät kaum noch ein Tisch. Darum 10 (`AUSBAU.einheit.wachstum`).
 
 ## Ideen
+
+Von Nicolas gewünscht als Vorbild: RollerCoaster Tycoon (nur Mechaniken und Machart, keine Grafiken, Namen oder Texte daraus). Vorschläge, noch nicht entschieden:
+
+- Gäste antippen: Name, Gedanken, Bedürfnisse, ausgegebenes Geld
+- Gäste laufen von Zimmer zu Zimmer und haben Durst, Harndrang, Geduld
+- Hausbewertung mit klaren Gründen
+- Automaten gehen kaputt, Techniker repariert, Putzkraft macht sauber
+- Ganzes Haus als eine Ansicht statt einzelner Zimmer
+- Szenarien mit Zielen, Werbekampagnen
+
+Weitere:
 
 - Mines als zweites Spiel im Crash-Zimmer, Poker gegen Figuren
 - Eigener Rivale je Zimmer

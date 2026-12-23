@@ -14,7 +14,7 @@ export const ZWEI_KIRSCHEN_FAKTOR = 2;
 export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 
 // Die Zimmer in der Reihenfolge der Freischaltung. Sie heissen nach dem, was drin ist.
-// art: spiel (Gäste spielen), verkauf (Gäste kaufen Getränke), service (keine Einnahmen, macht zufrieden).
+// art: spiel (Gäste spielen), verkauf (Bar und Parkplatz: Gäste zahlen für etwas), service (Eingang und Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 // einsatz: Einsatz oder Getränkepreis am Anfang. dauer: Sekunden je Runde. sitze: Gäste je Automat, Tisch, Theke oder Kabine.
 // plaetze: so viele davon passen je Zimmergrösse hinein. stufen: welche Verbesserungen es gibt und wie sie heissen.
 const SPIELSTUFEN = { einsatz: 'Höhere Einsätze', werbung: 'Werbung', getraenke: 'Gratis-Getränke', personal: 'Personal' };
@@ -23,23 +23,32 @@ export const ZIMMER = [
     preis: 0, einsatz: 10, dauer: 2, sitze: 1, plaetze: [4, 6, 8, 10, 12, 14], stufen: SPIELSTUFEN },
   { id: 'blackjack', name: 'Blackjack', art: 'spiel', spiel: 'blackjack', einheit: 'Blackjack-Tisch', mehrzahl: 'Blackjack-Tische', artikel: 'einen',
     preis: 1000, einsatz: 30, dauer: 5, sitze: 3, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
-  { id: 'bar', name: 'Bar', art: 'verkauf', spiel: 'bar', einheit: 'Theke', mehrzahl: 'Theken', artikel: 'eine',
-    preis: 1500, einsatz: 8, dauer: 6, sitze: 4, plaetze: [2, 4, 6], stufen: { einsatz: 'Bessere Getränke', werbung: 'Werbung', getraenke: 'Snacks', personal: 'Barkeeper' } },
+  { id: 'bar', name: 'Bar', art: 'verkauf', spiel: 'bar', einheit: 'Theke', mehrzahl: 'Theken', artikel: 'eine', trinkgeld: true,
+    preis: 1500, einsatz: 8, dauer: 6, runden: 5, angebot: ['Bier', 'Wein', 'Cola', 'Kaffee', 'Cocktail', 'Wasser'], sitze: 4, plaetze: [2, 4, 6], stufen: { einsatz: 'Bessere Getränke', werbung: 'Werbung', getraenke: 'Snacks', personal: 'Barkeeper' } },
   { id: 'roulette', name: 'Roulette', art: 'spiel', spiel: 'roulette', einheit: 'Roulette-Tisch', mehrzahl: 'Roulette-Tische', artikel: 'einen',
     preis: 8000, einsatz: 400, dauer: 4, sitze: 4, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
+  { id: 'eingang', name: 'Eingang', art: 'service', spiel: 'eingang', einheit: 'Kontrolle', mehrzahl: 'Kontrollen', artikel: 'eine',
+    preis: 100e3, wert: 400, dauer: 3, sitze: 1, plaetze: [2, 4, 6], stufen: { getraenke: 'VIP-Betreuung', personal: 'Security' } },
   { id: 'toiletten', name: 'Toiletten', art: 'service', spiel: 'wc', einheit: 'Kabine', mehrzahl: 'Kabinen', artikel: 'eine',
-    preis: 500e3, wert: 2000, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Reinigung' } },
+    preis: 1.5e6, wert: 6000, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Reinigung' } },
   { id: 'crash', name: 'Crash', art: 'spiel', spiel: 'crash', einheit: 'Crash-Automat', mehrzahl: 'Crash-Automaten', artikel: 'einen',
-    preis: 10e6, einsatz: 600e3, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
+    preis: 20e6, einsatz: 900e3, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
+  { id: 'parkplatz', name: 'Parkplatz', art: 'verkauf', spiel: 'parkplatz', einheit: 'Parkreihe', mehrzahl: 'Parkreihen', artikel: 'eine',
+    preis: 5e9, einsatz: 250e6, dauer: 20, runden: 1, sitze: 3, plaetze: [2, 4, 6], angebot: ['Kleinwagen', 'Limousine', 'Geländewagen', 'Taxi'],
+    stufen: { einsatz: 'Parkgebühr', werbung: 'Wegweiser', personal: 'Schranke' } },
   { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
-    preis: 100e9, einsatz: 800e6, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
+    preis: 1.5e12, einsatz: 8e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
 ];
 
 // Zufriedenheit = wie viele Gäste die Toiletten versorgen können, höchstens 100 %.
 // Zufriedene Gäste setzen in allen Spielzimmern mehr und geben an der Bar Trinkgeld:
 //   mehr Einsatz = Zufriedenheit * (einsatz + plus * n + mehr * n²), n = Stufe der Ausstattung. Trinkgeld = trinkgeld mal so viel.
 export const ZUFRIEDENHEIT = { gaesteJeKabine: 25, sekundenBisToilette: 90, einsatz: 0.25, plus: 0.04, mehr: 0.004, trinkgeld: 2 };
-export const BAR = { getraenkeJeGast: 5, angebot: ['Bier', 'Wein', 'Cola', 'Kaffee', 'Cocktail', 'Wasser'] };
+// Sicherheit = wie viele Gäste die Kontrollen am Eingang schaffen, höchstens 100 %. Ein sicheres Haus zieht VIPs an:
+//   VIP-Anteil = Sicherheit * (vip + plus * n + mehr * n²), n = Stufe der VIP-Betreuung. VIPs setzen in den Spielzimmern vipEinsatz-mal so viel.
+export const SICHERHEIT = { gaesteJeKontrolle: 35, sekundenBisEingang: 60, vip: 0.05, plus: 0.01, mehr: 0.001, vipEinsatz: 5 };
+// Der Parkplatz bringt Gebühren und überall mehr Gäste. abdeckung = Stellplätze * gaesteJeStellplatz / Plätze im Haus, höchstens 100 %.
+export const PARKPLATZ = { gaesteJeStellplatz: 10, mehrGaeste: 0.5 };
 
 export const HAUSVORTEIL = {
   min: 0.02,
@@ -69,7 +78,9 @@ export const AUSBAU = {
 };
 
 // Selbst spielen hebt die Stimmung im ganzen Haus. Bei bester Stimmung setzen alle Gäste mehr.
-export const STIMMUNG = { proRunde: 0.05, abbauSekunden: 1200, mehrEinsatz: 0.5, einsatzStufen: [1, 5, 10] };
+export const STIMMUNG = { proRunde: 0.05, abbauSekunden: 1200, mehrEinsatz: 0.5 };
+// Eigener Einsatz in Prozent der Kasse. Die Grenze hält den Ausbau wichtiger als das Glück.
+export const EIGENER_EINSATZ = { schnell: [1, 5, 10], max: 25 };
 
 export const RATEN = [
   { betrag: 250, belohnung: 'Kein Geldeintreiber mehr vor der Tür: überall 20 % mehr Gäste' },

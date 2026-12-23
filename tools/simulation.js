@@ -104,8 +104,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const min = (x) => (x === undefined ? '   nie' : (x / 60).toFixed(1).padStart(6));
   for (const name of Object.keys(spielweisen)) {
     const { s, marken: m, kaeufe, laengstePause } = durchspielen(name, Number(process.argv[2]) || 3);
-    console.log(`${name.padEnd(11)} Faktor ${AUSBAU.einheit.wachstum}  Raten ${[1, 2, 3].map((n) => min(m[`rate${n}`])).join('')}  Zimmer 2 bis 7 ${[2, 3, 4, 5, 6, 7].map((n) => min(m[`zimmer${n}`])).join('')}  Rivale ${min(m.rivaleStart)} bis ${min(m.sieg)} min`);
-    console.log(`  neues Zimmer bringt sofort ${[2, 3, 4, 5, 6, 7].map((n) => (m[`anteil${n}`] * 100).toFixed(0) + ' %').join(', ')} dazu, Stärke am Anfang ${m.staerkeStart?.toFixed(0)}, ${kaeufe} Käufe, längste Pause ${min(laengstePause)} min`);
+    console.log(`${name.padEnd(11)} Faktor ${AUSBAU.einheit.wachstum}  Raten ${[1, 2, 3].map((n) => min(m[`rate${n}`])).join('')}  Zimmer 2 bis 9 ${[2, 3, 4, 5, 6, 7, 8, 9].map((n) => min(m[`zimmer${n}`])).join('')}  Rivale ${min(m.rivaleStart)} bis ${min(m.sieg)} min`);
+    console.log(`  neues Zimmer bringt sofort ${[2, 3, 4, 5, 6, 7, 8, 9].map((n) => (m[`anteil${n}`] * 100).toFixed(0) + ' %').join(', ')} dazu, Stärke am Anfang ${m.staerkeStart?.toFixed(0)}, ${kaeufe} Käufe, längste Pause ${min(laengstePause)} min`);
     console.log('  Ende:', s.zimmer.map((z) => `${z.einheiten} (E${z.stufen.einsatz} W${z.stufen.werbung} G${z.stufen.getraenke} P${z.stufen.personal})`).join('  '), sp.erwarteteEinnahmen(s).toExponential(1), '$/s');
   }
 }

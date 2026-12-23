@@ -12,7 +12,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/speicher.js`: localStorage. Ändert sich die Form des Spielstands unverträglich, `VERSION` in `spiel.js` erhöhen und alte Stände umwandeln.
 - `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles und wählt die Raumansicht.
 - `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`.
-- `js/teile/`: Modelle aus Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
+- `js/teile/`: Modelle aus oder nach Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
 - `js/ton.js`: alle Klänge und Lautstärken. Per Web Audio erzeugt, keine Dateien. Start erst nach dem ersten Klick, im Hintergrund-Tab still.
 - `js/musik.js`: ruhige Hintergrundmusik. `STUECKE` enthält eigene Akkordfolgen, `stueckSchreiben` macht daraus jedes Mal eine etwas andere Fassung. Keine fremden Melodien nachbauen. `js/klavier.js`: Klavierton, Kopie aus SoundtracksCreatedwithAI.
 - `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
@@ -27,7 +27,9 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
 - Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Stufe bringt mehr als die vorige.
-- Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar) oder `service` (Toiletten: keine Einnahmen, heben Zufriedenheit, Einsätze und Trinkgeld).
-- Zielzeiten der Zimmer 2 bis 7 für gutes Spiel: ungefähr 8, 11, 21, 28, 35 und 49 Minuten (`npm run simulation`, ein Test prüft es).
+- Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar, Parkplatz) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
+- Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
+- Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).
+- Zielzeiten der Zimmer 2 bis 9 für gutes Spiel: ungefähr 8, 15, 21, 25, 30, 36, 40 und 46 Minuten (`npm run simulation`, ein Test prüft es).
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.
 - 3D-Teile dürfen aus Batverse kopiert werden. In Batverse selbst nichts ändern.

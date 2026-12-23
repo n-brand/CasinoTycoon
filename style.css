@@ -108,7 +108,10 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .walzen > div { aspect-ratio: 1; overflow: hidden; border-radius: 6px; background: var(--papier); container-type: inline-size; }
 .walzen i { display: block; } .walzen svg { width: 100cqw; height: 100cqw; padding: 12cqw; }
 .ergebnis { margin: 10px 0; text-align: center; min-height: 1.5em; font-weight: 700; } .ergebnis.gewonnen { color: var(--gut); }
-.einsaetze { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.einsatzfeld { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px; border: 1px solid var(--linie); border-radius: 10px; text-align: center; }
+.einsatzfeld span { display: block; font-size: .9rem; color: var(--leise); } .einsatzfeld b { display: block; font-size: 1.5rem; line-height: 1.25; color: var(--messing); }
+.einsatzfeld button { height: 56px; border: 2px solid var(--linie); border-radius: 10px; background: var(--flaeche); font-size: 1.6rem; font-weight: 700; line-height: 1; } .einsatzfeld button:disabled { opacity: .4; }
+.einsaetze { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
 .einsaetze button { min-height: 44px; border: 2px solid var(--linie); border-radius: 8px; background: none; font-weight: 700; }
 .einsaetze [aria-pressed=true] { border-color: var(--messing); background: var(--flaeche); }
 .stimmung { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 14px 0 8px; } .stimmung i { background: var(--messing); }
@@ -118,7 +121,7 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-
 .cheats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
 
 .zimmer { display: flex; gap: 8px; margin-top: 14px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
-.zimmer button { flex: 1 0 auto; min-width: 128px; min-height: 54px; padding: 6px 14px; text-align: left; line-height: 1.25; border: 1px solid var(--linie); border-radius: 10px; background: var(--wand); }
+.zimmer button { flex: 1 0 auto; min-width: 104px; min-height: 54px; padding: 6px 11px; text-align: left; line-height: 1.25; border: 1px solid var(--linie); border-radius: 10px; background: var(--wand); }
 .zimmer b, .zimmer span { display: block; white-space: nowrap; } .zimmer span { font-size: .85rem; color: var(--leise); }
 .zimmer [aria-current=true] { border-color: var(--messing); box-shadow: inset 0 3px 0 var(--messing); }
 .zimmer .kaufbar { background: var(--messing); color: #2a1a04; border-color: var(--messing); } .zimmer .kaufbar span { color: #4a3208; }

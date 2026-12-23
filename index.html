@@ -53,11 +53,11 @@
       </section>
 
       <section class="karte" id="zufriedenKarte" hidden>
-        <h2>Zufriedenheit im ganzen Haus</h2>
+        <h2 id="infoTitel"></h2>
         <div class="zufrieden"><div class="balken" id="zufriedenBalken"><i></i></div><b id="zufriedenWert"></b></div>
         <dl>
-          <div><dt>Gäste setzen in den Spielzimmern</dt><dd id="zufriedenEinsatz"></dd></div>
-          <div><dt>Trinkgeld an der Bar</dt><dd id="zufriedenTrinkgeld"></dd></div>
+          <div><dt id="infoName1"></dt><dd id="infoWert1"></dd></div>
+          <div><dt id="infoName2"></dt><dd id="infoWert2"></dd></div>
         </dl>
         <p id="zufriedenRat"></p>
       </section>
@@ -79,7 +79,12 @@
         <div id="spielbereich">
         <div id="spielfeld"></div>
         <p class="ergebnis" id="ergebnis" aria-live="polite"></p>
-        <div class="einsaetze" id="einsaetze" role="group" aria-label="Einsatz"></div>
+        <div class="einsatzfeld" role="group" aria-label="Dein Einsatz">
+          <button id="einsatzMinus" type="button" aria-label="Weniger einsetzen">−</button>
+          <div><span>Dein Einsatz</span><b id="einsatzBetrag"></b><span id="einsatzAnteil"></span></div>
+          <button id="einsatzPlus" type="button" aria-label="Mehr einsetzen">+</button>
+        </div>
+        <div class="einsaetze" id="einsaetze" role="group" aria-label="Anteil der Kasse"></div>
         <div class="spielknoepfe" id="spielknoepfe"></div>
         <div class="stimmung"><span>Stimmung</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
         <p class="hinweis">Jede eigene Runde hebt die Stimmung im ganzen Haus. Sie sinkt nur langsam, und Gäste setzen in allen Zimmern mehr. Du spielst mit derselben Quote wie sie. Der Hausvorteil fließt in deine eigene Kasse zurück, darum spielst du im Schnitt null auf null.</p>

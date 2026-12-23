@@ -71,8 +71,8 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
-  einsetzen(i, stufe) {
-    const e = sp.einsetzen(stand, i, stufe);
+  einsetzen(i, prozent) {
+    const e = sp.einsetzen(stand, i, prozent);
     if (e) sichern();
     return e;
   },
