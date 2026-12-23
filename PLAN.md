@@ -9,6 +9,14 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security
 - Übliche Incrementals verteuern einzelne Stufen um 1.07 bis 1.15 und ganze neue Einnahmequellen um rund 12 (AdVenture Capitalist). Quellen: https://www.kongregate.com/en/pages/the-math-of-idle-games-part-i und https://github.com/ac2522/IdleFramework/blob/main/IDLE_GAME_MECHANICS_RESEARCH.md
 - Eigene Simulation mit 3, 5, 8, 10, 12 und 20: Bei 3 bis 5 sind die Zimmer zu schnell voll, 8 bis 12 laufen fast gleich, bei 20 lohnt sich spät kaum noch ein Tisch. Darum 10 (`AUSBAU.einheit.wachstum`).
 
+## Reihenfolge
+
+Nicolas (23.12.2026): Zuerst die vorhandenen neun Räume inhaltlich perfektionieren, keine neuen Räume oder grossen Mechaniken. Echte Karten und Rouletteergebnisse auf den 3D-Tischen braucht es nicht.
+
+- Selbst spielen ist bei Blackjack und Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: Poker mit Karten tauschen, Blackjack mit Verdoppeln und Teilen
+- Ziel für das späte Spiel, wenn die Räume voll sind
+- Tempo selbst testen, auf einem echten Handy testen
+
 ## Ideen
 
 Von Nicolas gewünscht als Vorbild: RollerCoaster Tycoon (nur Mechaniken und Machart, keine Grafiken, Namen oder Texte daraus). Vorschläge, noch nicht entschieden:

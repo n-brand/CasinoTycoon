@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import * as sp from '../js/spiel.js';
 import { runde, gewinntabelle, auszahlungsquote, auswerten } from '../js/automat.js';
-import { SYMBOLE, ZIMMER, AUSBAU, OFFLINE } from '../js/balance.js';
+import { SYMBOLE, ZIMMER, AUSBAU, STIMMUNG, OFFLINE } from '../js/balance.js';
 import { SPIELE, pokerBlatt } from '../js/spiele.js';
 import { geld, zahl } from '../js/zahlen.js';
 import { lesen, schreiben } from '../js/speicher.js';
@@ -89,12 +89,13 @@ test('Mehr Hausvorteil bringt mehr pro Runde, aber Gäste bleiben kürzer', () =
 
 test('Selbst spielen ist im Schnitt kostenlos und hebt die Stimmung im ganzen Haus', () => {
   const s = sp.neuerSpielstand(), rng = zufall(4), n = 200_000;
-  s.zimmer.push(sp.neuesZimmer());
+  const nr = sp.nummer('roulette');
+  while (s.zimmer.length <= nr) s.zimmer.push(sp.neuesZimmer());
   s.kasse = 1e9;
   s.stimmung = 1;
   let gesetzt = 0, ergebnis = 0;
   for (let k = 0; k < n; k++) {
-    const e = sp.einsetzen(s, 1, 1);
+    const e = sp.einsetzen(s, nr, 1);
     gesetzt += e.betrag;
     sp.abrechnen(s, SPIELE.roulette.ziehen(e.vorteil, rng).faktor);
     ergebnis += s.kasse - 1e9;
@@ -246,14 +247,54 @@ test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => 
   assert.ok(sp.einsatz(s, 0) > vorher[0] && sp.erwarteteEinnahmen(s, bar) > vorher[1]);
   for (const z of s.zimmer) z.einheiten = 6;
   s.zimmer[wc].einheiten = 1;
-  const eng = sp.zufriedenheit(s);
-  s.zimmer[wc].einheiten = 3;
-  assert.ok(eng < 1 && sp.zufriedenheit(s) > eng);
+  // Jede Sache zählt genau so viel dazu, wie im Ausbau steht.
+  for (const [id, n] of [['einheit', 2], ['getraenke', 5], ['personal', 4]]) {
+    const alt = sp.zufriedenheit(s), stand = id === 'einheit' ? s.zimmer[wc].einheiten : s.zimmer[wc].stufen[id];
+    if (id === 'einheit') s.zimmer[wc].einheiten += n; else s.zimmer[wc].stufen[id] += n;
+    const plus = sp.beitrag(wc, id, stand + n) - sp.beitrag(wc, id, stand);
+    assert.ok(plus > 0);
+    nah(sp.zufriedenheit(s) - alt, plus, 1e-12, id);
+  }
   assert.equal(sp.kaufen(s, wc, 'einsatz'), false, 'bei Toiletten gibt es keinen Einsatz');
-  assert.equal(sp.einsetzen(s, bar, 1), null, 'an der Bar gibt es kein Spiel');
+  for (const id of ['bar', 'blackjack']) assert.equal(sp.einsetzen(s, sp.nummer(id), 1), null, `${id}: kein Selbstspielen`);
+  assert.deepEqual(ZIMMER.filter((_, i) => sp.selbstMoeglich(i)).map((z) => z.id), ['automaten', 'roulette', 'crash']);
   laufen(s, 5000, zufall(8));
   assert.ok(s.statistik.getraenke > 50 && s.statistik.trinkgeld > 0);
   nah((s.statistik.getraenke / 5000) * sp.einnahmeJeRunde(s, bar) / sp.erwarteteEinnahmen(s, bar), 1, 0.12, 'Bar-Einnahmen');
+});
+
+test('Angezeigter Geldgewinn stimmt mit dem Kauf überein', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 1e40;
+  while (sp.bringtZimmer(s) > 0) {
+    const plus = sp.bringtZimmer(s), alt = sp.erwarteteEinnahmen(s);
+    sp.zimmerKaufen(s);
+    nah((sp.erwarteteEinnahmen(s) - alt) / plus, 1, 1e-9, 'Zimmer');
+  }
+  assert.equal(s.zimmer.length, ZIMMER.length, 'jedes Zimmer bringt sofort etwas');
+  s.zimmer.forEach((_, i) => {
+    for (const id of ['einheit', ...sp.STUFEN]) {
+      const a = sp.angebot(s, i, id, 10);
+      if (!a) continue;
+      const plus = sp.bringtAusbau(s, i, id, a.anzahl), alt = sp.erwarteteEinnahmen(s);
+      sp.kaufen(s, i, id, 10);
+      nah(sp.erwarteteEinnahmen(s) - alt, plus, alt * 1e-9, `${ZIMMER[i].id} ${id}`);
+    }
+  });
+});
+
+test('Stimmung: Text im Spiel passt zu den Zahlen', () => {
+  const html = readFileSync('index.html', 'utf8');
+  assert.ok(html.includes(`um ${STIMMUNG.proRunde * STIMMUNG.mehrEinsatz * 100} %, höchstens um ${STIMMUNG.mehrEinsatz * 100} %`));
+  assert.ok(html.includes(`in ${STIMMUNG.abbauSekunden / 60} Minuten`));
+});
+
+test('Gästezahl: ganzes Haus ohne Eingang und Parkplatz', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 1e30;
+  while (sp.zimmerKaufen(s)) { /* alle */ }
+  s.zimmer.forEach((z, i) => { z.gaeste = Array.from({ length: i + 1 }, (_, id) => ({ id, platz: id, uhr: 0, bilanz: 0 })); });
+  assert.equal(sp.gaesteImHaus(s), 45 - (sp.nummer('eingang') + 1) - (sp.nummer('parkplatz') + 1));
 });
 
 test('Eingang bringt VIPs, Parkplatz bringt Gebühren und mehr Gäste', () => {
@@ -263,7 +304,7 @@ test('Eingang bringt VIPs, Parkplatz bringt Gebühren und mehr Gäste', () => {
   assert.equal(sp.vipAnteil(s), 0);
   const vorher = sp.erwarteteEinnahmen(s, 0), jeRunde = sp.einnahmeJeRunde(s, 0);
   sp.zimmerKaufen(s);
-  assert.ok(sp.sicherheit(s) > 0 && sp.erwarteteEinnahmen(s, 0) > vorher);
+  assert.ok(sp.vipAnteil(s) > 0 && sp.erwarteteEinnahmen(s, 0) > vorher);
   assert.equal(sp.erwarteteEinnahmen(s, ein), 0);
   s.zimmer[ein].stufen.getraenke = 10;
   laufen(s, 4000, zufall(10));

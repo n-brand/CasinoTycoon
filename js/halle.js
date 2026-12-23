@@ -6,7 +6,7 @@ import { zahl } from './zahlen.js';
 import { canvasTex, zusammenfassen } from './teile/helfer.js';
 import { buildSpielautomat, slotSymDraw } from './teile/spielautomat.js';
 import { buildFigur, FIG_PERSONAL } from './teile/figur.js';
-import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen } from './teile/einrichtung.js';
+import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, empfangBauen } from './teile/einrichtung.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
 const ZEICHEN = { sieben: '7', diamant: 'D', glocke: 'G', stern: 'S', zitrone: 'L', kirsche: 'C' };
@@ -15,13 +15,17 @@ const GOLDEN = 0xd4a640;
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Grundriss eines Zimmers. stellplaetze: [x, z, Blickrichtung x, z], bei Tischen sitzen die Gäste in Blickrichtung.
-const ABSTAND = { eingang: 3.8, parkplatz: 7.7, bar: 4.6, blackjack: 4.2, roulette: 5.4, poker: 5.4 };
+const ABSTAND = { eingang: 3, parkplatz: 7.7, bar: 4.6, blackjack: 4.2, roulette: 5.4, poker: 5.4 };
 function grundriss(nr, groesse) {
   const { spiel, plaetze, id } = ZIMMER[nr];
   if (ABSTAND[spiel]) {
     if (spiel === 'parkplatz') { // rechts bleibt eine Fahrspur frei
       const reihen = plaetze[groesse] / 2, breite = 2 * ABSTAND.parkplatz + 4.2, tiefe = reihen * 6.2 + 4.5;
       return { id, spiel, breite, tiefe, stellplaetze: Array.from({ length: plaetze[groesse] }, (_, k) => [(k % 2 - 0.5) * ABSTAND.parkplatz - 1.7, -tiefe / 2 + 2.2 + Math.floor(k / 2) * 6.2, 0, 1]) };
+    }
+    if (spiel === 'eingang') { // Türen nebeneinander in der Rückwand
+      const n = plaetze[groesse], breite = Math.max(11, n * ABSTAND.eingang + 3), tiefe = 10;
+      return { id, spiel, breite, tiefe, stellplaetze: Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ABSTAND.eingang).sort((a, b) => Math.abs(a) - Math.abs(b)).map((x) => [x, -tiefe / 2 + 0.12, 0, 1]) };
     }
     const n = plaetze[groesse], spalten = Math.ceil(Math.sqrt(n)), reihen = Math.ceil(n / spalten);
     const breite = Math.max(11, spalten * ABSTAND[spiel] + 2.4), tiefe = reihen * 3.7 + 5.4 + (spiel === 'bar' ? 0.4 : 0);
@@ -113,7 +117,7 @@ function kabineAufstellen([x, z, dx, dz]) {
 
 const croupiers = {};
 function spieltischBauen([x, z], spiel, nr, spur) {
-  const { g, dreht, sitze, croupier } = tischBauen(spiel), art = spiel === 'eingang' ? 'security' : 'croupier', n = `${art}${nr % FIG_PERSONAL[art].length}`;
+  const { g, dreht, sitze, croupier } = tischBauen(spiel), art = 'croupier', n = `${art}${nr % FIG_PERSONAL[art].length}`;
   g.position.set(x, 0, z);
   if (croupier) {
     croupiers[n] ??= figurVorlage(FIG_PERSONAL[art][nr % FIG_PERSONAL[art].length]);
@@ -123,12 +127,19 @@ function spieltischBauen([x, z], spiel, nr, spur) {
     g.add(c);
   }
   const gang = ABSTAND[spiel] / 2 + 0.1;
+  let detektor, teppich;
+  if (spiel === 'eingang') {
+    detektor = detektorBauen();
+    detektor.position.z = 2.2;
+    teppich = rotTeppichBauen();
+    g.add(detektor, teppich);
+  }
   return {
-    g, dreht, hoehe: 2.1, zug: 0, malen() {},
+    detektor, teppich, g, dreht, hoehe: 2.1, zug: 0, malen() {},
     sitze: sitze.map(([sx, sz]) => {
       const ort = new THREE.Vector3(x + sx, 0, z + sz);
       if (spiel === 'parkplatz') return { ort, blick: 0, weg: [new THREE.Vector3(spur, 0, z + 3.3), new THREE.Vector3(x + sx, 0, z + 3.3)], ruhig: true };
-      if (spiel === 'eingang') return { ort, blick: 0, weg: [new THREE.Vector3(x, 0, z + 2)], gang: true, ruhig: true };
+      if (spiel === 'eingang') return { ort, blick: Math.PI, start: new THREE.Vector3(x, 0, z + 0.2), ruhig: true };
       const seite = x + (sx < 0 ? -gang : gang);
       return { ort, blick: Math.atan2(sx * 0.6, sz), weg: [new THREE.Vector3(seite, 0, z + 2.05)], gang: true };
     }),
@@ -224,7 +235,7 @@ export function halleBauen(behaelter) {
 
   // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
   let bau = null, gebaut = '';
-  let schild, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
+  let empfang, schild, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
   let nahAnsicht;
@@ -264,7 +275,16 @@ export function halleBauen(behaelter) {
       tuer.set(W / 2 - 1.7, 0, D / 2 + 3);
       treffpunkt.set(W / 2 - 1.7, 0, D / 2 - 1);
     }
-    personalplaetze = [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
+    empfang = null;
+    if (spiel === 'eingang') {
+      empfang = empfangBauen();
+      empfang.position.set(-W / 2 + 2, 0, D / 2 - 2);
+      const dame = figurVorlage(FIG_PERSONAL.croupier[1]);
+      dame.position.z = -0.75;
+      dame.rotation.y = Math.PI;
+      empfang.add(dame);
+    }
+    personalplaetze = spiel === 'eingang' ? plan.stellplaetze.slice(0, 5).map(([x, z]) => [x + ABSTAND.eingang / 2, z + 2.2, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
     const raum = raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: tuer.z, id: plan.id });
     schild = schildBauen(ZIMMER[s.aktuell].name.toUpperCase());
     for (const o of [...raum.children, schild]) if (o.isMesh) o.userData.eigen = true;
@@ -277,6 +297,7 @@ export function halleBauen(behaelter) {
     team = new THREE.Group();
     bau.add(raum, schild, leuchter, team);
     if (extra) bau.add(extra);
+    if (empfang) bau.add(empfang);
     if (spiel === 'automat' || spiel === 'crash') {
       const [x, z] = [W / 2 - 1.05, -D / 2 + 1.05];
       eigener = automatBauen([x, z, -Math.SQRT1_2, Math.SQRT1_2], GOLDEN, spiel);
@@ -320,7 +341,7 @@ export function halleBauen(behaelter) {
       if (f?.geht) { f.geht = false; f.platz = null; } // nach dem Zurücksetzen beginnen die Nummern neu
       if (!f) {
         const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.vip ? vipBauen(gast.id) : gastBauen(gast.id);
-        g.position.copy(tuer);
+        g.position.copy((gast.platz >= 0 ? sitzFinden(gast.platz)?.sitz : automaten[0].sitze[0])?.start ?? tuer);
         f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], phase: gast.id, platz: null, automat: null, geht: false };
         figuren.set(gast.id, f);
         szene.add(g);
@@ -335,7 +356,7 @@ export function halleBauen(behaelter) {
           : new THREE.Vector3(plan.breite / 2 - 3.6 - warteplatz * 0.85, 0, plan.tiefe / 2 - 0.35);
         f.blick = p ? p.sitz.blick : 0;
         // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie.
-        if (nachbau) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
+        if (nachbau) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu && !p?.sitz.start ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
       }
       if (gast.platz < 0) warteplatz++;
     }
@@ -389,7 +410,11 @@ export function halleBauen(behaelter) {
     schild.material.color.setScalar(0.35 + 0.65 * licht);
     schildlicht.intensity = 34 * licht;
     leuchter.visible = s.raten >= 3 && plan.spiel !== 'parkplatz';
-    anzahl(team, Math.min(5, Math.ceil(z.stufen.personal / 2)), (i) => {
+    if (empfang) { // Security und VIP-Bereich gibt es erst mit dem Ausbau
+      for (const a of automaten) { a.detektor.visible = z.stufen.personal >= 3; a.teppich.visible = z.stufen.getraenke >= 1; }
+      empfang.visible = z.stufen.getraenke >= 5;
+    }
+    anzahl(team, Math.min(personalplaetze.length, 5, Math.ceil(z.stufen.personal / 2)), (i) => {
       const art = plan.spiel === 'eingang' || plan.spiel === 'parkplatz' ? 'security' : i % 3 === 0 ? 'kasse' : 'croupier', [x, z, ry] = personalplaetze[i];
       const g = figurVorlage(FIG_PERSONAL[art][i % FIG_PERSONAL[art].length]);
       g.position.set(x, 0, z);

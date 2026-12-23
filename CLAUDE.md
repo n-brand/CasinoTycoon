@@ -21,12 +21,13 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 
 ## Regeln
 
+- Geld wird überall pro Minute angezeigt, nie pro Sekunde, und nur alle paar Sekunden neu gerechnet (`ruhigerWert`).
 - Nur Spielgeld: keine Zahlungen, echten Gewinne oder Werbung.
 - Keine Tricks: keine gestellten Beinahe-Gewinne, versteckten Quoten, künstlicher Zeitdruck oder Strafen fürs Aufhören. Angezeigte Chancen müssen zu `automat.js` passen.
 - Verluste klingen nie wie Gewinne, auch nicht, wenn höchstens der Einsatz zurückkommt.
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
-- Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Die Wirkung steht immer da, auch bei „Max.“. Jede Stufe bringt mehr als die vorige.
+- Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Verbesserung hat zwei Zeilen: was sie tut und eine klare Wirkung in Prozent oder Geld, auch bei „Max.“. Wirkungen fürs ganze Haus zählen einfach zusammen (`beitrag`), keine versteckten Bedingungen. Jede Stufe bringt mehr als die vorige.
 - Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar, Parkplatz) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 - Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
 - Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).

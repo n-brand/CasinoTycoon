@@ -23,7 +23,7 @@ const FARBEN = {
   automaten: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
   blackjack: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
   bar: ['#5a3418', '#e0a860', '#23404a', '#2c1c14', '#6a4426'],
-  eingang: ['#5c1220', '#e0b85a', '#20304a', '#2a2430', '#4b4152'],
+  eingang: ['#e9e2d2', '#c9a55a', '#b9ad97', '#cbbd9f', '#efe6d0'],
   parkplatz: ['#3b3e42', '#3b3e42', '#3b3e42', '#3a2f2a', '#5b4a40'],
   toiletten: ['#b9cdd0', '#8fb0b6', '#5f8f9a', '#6f9aa2', '#a9c6ca'],
   roulette: ['#14264f', '#d4a640', '#7a1a2a', '#1b2036', '#2f3a5e'],
@@ -35,8 +35,18 @@ const asphalt = (c, w, h) => {
   c.fillStyle = '#3b3e42'; c.fillRect(0, 0, w, h);
   for (let k = 0; k < 900; k++) { const g = 45 + Math.random() * 40; c.fillStyle = `rgb(${g},${g + 2},${g + 5})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 };
+const marmor = (c, w, h) => { // helle und dunkle Steinplatten
+  for (let x = 0; x < 2; x++) for (let y = 0; y < 2; y++) {
+    c.fillStyle = (x + y) % 2 ? '#4d5560' : '#ece6d8';
+    c.fillRect((x * w) / 2, (y * h) / 2, w / 2, h / 2);
+    c.strokeStyle = (x + y) % 2 ? 'rgba(255,255,255,.14)' : 'rgba(90,80,60,.16)';
+    c.lineWidth = 2;
+    for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo((x * w) / 2 + 8, (y * h) / 2 + 14 + k * 30); c.lineTo((x * w) / 2 + w / 2 - 8, (y * h) / 2 + 4 + k * 26); c.stroke(); }
+  }
+};
 const teppich = ([grund, muster, raute]) => (c, w, h) => {
   if (grund === '#3b3e42') return asphalt(c, w, h);
+  if (grund === '#e9e2d2') return marmor(c, w, h);
   c.fillStyle = grund; c.fillRect(0, 0, w, h); c.strokeStyle = muster; c.lineWidth = 3;
   for (const [x, y] of [[64, 64], [192, 192], [64, 192], [192, 64]]) {
     c.beginPath(); c.arc(x, y, 26, 0, Math.PI * 2); c.stroke();
@@ -181,21 +191,49 @@ function barTheke() {
   sitze.forEach(([x], i) => { zylinder(g, 0.05, 0.04, 0.16, [0xe8b24a, 0x8a1a2a, 0xf3e8cf, 0xd9694f][i], x, 1.2, 0.18, 10); });
   return { g, sitze, croupier: [-0.4, -0.72] };
 }
-// Eingangskontrolle: Metalldetektor, Tisch mit Röntgengerät, Absperrung. Der Gast steht im Bogen.
-function kontrolle() {
+// Eingangstür aus Glas, der Gast kommt von draussen (-z) herein.
+function eingangstuer() {
   const g = new THREE.Group();
   for (const s of [-1, 1]) {
-    kiste(g, 0.18, 2.2, 0.5, 0xc9ced4, s * 0.55, 1.1, 0);
-    kiste(g, 0.06, 1.9, 0.52, 0x3f6f9a, s * 0.47, 1.1, 0);
-    for (const z of [0.9, 1.9]) { zylinder(g, 0.035, 0.035, 0.95, GOLD, s * 0.62, 0.48, z, 10); zylinder(g, 0.14, 0.16, 0.04, GOLD, s * 0.62, 0.02, z, 16); }
-    kiste(g, 0.04, 0.06, 1.0, 0x8a1a2a, s * 0.62, 0.85, 1.4);
+    kiste(g, 0.16, 2.9, 0.2, GOLD, s * 1.05, 1.45, 0);
+    kiste(g, 0.06, 2.6, 0.08, GOLD, s * 0.06, 1.35, 0.03);
+    kiste(g, 0.04, 0.7, 0.08, GOLD, s * 0.2, 1.2, 0.12);
   }
-  kiste(g, 1.3, 0.28, 0.5, 0xc9ced4, 0, 2.32, 0);
+  kiste(g, 1.9, 2.6, 0.04, 0xa9dcec, 0, 1.35, 0);
+  kiste(g, 2.26, 0.2, 0.24, GOLD, 0, 2.86, 0);
+  kiste(g, 1.7, 0.03, 0.9, 0x3a3f46, 0, 0.02, 0.65);
+  return { g, sitze: [[0, 3]] };
+}
+// Erscheint mit der Security: Metalldetektor und Röntgengerät
+export function detektorBauen() {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) {
+    kiste(g, 0.18, 2.2, 0.5, 0xc9ced4, s * 0.6, 1.1, 0);
+    kiste(g, 0.06, 1.9, 0.52, 0x3f6f9a, s * 0.52, 1.1, 0);
+  }
+  kiste(g, 1.38, 0.28, 0.5, 0xc9ced4, 0, 2.32, 0);
   kiste(g, 0.5, 0.12, 0.02, 0x8fdc9a, 0, 2.32, 0.26);
-  kiste(g, 0.9, 0.8, 0.6, 0x2a2f36, 1.25, 0.4, 0.1);
-  kiste(g, 0.7, 0.45, 0.62, 0xc9ced4, 1.25, 1.03, 0.1);
-  kiste(g, 0.3, 0.2, 0.02, 0x8fd3ea, 1.25, 1.08, 0.42);
-  return { g, sitze: [[0, 0.1]], croupier: [-1.05, -0.15] };
+  return zusammenfassen(g);
+}
+// Erscheint mit der VIP-Betreuung: roter Teppich mit goldener Absperrung
+export function rotTeppichBauen() {
+  const g = new THREE.Group();
+  kiste(g, 1.5, 0.03, 4.6, 0xa8182a, 0, 0.035, 3.4);
+  for (const s of [-1, 1]) {
+    kiste(g, 0.06, 0.035, 4.6, GOLD, s * 0.72, 0.036, 3.4);
+    for (const z of [1.6, 3.2, 4.8]) { zylinder(g, 0.035, 0.035, 0.95, GOLD, s * 0.95, 0.48, z, 10); zylinder(g, 0.14, 0.16, 0.04, GOLD, s * 0.95, 0.02, z, 16); zylinder(g, 0.06, 0.06, 0.06, GOLD, s * 0.95, 0.97, z, 10); }
+    for (const z of [2.4, 4.0]) kiste(g, 0.05, 0.07, 1.5, 0x7d1420, s * 0.95, 0.82, z);
+  }
+  return zusammenfassen(g);
+}
+// Empfangstisch, ab Stufe 5 der VIP-Betreuung
+export function empfangBauen() {
+  const g = new THREE.Group();
+  kiste(g, 2.6, 1.05, 0.7, 0xf2ede0, 0, 0.525, 0);
+  kiste(g, 2.8, 0.08, 0.9, GOLD, 0, 1.08, 0);
+  kiste(g, 1.2, 0.35, 0.03, GOLD, 0, 0.6, 0.36);
+  for (const x of [-1, 1]) { zylinder(g, 0.13, 0.1, 0.24, 0x3f7f8c, x, 1.24, 0, 14); for (let k = 0; k < 7; k++) { const b = kiste(g, 0.05, 0.5, 0.02, 0x4a8f4a, x + Math.sin(k) * 0.09, 1.58, Math.cos(k) * 0.09); b.rotation.z = Math.sin(k) * 0.5; b.rotation.x = -Math.cos(k) * 0.5; } }
+  return zusammenfassen(g);
 }
 function parkreihe() {
   const g = new THREE.Group(), sitze = [-2.4, 0, 2.4].map((x) => [x, 0]);
@@ -209,7 +247,7 @@ function parkreihe() {
   kiste(g, 0.07, 0.2, 0.02, 0xffffff, 3.83, 2.37, -1.65);
   return { g, sitze };
 }
-const TISCHE = { eingang: kontrolle, parkplatz: parkreihe, bar: barTheke, blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
+const TISCHE = { eingang: eingangstuer, parkplatz: parkreihe, bar: barTheke, blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
 const tischVorlagen = {};
 export function tischBauen(art) {
   if (!tischVorlagen[art]) {

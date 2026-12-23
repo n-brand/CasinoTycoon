@@ -15,7 +15,7 @@
 <body>
   <header class="kopf">
     <div class="kasse"><span>Kasse</span><b id="kasse">0 $</b></div>
-    <div class="wert"><span>pro Sekunde</span><b id="proSekunde">0 $</b></div>
+    <div class="wert"><span>pro Minute</span><b id="proMinute">0 $</b></div>
     <div class="wert gaeste"><span>Gäste</span><b id="gaesteZahl">0 / 3</b></div>
     <div class="kopfknoepfe">
       <button id="ton" class="klein" type="button"></button>
@@ -39,7 +39,7 @@
     <div class="links">
       <section class="raum" aria-label="Zimmer">
         <div class="halle" id="halle"></div>
-        <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen dreht die Ansicht</span></div>
+        <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen zum Drehen</span></div>
       </section>
 
       <section class="karte vorteil" id="vorteilKarte">
@@ -48,6 +48,7 @@
         <dl>
           <div><dt>Du verdienst je Runde</dt><dd id="vorteilRunde"></dd></div>
           <div><dt>Ein Gast bleibt etwa</dt><dd id="vorteilBleibt"></dd></div>
+          <div><dt>Zusammen in diesem Zimmer</dt><dd id="vorteilGeld"></dd></div>
         </dl>
         <p id="vorteilRat"></p>
       </section>
@@ -75,7 +76,7 @@
 
       <section class="karte" role="tabpanel" id="feld-spielen" aria-labelledby="reiter-spielen" hidden>
         <h2 id="spielTitel"></h2>
-        <p id="keinSpiel" hidden>Hier gibt es nichts zu spielen. Wähle oben ein Spielzimmer.</p>
+        <p id="keinSpiel" hidden></p>
         <div id="spielbereich">
         <div id="spielfeld"></div>
         <p class="ergebnis" id="ergebnis" aria-live="polite"></p>
@@ -86,8 +87,8 @@
         </div>
         <div class="einsaetze" id="einsaetze" role="group" aria-label="Anteil der Kasse"></div>
         <div class="spielknoepfe" id="spielknoepfe"></div>
-        <div class="stimmung"><span>Stimmung</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
-        <p class="hinweis">Jede eigene Runde hebt die Stimmung im ganzen Haus. Sie sinkt nur langsam, und Gäste setzen in allen Zimmern mehr. Du spielst mit derselben Quote wie sie. Der Hausvorteil fließt in deine eigene Kasse zurück, darum spielst du im Schnitt null auf null.</p>
+        <div class="stimmung"><span>Stimmung: Einsätze aller Gäste</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
+        <p class="hinweis">Jede eigene Runde hebt die Einsätze aller Gäste um 2.5 %, höchstens um 50 %. Von ganz oben sinkt die Stimmung in 20 Minuten auf null. Du spielst mit derselben Quote wie die Gäste, und der Hausvorteil fließt in deine Kasse zurück. Darum spielst du im Schnitt null auf null.</p>
         <h3>Gewinne und echte Chancen</h3>
         <p class="hinweis" id="spielHinweis"></p>
         <table id="gewinntabelle"><thead><tr><th></th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
