@@ -3,7 +3,6 @@
   "short_name": "CasinoTycoon",
   "description": "Baue ein pleitegegangenes Hinterzimmer zum eigenen Casino aus. Nur Spielgeld.",
   "lang": "de",
-  "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

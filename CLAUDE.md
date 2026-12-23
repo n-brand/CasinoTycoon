@@ -11,6 +11,14 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles.
 - `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/`).
 
+## 3D-Version (`3D/`)
+
+- Eigenständige Kopie des Spiels, nur der Raum ist 3D. Eigener Spielstand, eigenes `sw.js`.
+- `automat.js`, `balance.js`, `main.js`, `spiel.js`, `symbole.js` und `ton.js` müssen in beiden Versionen gleich sein (ein Test prüft das): in `js/` ändern, dann nach `3D/js/` kopieren.
+- `3D/js/halle.js`: zeigt den Spielstand als Halle. Ändert ihn nie.
+- `3D/js/teile/`: Modelle aus Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
+- `3D/lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
+
 ## Regeln
 
 - Nur Spielgeld: keine Zahlungen, echten Gewinne oder Werbung.

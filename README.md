@@ -10,7 +10,14 @@ Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 node C:\Source\CasinoTycoon\tools\server.js
 ```
 
-Dann http://localhost:4195 öffnen. Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
+Dann öffnen:
+
+- 2D: http://localhost:4195
+- 3D: http://localhost:4195/3D/
+
+Beide Versionen haben einen eigenen Spielstand und laufen ohne Internet, auch Three.js liegt im Projekt.
+
+Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 
 ## Prüfen
 

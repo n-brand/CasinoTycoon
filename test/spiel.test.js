@@ -159,3 +159,15 @@ test('Service Worker kennt alle Dateien der App', () => {
   for (const d of liste) assert.ok(d === './' || existsSync(d), `${d} fehlt`);
   for (const d of readdirSync('js')) assert.ok(liste.includes(`js/${d}`), `js/${d} fehlt in sw.js`);
 });
+
+test('3D-Version nutzt dieselbe Spiellogik und kennt offline alle Dateien', () => {
+  const lesenAls = (d) => readFileSync(d, 'utf8').replaceAll('\r\n', '\n');
+  for (const d of ['automat', 'balance', 'main', 'spiel', 'symbole', 'ton']) {
+    assert.equal(lesenAls(`3D/js/${d}.js`), lesenAls(`js/${d}.js`), `${d}.js unterscheidet sich`);
+  }
+  const liste = [...lesenAls('3D/sw.js').match(/const DATEIEN = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  for (const d of liste) assert.ok(d === './' || existsSync(`3D/${d}`), `3D/${d} fehlt`);
+  for (const ordner of ['js', 'js/teile', 'lib']) {
+    for (const d of readdirSync(`3D/${ordner}`).filter((n) => n.endsWith('.js'))) assert.ok(liste.includes(`${ordner}/${d}`), `3D/${ordner}/${d} fehlt in sw.js`);
+  }
+});
