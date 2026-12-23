@@ -177,3 +177,5 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .reiter button { font-size: .88rem; line-height: 1.2; }
 }
 @media (prefers-reduced-motion: reduce) { .balken i { transition: none; } }
+footer a { display: inline-block; padding: 10px 12px; color: var(--papier); text-underline-offset: 3px; }
+footer a:hover { color: var(--messing); }
