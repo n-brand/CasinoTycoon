@@ -19,7 +19,7 @@ body {
   padding: 0 max(12px, env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   font-variant-numeric: tabular-nums;
 }
-body > * { max-width: 1180px; margin-inline: auto; }
+body > * { max-width: 1480px; margin-inline: auto; }
 h2 { font-size: 1.15rem; } h3 { font-size: 1rem; margin: 18px 0 6px; }
 svg { display: block; width: 100%; height: 100%; }
 button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
@@ -36,7 +36,9 @@ button:disabled { cursor: default; }
 .kopf b { font-size: 1.15rem; white-space: nowrap; }
 .kopf .kasse b { font-size: 1.7rem; line-height: 1.1; color: var(--messing); }
 .kopf .kasse { min-width: 8.5rem; }
-.kopf #ton { margin-left: auto; white-space: nowrap; }
+.kopfknoepfe { display: flex; gap: 8px; margin-left: auto; }
+.kopfknoepfe button { width: 44px; height: 44px; padding: 9px; }
+.kopfknoepfe svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .ziel { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; align-items: center; padding: 12px 16px 14px; background: var(--papier); color: #2b2418; border-radius: 10px; }
 .zielText span { font-size: .85rem; color: #6b5a3a; }
@@ -54,6 +56,15 @@ main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr
 .karte { padding: 14px 16px; background: var(--wand); border: 1px solid var(--linie); border-radius: 10px; }
 
 .raum { overflow: hidden; border-radius: 10px; border: 1px solid var(--linie); background: var(--teppich); }
+.halle { position: relative; height: clamp(380px, 58vh, 640px); background: #0b1512; }
+.halle canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.halle canvas:active { cursor: grabbing; }
+.halle p { padding: 24px; }
+.hinweis3d { color: #e6cfc0; }
+.flach ~ .schlange .hinweis3d { display: none; }
+
+/* 2D-Raum (js/raum2d.js) */
+.halle.flach { height: auto; background: none; }
 .wand { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; height: 78px; padding: 0 16px; background: repeating-linear-gradient(90deg, #1d463f 0 22px, #1a4039 22px 44px); border-bottom: 8px solid #4b2d1b; }
 .schild { align-self: center; padding: 4px 12px; border: 2px solid; border-radius: 6px; font-weight: 700; white-space: nowrap; color: color-mix(in srgb, #ffd87a calc(var(--licht, 0) * 100%), #7d8f83); box-shadow: 0 0 calc(var(--licht, 0) * 26px) #ffb93c; }
 .regal { display: flex; align-items: flex-end; gap: 4px; min-width: 40px; height: 34px; margin-bottom: 14px; padding: 0 5px; border-bottom: 4px solid #7b4c2c; }
@@ -73,8 +84,10 @@ main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(330px, 1fr
 .bilanz.plus { color: var(--gut); }
 .plusGeld { position: absolute; top: 26px; right: 0; font-weight: 700; color: #ffdf8f; text-shadow: 0 1px 3px #000; pointer-events: none; animation: steigen 1s ease-out forwards; }
 @keyframes steigen { to { transform: translateY(-26px); opacity: 0; } }
+.warteschlange { display: flex; justify-content: center; height: 40px; padding: 4px 0; background: #4d1a15; }
+.warteschlange svg { width: 28px; }
+
 .schlange { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 40px; padding: 0 14px; background: #4d1a15; font-size: .88rem; }
-.schlange div { display: flex; height: 32px; } .schlange svg { width: 28px; }
 
 .vorteil label { display: flex; justify-content: space-between; align-items: baseline; }
 .vorteil output { font-size: 1.6rem; font-weight: 700; color: var(--messing); }
@@ -83,7 +96,7 @@ dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 5p
 dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 #vorteilRat { min-height: 2.9em; margin-top: 10px; font-size: .92rem; }
 
-.reiter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.reiter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .reiter button { min-height: 46px; padding: 6px 4px; border: 1px solid var(--linie); border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: var(--leise); font-weight: 700; }
 .reiter [aria-selected=true] { background: var(--wand); color: var(--papier); box-shadow: inset 0 3px 0 var(--messing); }
 .rechts .karte { border-radius: 0 0 10px 10px; }
@@ -101,23 +114,29 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .stimmung { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 14px 0 8px; } .stimmung i { background: var(--messing); }
 .hinweis { font-size: .9rem; color: var(--leise); }
 table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-align: right; border-bottom: 1px solid var(--linie); } th:first-child, td:first-child { text-align: left; } th { font-weight: 400; color: var(--leise); }
-.quoten + .hinweis { margin: 8px 0 14px; } #zuruecksetzen { margin-top: 16px; }
+.quoten + .hinweis { margin: 8px 0 14px; }
+.cheats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
 footer { padding-top: 16px; text-align: center; font-size: .85rem; color: var(--leise); }
 
 #meldungen { position: fixed; z-index: 10; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 8px; pointer-events: none; }
 #meldungen div { max-width: 520px; padding: 10px 16px; border-radius: 8px; background: var(--papier); color: #2b2418; box-shadow: 0 6px 24px #0009; }
 dialog { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 22px; border: 0; border-radius: 12px; background: var(--papier); color: #2b2418; }
+.schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; } .schalter input { width: 22px; height: 22px; accent-color: #9a6410; }
+.laut { display: grid; grid-template-columns: 7rem 1fr 3.4rem; align-items: center; gap: 10px; } .laut input { accent-color: #9a6410; } .laut output { text-align: right; }
+#speicherInfo { margin-bottom: 10px; font-size: .92rem; }
 dialog::backdrop { background: #06120fcc; } dialog h2 { font-size: 1.5rem; margin-bottom: 8px; }
 dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; } dialog .klein { border-color: #9c8a63; } dialog :focus-visible { outline-color: #2b2418; }
 
 @media (max-width: 820px) {
   main { grid-template-columns: minmax(0, 1fr); }
-  .kopf { gap: 14px; } .kopf .kasse { min-width: 0; flex: 1; } .kopf #ton { margin: 0; }
+  .kopf { gap: 14px; } .kopf .kasse { min-width: 0; flex: 1; } .kopfknoepfe { margin: 0; }
 }
 @media (max-width: 480px) {
-  .kopf .kasse b { font-size: 1.35rem; } .kopf b { font-size: 1rem; } .kopf #ton { padding: 6px 8px; font-size: .85rem; }
+  .kopf .kasse b { font-size: 1.35rem; } .kopf b { font-size: 1rem; } .kopfknoepfe { gap: 4px; } .kopfknoepfe button { width: 40px; height: 44px; padding: 7px; }
   .ziel { grid-template-columns: 1fr; }
+  .halle { height: 270px; }
   .boden { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px 4px; padding-inline: 8px; }
   .team b { width: 24px; }
+  .reiter button { font-size: .88rem; line-height: 1.2; }
 }
 @media (prefers-reduced-motion: reduce) { .balken i { transition: none; } }

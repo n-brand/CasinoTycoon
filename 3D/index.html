@@ -1,91 +1,13 @@
 <!doctype html>
 <html lang="de">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#12302b">
-  <meta name="description" content="Baue ein pleitegegangenes Hinterzimmer zum eigenen Casino aus. Nur Spielgeld.">
-  <title>CasinoTycoon 3D</title>
-  <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
-  <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <header class="kopf">
-    <div class="kasse"><span>Kasse</span><b id="kasse">0 $</b></div>
-    <div class="wert"><span>pro Sekunde</span><b id="proSekunde">0 $</b></div>
-    <div class="wert"><span>Gäste</span><b id="gaesteZahl">0 / 3</b></div>
-    <button id="ton" class="klein" type="button"></button>
-  </header>
-
-  <section class="ziel" aria-label="Nächstes Ziel">
-    <div class="zielText"><span id="zielNummer"></span><b id="zielName"></b><p id="zielInfo"></p></div>
-    <button id="zielKnopf" class="haupt" type="button"></button>
-    <div class="balken" id="zielBalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt"><i></i></div>
-    <div id="rivale" hidden>
-      <p><span>Deine Stärke <b id="staerkeDu"></b></span><span>Spielhalle gegenüber <b id="staerkeRivale"></b></span></p>
-      <p id="rivaleLage"></p>
-    </div>
-  </section>
-
-  <main>
-    <div class="links">
-      <section class="raum" aria-label="Hinterzimmer">
-        <div class="halle" id="halle"></div>
-        <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen dreht die Ansicht</span></div>
-      </section>
-
-      <section class="karte vorteil">
-        <label for="hausvorteil"><h2>Hausvorteil</h2><output id="vorteilWert" for="hausvorteil"></output></label>
-        <input id="hausvorteil" type="range" min="2" max="15" step="1">
-        <dl>
-          <div><dt>Du verdienst je Runde</dt><dd id="vorteilRunde"></dd></div>
-          <div><dt>Ein Gast bleibt etwa</dt><dd id="vorteilBleibt"></dd></div>
-        </dl>
-        <p id="vorteilRat"></p>
-      </section>
-    </div>
-
-    <div class="rechts">
-      <div class="reiter" role="tablist">
-        <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" aria-selected="true" type="button">Ausbauen</button>
-        <button role="tab" id="reiter-spielen" aria-controls="feld-spielen" aria-selected="false" type="button">Selbst spielen</button>
-        <button role="tab" id="reiter-statistik" aria-controls="feld-statistik" aria-selected="false" type="button">Statistik</button>
-      </div>
-
-      <section class="karte" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau"><div id="verbesserungen"></div></section>
-
-      <section class="karte" role="tabpanel" id="feld-spielen" aria-labelledby="reiter-spielen" hidden>
-        <div class="walzen" id="walzen"><div><i></i></div><div><i></i></div><div><i></i></div></div>
-        <p class="ergebnis" id="ergebnis" aria-live="polite">Wähle deinen Einsatz und drehe.</p>
-        <div class="einsaetze" id="einsaetze" role="group" aria-label="Einsatz"></div>
-        <button id="drehen" class="haupt gross" type="button">Drehen</button>
-        <div class="stimmung"><span>Stimmung</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
-        <p class="hinweis">Wenn du spielst, steigt die Stimmung und mehr Gäste kommen. Du spielst mit derselben Quote wie sie. Der Hausvorteil fließt in deine eigene Kasse zurück, darum spielst du im Schnitt null auf null.</p>
-        <h3>Gewinne und echte Chancen</h3>
-        <table id="gewinntabelle"><thead><tr><th>Bild</th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
-      </section>
-
-      <section class="karte" role="tabpanel" id="feld-statistik" aria-labelledby="reiter-statistik" hidden>
-        <table class="quoten"><thead><tr><th></th><th>Gäste</th><th>Du</th></tr></thead><tbody id="quoten"></tbody></table>
-        <p class="hinweis">Eingestellt ist, was der Automat im Schnitt auszahlen soll. Gemessen ist, was wirklich passiert ist. Nach wenigen Runden weicht das stark ab, nach Tausenden kaum noch.</p>
-        <dl id="zahlen"></dl>
-        <button id="zuruecksetzen" class="klein" type="button">Spiel zurücksetzen</button>
-      </section>
-    </div>
-  </main>
-
-  <footer>Nur Spielgeld. Keine Zahlungen, keine echten Gewinne, keine Werbung.</footer>
-
-  <div id="meldungen" aria-live="polite"></div>
-
-  <dialog id="fenster">
-    <h2 id="fensterTitel"></h2>
-    <p id="fensterText"></p>
-    <div class="knoepfe"><button id="fensterNein" class="klein" type="button"></button><button id="fensterJa" class="haupt" type="button"></button></div>
-  </dialog>
-  <script type="module" src="js/main.js"></script>
-</body>
+<meta charset="utf-8">
+<title>CasinoTycoon</title>
+<p>Das Spiel liegt jetzt eine Ebene höher: <a href="../">CasinoTycoon öffnen</a></p>
+<script>
+  // Alten Service Worker dieser Adresse abmelden, dann weiterleiten.
+  (async () => {
+    try { await (await navigator.serviceWorker.getRegistration('./'))?.scope.endsWith('/3D/') && (await navigator.serviceWorker.getRegistration('./')).unregister(); } catch { /* ohne Service Worker nichts zu tun */ }
+    location.replace('../');
+  })();
+</script>
 </html>

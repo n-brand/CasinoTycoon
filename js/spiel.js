@@ -24,7 +24,7 @@ export function neuerSpielstand() {
     naechsterGast: 1,
     einnahmen: [], // letzte Sekunden, für die Anzeige pro Sekunde
     statistik: {
-      verdient: 0, offline: 0, besucher: 0, siegZeit: null,
+      verdient: 0, offline: 0, cheats: 0, besucher: 0, siegZeit: null,
       gegangen: { genug: 0, voll: 0 },
       gaeste: leereQuote(), selbst: leereQuote(),
     },
@@ -103,6 +103,12 @@ export function freispieleStarten(s) {
   s.kasse -= freispielePreis(s);
   s.freispiele = FREISPIELE.dauer;
   return true;
+}
+
+// Nur zum Testen. Zählt nicht als Einnahme.
+export function geldCheaten(s, betrag) {
+  s.kasse += betrag;
+  s.statistik.cheats += betrag;
 }
 
 function buchen(quote, betrag, ergebnis, hausvorteil) {

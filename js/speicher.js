@@ -1,7 +1,8 @@
 // Spielstand in localStorage. Ein unlesbarer oder fremder Stand führt zu einem neuen Spiel, nie zu einem Absturz.
 import { neuerSpielstand, VERSION, setzeHausvorteil } from './spiel.js';
 
-const SCHLUESSEL = 'casinotycoon-spielstand';
+const SCHLUESSEL = 'casinotycoon3d-spielstand'; // Name aus der Zeit mit zwei Versionen, bleibt wegen vorhandener Spielstände
+const SCHLUESSEL_2D = 'casinotycoon-spielstand'; // alte 2D-Version, wird nur gelesen
 
 // Übernimmt nur bekannte Felder mit passendem Typ, fehlende bekommen den Startwert.
 function abgleichen(vorlage, wert) {
@@ -32,7 +33,7 @@ export function lesen(text) {
 export const schreiben = (stand, jetzt) => JSON.stringify({ gespeichert: jetzt, stand: { ...stand, gaeste: [], einnahmen: [] } });
 
 export function laden() {
-  try { return lesen(localStorage.getItem(SCHLUESSEL)); } catch { return null; }
+  try { return lesen(localStorage.getItem(SCHLUESSEL)) ?? lesen(localStorage.getItem(SCHLUESSEL_2D)); } catch { return null; }
 }
 
 export function speichern(stand) {

@@ -8,21 +8,19 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/automat.js`: Gewinntabelle und Ziehung einer Runde.
 - `js/spiel.js`: Spiellogik, kein DOM, Zufall wird übergeben.
 - `js/speicher.js`: localStorage. Ändert sich die Form des Spielstands unverträglich, `VERSION` in `spiel.js` erhöhen und alte Stände umwandeln.
-- `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles.
-- `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/`).
-
-## 3D-Version (`3D/`)
-
-- Eigenständige Kopie des Spiels, nur der Raum ist 3D. Eigener Spielstand, eigenes `sw.js`.
-- `automat.js`, `balance.js`, `main.js`, `spiel.js`, `symbole.js` und `ton.js` müssen in beiden Versionen gleich sein (ein Test prüft das): in `js/` ändern, dann nach `3D/js/` kopieren.
-- `3D/js/halle.js`: zeigt den Spielstand als Halle. Ändert ihn nie.
-- `3D/js/teile/`: Modelle aus Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
-- `3D/lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
+- `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles und wählt die Raumansicht.
+- `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`.
+- `js/teile/`: Modelle aus Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
+- `js/ton.js`: alle Klänge und Lautstärken. `js/musik.js`: Hintergrundmusik. Alles per Web Audio erzeugt, keine Dateien. Start erst nach dem ersten Klick.
+- `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
+- `3D/index.html`: leitet nur die alte Adresse weiter.
+- `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/` und `lib/`).
 
 ## Regeln
 
 - Nur Spielgeld: keine Zahlungen, echten Gewinne oder Werbung.
 - Keine Tricks: keine gestellten Beinahe-Gewinne, versteckten Quoten, künstlicher Zeitdruck oder Strafen fürs Aufhören. Angezeigte Chancen müssen zu `automat.js` passen.
+- Verluste klingen nie wie Gewinne, auch nicht, wenn höchstens der Einsatz zurückkommt.
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
 - Ziel für Stockwerk 1: ungefähr 10 bis 15 Minuten.

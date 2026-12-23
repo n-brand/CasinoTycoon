@@ -2,7 +2,7 @@
 import * as sp from './spiel.js';
 import { SYMBOLE, VERBESSERUNGEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE } from './balance.js';
 import { gewinntabelle, trefferchance } from './automat.js';
-import { WALZENBILD, VERBESSERUNGSBILD, gastBild } from './symbole.js';
+import { WALZENBILD, VERBESSERUNGSBILD } from './symbole.js';
 
 const $ = (id) => document.getElementById(id);
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
@@ -17,14 +17,19 @@ const balken = (el, anteil) => {
   if (el.hasAttribute('role')) el.setAttribute('aria-valuenow', Math.floor(anteil * 100));
 };
 
-const plaetze = [];
+let raum;
 const kaufzeilen = {};
 const einsatzKnoepfe = [];
 let einsatzStufe = 1;
 let zurueckgehalten = 0; // Gewinn, der erst nach dem Anhalten der Walzen angezeigt wird
 let drehtSich = false;
 
-export function aufbauen(aktionen) {
+const REGLER = ['gesamt', 'musik', 'effekte'];
+const REITER = ['ausbau', 'spielen', 'statistik', 'cheats'];
+const CHEAT_BETRAEGE = [100, 1000, 10_000, 1_000_000];
+
+export function aufbauen(aktionen, raumBauen) {
+  raum = raumBauen($('halle'));
   for (const v of VERBESSERUNGEN) {
     const zeile = document.createElement('div');
     zeile.className = 'kauf';
@@ -41,12 +46,21 @@ export function aufbauen(aktionen) {
     einsatzKnoepfe.push({ knopf, stufe });
     $('einsaetze').append(knopf);
   }
-  for (const id of ['ausbau', 'spielen', 'statistik']) {
+  for (const betrag of CHEAT_BETRAEGE) {
+    const knopf = document.createElement('button');
+    knopf.type = 'button';
+    knopf.className = 'haupt';
+    knopf.textContent = `+${geld(betrag)}`;
+    knopf.addEventListener('click', () => aktionen.geldCheaten(betrag));
+    $('cheats').append(knopf);
+  }
+  for (const id of REITER) {
     $(`reiter-${id}`).addEventListener('click', () => {
-      for (const r of ['ausbau', 'spielen', 'statistik']) {
+      for (const r of REITER) {
         $(`reiter-${r}`).setAttribute('aria-selected', r === id);
         $(`feld-${r}`).hidden = r !== id;
       }
+      raum.eigenerAutomat(id === 'spielen');
       aktionen.neuZeichnen();
     });
   }
@@ -56,46 +70,36 @@ export function aufbauen(aktionen) {
   $('drehen').addEventListener('click', () => { if (!drehtSich) aktionen.drehen(einsatzStufe); });
   $('zuruecksetzen').addEventListener('click', aktionen.zuruecksetzen);
   $('ton').addEventListener('click', aktionen.ton);
+  $('tonSchalter').addEventListener('change', aktionen.ton);
+  for (const name of REGLER) $(`laut-${name}`).addEventListener('input', (e) => aktionen.lautstaerke(name, Number(e.target.value) / 100));
+  $('laut-effekte').addEventListener('change', aktionen.tonprobe);
+  $('einstellungenKnopf').addEventListener('click', () => { aktionen.einstellungenOeffnen(); $('einstellungen').showModal(); });
+  $('einstellungenZu').addEventListener('click', () => $('einstellungen').close());
 }
 
-export const tonKnopf = (an) => setzen($('ton'), an ? 'Ton an' : 'Ton aus');
-
-function platzAnlegen() {
-  const el = document.createElement('div');
-  el.className = 'platz';
-  el.innerHTML = '<div class="geraet"><div class="fensterchen"><i></i><i></i><i></i></div></div><div class="gast"></div><span class="bilanz"></span>';
-  $('boden').append(el);
-  const platz = { el, gast: el.querySelector('.gast'), bilanz: el.querySelector('.bilanz'), bilder: [...el.querySelectorAll('i')], gastId: null };
-  platz.bilder.forEach((b) => { b.innerHTML = WALZENBILD[SYMBOLE[Math.floor(Math.random() * SYMBOLE.length)].id]; });
-  plaetze.push(platz);
+export function tonZeigen(an, laut) {
+  if ($('ton').dataset.an !== String(an)) {
+    $('ton').dataset.an = an;
+    $('ton').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h4l5 4v-13l-5 4z" />${an ? '<path d="M16.500 9a4.200 4.200 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11" />' : '<path d="M17 9.500l5 5M22 9.500l-5 5" />'}</svg>`;
+    $('ton').setAttribute('aria-label', an ? 'Ton ausschalten' : 'Ton einschalten');
+    $('ton').title = an ? 'Ton ausschalten' : 'Ton einschalten';
+  }
+  $('tonSchalter').checked = an;
+  for (const name of REGLER) {
+    $(`laut-${name}`).value = Math.round(laut[name] * 100);
+    $(`laut-${name}`).disabled = !an;
+    setzen($(`laut-${name}`).nextElementSibling, `${Math.round(laut[name] * 100)} %`);
+  }
 }
+export const speicherZeigen = (geklappt) => setzen($('speicherInfo'), geklappt
+  ? 'Wird automatisch in diesem Browser gespeichert, alle 10 Sekunden und nach jedem Kauf. Die Lautstärken auch.'
+  : 'Dieser Browser erlaubt gerade kein Speichern, zum Beispiel im privaten Modus. Dein Fortschritt geht beim Schließen verloren.');
+export const hatAtmosphaere = () => raum.atmosphaere;
 
 function raumZeichnen(s) {
-  while (plaetze.length < sp.automaten(s)) platzAnlegen();
-  while (plaetze.length > sp.automaten(s)) plaetze.pop().el.remove();
-  const amPlatz = new Map(s.gaeste.filter((g) => g.platz >= 0).map((g) => [g.platz, g]));
-  plaetze.forEach((p, i) => {
-    const g = amPlatz.get(i);
-    if (p.gastId !== (g?.id ?? null)) {
-      p.gastId = g?.id ?? null;
-      p.gast.innerHTML = g ? gastBild(g.id) : '';
-      p.el.classList.toggle('besetzt', !!g);
-    }
-    setzen(p.bilanz, g ? `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
-    p.bilanz.classList.toggle('plus', !!g && g.bilanz > 0);
-  });
-  const wartend = s.gaeste.filter((g) => g.platz < 0);
-  const schluessel = wartend.map((g) => g.id).join();
-  if ($('schlange').dataset.ids !== schluessel) {
-    $('schlange').dataset.ids = schluessel;
-    $('schlange').innerHTML = wartend.map((g) => gastBild(g.id)).join('');
-  }
-  setzen($('schlangeText'), wartend.length ? `${wartend.length} ${wartend.length === 1 ? 'Gast wartet' : 'Gäste warten'} auf einen freien Automaten` : 'Niemand muss warten');
-  $('schild').style.setProperty('--licht', s.stufen.werbung / 10);
-  for (const [id, was] of [['regal', 'getraenke'], ['team', 'personal']]) {
-    if ($(id).childElementCount === s.stufen[was]) continue;
-    $(id).innerHTML = (was === 'personal' ? `<b>${VERBESSERUNGSBILD.personal}</b>` : '<i></i>').repeat(s.stufen[was]);
-  }
+  raum.zeichnen(s);
+  const wartend = s.gaeste.filter((g) => g.platz < 0).length;
+  setzen($('schlangeText'), wartend ? `${wartend} ${wartend === 1 ? 'Gast wartet' : 'Gäste warten'} auf einen freien Automaten` : 'Niemand muss warten');
 }
 
 function zielZeichnen(s) {
@@ -181,6 +185,7 @@ function statistikZeichnen(s) {
     + zeile('Eingesetzt', (q) => geld(q.eingesetzt)) + zeile('Ausgezahlt', (q) => geld(q.ausgezahlt)) + zeile('Höchster Gewinn', (q) => geld(q.hoechster));
   $('zahlen').innerHTML = [
     ['Verdient insgesamt', geld(st.verdient)], ['davon während du weg warst', geld(st.offline)], ['Besucher', zahl(st.besucher)],
+    ...(st.cheats ? [['Geld aus Cheats', geld(st.cheats)]] : []),
     ['Gegangen, genug gespielt', zahl(st.gegangen.genug)], ['Gegangen, kein Automat frei', zahl(st.gegangen.voll)], ['Gespielte Zeit', dauer(s.zeit)],
     ...(st.siegZeit ? [['Hinterzimmer geschafft nach', dauer(st.siegZeit)]] : []),
   ].map(([k, w]) => `<div><dt>${k}</dt><dd>${w}</dd></div>`).join('');
@@ -198,24 +203,13 @@ export function zeichnen(s) {
   if (!$('feld-statistik').hidden) statistikZeichnen(s);
 }
 
-export function ereignisZeigen(e) {
-  if (e.art !== 'runde') return;
-  const p = plaetze[e.gast.platz];
-  if (!p) return;
-  e.walzen.forEach((id, i) => { p.bilder[i].innerHTML = WALZENBILD[id]; });
-  p.el.classList.toggle('gewinn', e.gewinn > 0);
-  if (ruhig.matches) return;
-  const plus = document.createElement('span');
-  plus.className = 'plusGeld';
-  plus.textContent = `+${zahl(e.einnahme, e.einnahme < 10 ? 1 : 0)}`;
-  plus.addEventListener('animationend', () => plus.remove());
-  p.el.append(plus);
-}
+export const ereignisZeigen = (e) => raum.ereignis(e);
 
 // Dreht die Walzen auf ein schon feststehendes Ergebnis. Die Dauer hängt nie vom Ergebnis ab.
 export async function walzenDrehen(r, beimHalten) {
   drehtSich = true;
   zurueckgehalten = r.gewinn;
+  raum.eigeneRunde(r);
   $('ergebnis').className = 'ergebnis';
   setzen($('ergebnis'), 'Die Walzen drehen sich');
   await Promise.all([...$('walzen').children].map(async (walze, i) => {

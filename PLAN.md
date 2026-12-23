@@ -16,12 +16,13 @@ Automaten, Gäste, 5 Verbesserungen, Hausvorteil, Schulden in 3 Raten, Kundenkam
 
 ## Phase 5: Penthouse mit Poker-Finale, danach Endlosmodus
 
-## 3D-Version
+## 3D
 
-Das Hinterzimmer gibt es in `3D/` schon in 3D. Übernommen aus Batverse (`C:\Source\random\sachen\batverse`, Kopieren erlaubt von Nicolas am 23.12.2026): Spielautomat, Figuren, Personal, Jetons, dazu Teppich, Wände, Theke und Kronleuchter nach dem Casino v2.
-
-Nächste Schritte:
+3D ist seit dem 23.12.2026 die Hauptversion. Aus Batverse (`C:\Source\random\sachen\batverse`, Kopieren erlaubt von Nicolas) stammen Spielautomat, Figuren, Personal und Jetons, dazu Teppich, Wände, Theke und Kronleuchter nach dem Casino v2.
 
 - Auf einem echten Handy ausprobieren
-- Entscheiden, ob 3D die Hauptversion wird. Dann entfällt die doppelte Spiellogik
-- Weitere Teile für spätere Stockwerke: Blackjack-, Roulette- und Pokertisch, Kasse und High-Limit-Raum aus `js/gotham/casino-v2.js` (`buildCasino2`), Spielregeln aus `js/ui/casino-spiele.js` und `js/ui/roulette.js`
+- Für spätere Stockwerke: Blackjack-, Roulette- und Pokertisch, Kasse und High-Limit-Raum aus `js/gotham/casino-v2.js` (`buildCasino2`), Spielregeln aus `js/ui/casino-spiele.js` und `js/ui/roulette.js`
+
+## Vor einer Veröffentlichung entscheiden
+
+- Bleibt der Reiter „Cheats“ sichtbar?

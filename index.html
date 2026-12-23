@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#12302b">
   <meta name="description" content="Baue ein pleitegegangenes Hinterzimmer zum eigenen Casino aus. Nur Spielgeld.">
   <title>CasinoTycoon</title>
+  <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -16,7 +17,10 @@
     <div class="kasse"><span>Kasse</span><b id="kasse">0 $</b></div>
     <div class="wert"><span>pro Sekunde</span><b id="proSekunde">0 $</b></div>
     <div class="wert"><span>Gäste</span><b id="gaesteZahl">0 / 3</b></div>
-    <button id="ton" class="klein" type="button"></button>
+    <div class="kopfknoepfe">
+      <button id="ton" class="klein" type="button"></button>
+      <button id="einstellungenKnopf" class="klein" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg></button>
+    </div>
   </header>
 
   <section class="ziel" aria-label="Nächstes Ziel">
@@ -32,13 +36,8 @@
   <main>
     <div class="links">
       <section class="raum" aria-label="Hinterzimmer">
-        <div class="wand">
-          <div class="schild" id="schild">Hinterzimmer</div>
-          <div class="regal" id="regal" aria-hidden="true"></div>
-          <div class="team" id="team" aria-hidden="true"></div>
-        </div>
-        <div class="boden" id="boden"></div>
-        <div class="schlange"><span id="schlangeText"></span><div id="schlange" aria-hidden="true"></div></div>
+        <div class="halle" id="halle"></div>
+        <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen dreht die Ansicht</span></div>
       </section>
 
       <section class="karte vorteil">
@@ -57,6 +56,7 @@
         <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" aria-selected="true" type="button">Ausbauen</button>
         <button role="tab" id="reiter-spielen" aria-controls="feld-spielen" aria-selected="false" type="button">Selbst spielen</button>
         <button role="tab" id="reiter-statistik" aria-controls="feld-statistik" aria-selected="false" type="button">Statistik</button>
+        <button role="tab" id="reiter-cheats" aria-controls="feld-cheats" aria-selected="false" type="button">Cheats</button>
       </div>
 
       <section class="karte" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau"><div id="verbesserungen"></div></section>
@@ -76,7 +76,12 @@
         <table class="quoten"><thead><tr><th></th><th>Gäste</th><th>Du</th></tr></thead><tbody id="quoten"></tbody></table>
         <p class="hinweis">Eingestellt ist, was der Automat im Schnitt auszahlen soll. Gemessen ist, was wirklich passiert ist. Nach wenigen Runden weicht das stark ab, nach Tausenden kaum noch.</p>
         <dl id="zahlen"></dl>
-        <button id="zuruecksetzen" class="klein" type="button">Spiel zurücksetzen</button>
+      </section>
+
+      <section class="karte" role="tabpanel" id="feld-cheats" aria-labelledby="reiter-cheats" hidden>
+        <h2>Geld zum Testen</h2>
+        <div class="cheats" id="cheats"></div>
+        <p class="hinweis">Das Geld kommt sofort in die Kasse. Die Statistik führt es getrennt, deine Einnahmen und Quoten bleiben echt.</p>
       </section>
     </div>
   </main>
@@ -84,6 +89,18 @@
   <footer>Nur Spielgeld. Keine Zahlungen, keine echten Gewinne, keine Werbung.</footer>
 
   <div id="meldungen" aria-live="polite"></div>
+
+  <dialog id="einstellungen" aria-labelledby="einstellungenTitel">
+    <h2 id="einstellungenTitel">Einstellungen</h2>
+    <label class="schalter"><input id="tonSchalter" type="checkbox"> Ton an</label>
+    <div class="laut"><label for="laut-gesamt">Gesamt</label><input id="laut-gesamt" type="range" min="0" max="100" step="5"><output for="laut-gesamt"></output></div>
+    <div class="laut"><label for="laut-musik">Musik</label><input id="laut-musik" type="range" min="0" max="100" step="5"><output for="laut-musik"></output></div>
+    <div class="laut"><label for="laut-effekte">Soundeffekte</label><input id="laut-effekte" type="range" min="0" max="100" step="5"><output for="laut-effekte"></output></div>
+    <h3>Spielstand</h3>
+    <p id="speicherInfo"></p>
+    <button id="zuruecksetzen" class="klein" type="button">Spiel zurücksetzen</button>
+    <div class="knoepfe"><button id="einstellungenZu" class="haupt" type="button">Fertig</button></div>
+  </dialog>
 
   <dialog id="fenster">
     <h2 id="fensterTitel"></h2>

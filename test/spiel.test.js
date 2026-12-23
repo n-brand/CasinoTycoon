@@ -5,6 +5,7 @@ import * as sp from '../js/spiel.js';
 import { runde, gewinntabelle, auszahlungsquote, auswerten } from '../js/automat.js';
 import { SYMBOLE, RATEN, OFFLINE } from '../js/balance.js';
 import { lesen, schreiben } from '../js/speicher.js';
+import { gewinnKlang, lautstaerkenLesen } from '../js/ton.js';
 import { zufall, durchspielen, spielweisen } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
@@ -157,17 +158,27 @@ test('Service Worker kennt alle Dateien der App', () => {
   const sw = readFileSync('sw.js', 'utf8');
   const liste = [...sw.match(/const DATEIEN = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   for (const d of liste) assert.ok(d === './' || existsSync(d), `${d} fehlt`);
-  for (const d of readdirSync('js')) assert.ok(liste.includes(`js/${d}`), `js/${d} fehlt in sw.js`);
+  for (const ordner of ['js', 'js/teile', 'lib']) {
+    for (const d of readdirSync(ordner).filter((n) => n.endsWith('.js'))) assert.ok(liste.includes(`${ordner}/${d}`), `${ordner}/${d} fehlt in sw.js`);
+  }
 });
 
-test('3D-Version nutzt dieselbe Spiellogik und kennt offline alle Dateien', () => {
-  const lesenAls = (d) => readFileSync(d, 'utf8').replaceAll('\r\n', '\n');
-  for (const d of ['automat', 'balance', 'main', 'spiel', 'symbole', 'ton']) {
-    assert.equal(lesenAls(`3D/js/${d}.js`), lesenAls(`js/${d}.js`), `${d}.js unterscheidet sich`);
-  }
-  const liste = [...lesenAls('3D/sw.js').match(/const DATEIEN = \[([\s\S]*?)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  for (const d of liste) assert.ok(d === './' || existsSync(`3D/${d}`), `3D/${d} fehlt`);
-  for (const ordner of ['js', 'js/teile', 'lib']) {
-    for (const d of readdirSync(`3D/${ordner}`).filter((n) => n.endsWith('.js'))) assert.ok(liste.includes(`${ordner}/${d}`), `3D/${ordner}/${d} fehlt in sw.js`);
-  }
+test('Nur ein echter Gewinn klingt wie ein Gewinn, höhere festlicher', () => {
+  for (const gewinn of [0, 5, 10, NaN]) assert.equal(gewinnKlang(gewinn, 10), null);
+  assert.deepEqual([20, 100, 250, 600, 2000].map((g) => gewinnKlang(g, 10)), ['gewinnKlein', 'gewinnMittel', 'gewinnGross', 'gewinnGross', 'gewinnHaupt']);
+});
+
+test('Lautstärken: kaputte oder fremde Werte fallen auf den Standard zurück', () => {
+  const standard = lautstaerkenLesen(null);
+  assert.deepEqual(Object.keys(standard), ['gesamt', 'musik', 'effekte']);
+  assert.deepEqual(lautstaerkenLesen('{'), standard);
+  assert.deepEqual(lautstaerkenLesen('{"musik":0,"effekte":7,"gesamt":"laut"}'), { ...standard, musik: 0 });
+});
+
+test('Geld aus Cheats zählt nicht als Einnahme und übersteht das Speichern', () => {
+  const s = sp.neuerSpielstand();
+  sp.geldCheaten(s, 1000);
+  assert.equal(s.kasse, 1030);
+  assert.equal(s.statistik.verdient, 0);
+  assert.equal(lesen(schreiben(s, 0)).stand.statistik.cheats, 1000);
 });

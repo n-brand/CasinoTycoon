@@ -137,13 +137,7 @@ const zahl = (n, stellen = 0) => n.toLocaleString('de-CH', { minimumFractionDigi
 const bilanz = (g) => `${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}`;
 
 export function halleBauen(behaelter) {
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  } catch {
-    behaelter.innerHTML = '<p>Dein Browser kann hier kein 3D anzeigen. Das Spiel läuft trotzdem, alle Knöpfe funktionieren.</p>';
-    return { zeichnen() {}, ereignis() {}, eigenerAutomat() {}, eigeneRunde() {} };
-  }
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); // wirft ohne 3D-Unterstützung, main.js nimmt dann 2D
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   const leinwand = renderer.domElement;
@@ -408,5 +402,5 @@ export function halleBauen(behaelter) {
   });
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  return { zeichnen, ereignis, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
+  return { atmosphaere: true, zeichnen, ereignis, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
 }

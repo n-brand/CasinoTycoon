@@ -2,13 +2,28 @@
 import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
-import { ton, tonAn, tonUmschalten } from './ton.js';
+import { ton, tonAn, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
 import { RATEN, RIVALE, OFFLINE } from './balance.js';
+import { raum2dBauen } from './raum2d.js';
 
 const SCHRITT = 0.1;
 const geladen = laden();
 let stand = geladen?.stand ?? sp.neuerSpielstand();
 let letzteZeit = Date.now();
+
+// 3D ist die normale Ansicht. 2D gibt es unter /?2d und überall, wo 3D nicht läuft.
+async function raumWaehlen() {
+  if (new URLSearchParams(location.search).has('2d')) return raum2dBauen;
+  try {
+    const { halleBauen } = await import('./halle.js');
+    return (behaelter) => {
+      try { return halleBauen(behaelter); } catch { return raum2dBauen(behaelter); }
+    };
+  } catch {
+    return raum2dBauen;
+  }
+}
+const raumBauen = await raumWaehlen();
 
 const zeichnen = () => anzeige.zeichnen(stand);
 const sichern = () => speichern(stand);
@@ -30,7 +45,7 @@ anzeige.aufbauen({
     if (ziel.art === 'rivale') {
       if (sp.freispieleStarten(stand)) ton('kauf');
     } else if (ziel.art === 'rate' && sp.rateZahlen(stand)) {
-      ton('ziel');
+      ton('schulden');
       if (stand.raten < RATEN.length) anzeige.melden(`Rate ${stand.raten} bezahlt. ${ziel.belohnung}.`);
       else anzeige.fragen({
         titel: 'Schuldenfrei',
@@ -45,10 +60,13 @@ anzeige.aufbauen({
     const ergebnis = sp.selbstSpielen(stand, stufe);
     if (!ergebnis) return;
     sichern();
+    ton('hebel');
+    ton('walzenAn');
     const fertig = anzeige.walzenDrehen(ergebnis, () => ton('walze'));
     zeichnen();
     await fertig;
-    if (ergebnis.gewinn) ton('gewinn');
+    ton('walzenAus');
+    ton(gewinnKlang(ergebnis.gewinn, ergebnis.einsatz));
     zeichnen();
   },
   async zuruecksetzen() {
@@ -63,8 +81,23 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
-  ton: () => anzeige.tonKnopf(tonUmschalten()),
-});
+  geldCheaten(betrag) {
+    sp.geldCheaten(stand, betrag);
+    ton('kauf');
+    sichern();
+    zeichnen();
+  },
+  ton() {
+    tonUmschalten();
+    anzeige.tonZeigen(tonAn(), lautstaerken());
+  },
+  lautstaerke(name, wert) {
+    setzeLautstaerke(name, wert);
+    anzeige.tonZeigen(tonAn(), lautstaerken());
+  },
+  tonprobe: () => ton('kauf'),
+  einstellungenOeffnen: () => anzeige.speicherZeigen(sichern()),
+}, raumBauen);
 
 function offline(sekunden) {
   const betrag = sp.offlineGutschreiben(stand, sekunden);
@@ -84,8 +117,9 @@ function takt() {
     for (let i = 0; i < schritte; i++) {
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
+        if (e.art === 'runde' && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / sp.einsatz(stand));
         if (e.art === 'sieg') {
-          ton('ziel');
+          ton('sieg');
           sichern();
           anzeige.fragen({
             titel: 'Hinterzimmer geschafft',
@@ -96,10 +130,11 @@ function takt() {
       }
     }
   }
+  if (anzeige.hatAtmosphaere()) atmosphaere(stand.gaeste.length);
   if (!document.hidden) zeichnen();
 }
 
-anzeige.tonKnopf(tonAn());
+anzeige.tonZeigen(tonAn(), lautstaerken());
 if (geladen) offline((Date.now() - geladen.gespeichert) / 1000);
 else anzeige.fragen({
   titel: 'Dein Hinterzimmer',

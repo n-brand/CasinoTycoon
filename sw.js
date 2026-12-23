@@ -1,8 +1,10 @@
 // Zuerst Netz, sonst Zwischenspeicher: online immer aktuell, offline spielbar.
-const SPEICHER = 'casinotycoon-1';
+const SPEICHER = 'casinotycoon-2';
 const DATEIEN = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'js/main.js', 'js/anzeige.js', 'js/symbole.js', 'js/ton.js', 'js/spiel.js', 'js/automat.js', 'js/balance.js', 'js/speicher.js',
+  'js/main.js', 'js/anzeige.js', 'js/symbole.js', 'js/ton.js', 'js/musik.js', 'js/spiel.js', 'js/automat.js', 'js/balance.js', 'js/speicher.js',
+  'js/raum2d.js', 'js/halle.js', 'js/teile/helfer.js', 'js/teile/spielautomat.js', 'js/teile/figur.js', 'js/teile/jetons.js', 'js/teile/einrichtung.js',
+  'lib/three.module.min.js', 'lib/OrbitControls.js', 'lib/BufferGeometryUtils.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -11,7 +13,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys()
-    .then((namen) => Promise.all(namen.filter((n) => n.startsWith('casinotycoon-') && n !== SPEICHER).map((n) => caches.delete(n))))
+    .then((namen) => Promise.all(namen.filter((n) => n.startsWith('casinotycoon') && n !== SPEICHER).map((n) => caches.delete(n))))
     .then(() => self.clients.claim()));
 });
 

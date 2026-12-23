@@ -10,12 +10,9 @@ Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 node C:\Source\CasinoTycoon\tools\server.js
 ```
 
-Dann öffnen:
+Dann http://localhost:4195 öffnen. Die Halle ist in 3D. Eine 2D-Ansicht mit demselben Spielstand gibt es unter http://localhost:4195/?2d, sie springt auch ein, wenn ein Browser kein 3D kann.
 
-- 2D: http://localhost:4195
-- 3D: http://localhost:4195/3D/
-
-Beide Versionen haben einen eigenen Spielstand und laufen ohne Internet, auch Three.js liegt im Projekt.
+Alles liegt im Projekt, auch Three.js. Spielstand und Lautstärken speichert der Browser.
 
 Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 
@@ -37,3 +34,4 @@ Die Simulation spielt Stockwerk 1 je 30-mal mit zwei Spielweisen durch und zeigt
 - Mehr Hausvorteil bringt mehr pro Runde, aber Gäste gehen früher. Bei leeren Plätzen lohnt sich weniger, bei vollem Haus mehr.
 - Der Automat zahlt im Schnitt genau 100 % minus Hausvorteil aus. Alle Chancen stehen im Spiel, die Statistik zeigt daneben die gemessene Quote.
 - Während du weg bist, zählen höchstens 60 Minuten zu 5 % der normalen Einnahmen.
+- Der Reiter „Cheats“ gibt Geld zum Testen. Die Statistik führt es getrennt.
