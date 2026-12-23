@@ -17,9 +17,10 @@ export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 // art: spiel (Gäste spielen), verkauf (Bar und Parkplatz: Gäste zahlen für etwas), service (Eingang und Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 // einsatz: Einsatz oder Getränkepreis am Anfang. dauer: Sekunden je Runde. sitze: Gäste je Automat, Tisch, Theke oder Kabine.
 // selbst: false = hier kann man vorerst nicht selbst spielen (Spielfeld ist fertig, zum Einschalten Zeile löschen).
+// aus: true = das Zimmer gibt es vorerst nicht, samt seiner Wirkung. Zum Einschalten Zeile löschen und Preise neu einpassen.
 // plaetze: so viele davon passen je Zimmergrösse hinein. stufen: welche Verbesserungen es gibt und wie sie heissen.
 const SPIELSTUFEN = { einsatz: 'Höhere Einsätze', werbung: 'Werbung', getraenke: 'Gratis-Getränke', personal: 'Personal' };
-export const ZIMMER = [
+const ALLE_ZIMMER = [
   { id: 'automaten', name: 'Spielautomaten', art: 'spiel', spiel: 'automat', einheit: 'Automat', mehrzahl: 'Automaten', artikel: 'einen',
     preis: 0, einsatz: 10, dauer: 2, sitze: 1, plaetze: [4, 6, 8, 10, 12, 14], stufen: SPIELSTUFEN },
   { id: 'blackjack', name: 'Blackjack', art: 'spiel', spiel: 'blackjack', selbst: false, einheit: 'Blackjack-Tisch', mehrzahl: 'Blackjack-Tische', artikel: 'einen',
@@ -34,12 +35,13 @@ export const ZIMMER = [
     preis: 1.5e6, wert: 6000, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Reinigung' } },
   { id: 'crash', name: 'Crash', art: 'spiel', spiel: 'crash', einheit: 'Crash-Automat', mehrzahl: 'Crash-Automaten', artikel: 'einen',
     preis: 20e6, einsatz: 900e3, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
-  { id: 'parkplatz', name: 'Parkplatz', art: 'verkauf', spiel: 'parkplatz', einheit: 'Parkreihe', mehrzahl: 'Parkreihen', artikel: 'eine',
+  { id: 'parkplatz', aus: true, name: 'Parkplatz', art: 'verkauf', spiel: 'parkplatz', einheit: 'Parkreihe', mehrzahl: 'Parkreihen', artikel: 'eine',
     preis: 5e9, einsatz: 250e6, dauer: 20, runden: 1, sitze: 3, plaetze: [2, 4, 6], angebot: ['Kleinwagen', 'Limousine', 'Geländewagen', 'Taxi'],
     stufen: { einsatz: 'Parkgebühr', werbung: 'Wegweiser', personal: 'Schranke' } },
   { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', selbst: false, einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
-    preis: 1.5e12, einsatz: 8e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
+    preis: 300e9, einsatz: 2e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
 ];
+export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus);
 
 // Wirkungen fürs ganze Haus. Jeder Ausbau zählt einfach dazu: Anzahl * einheit, dazu je Verbesserung plus * n + mehr * n² (n = Stufe).
 // Toiletten: Kundenzufriedenheit. So viel mehr setzen Gäste in den Spielzimmern, das Trinkgeld an der Bar ist trinkgeld-mal so viel.

@@ -28,9 +28,10 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
 - Schlichte Namen, die sagen, was etwas ist.
 - Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Verbesserung hat zwei Zeilen: was sie tut und eine klare Wirkung in Prozent oder Geld, auch bei „Max.“. Wirkungen fürs ganze Haus zählen einfach zusammen (`beitrag`), keine versteckten Bedingungen. Jede Stufe bringt mehr als die vorige.
-- Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar, Parkplatz) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
+- Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 - Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
 - Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).
-- Zielzeiten der Zimmer 2 bis 9 für gutes Spiel: ungefähr 8, 15, 21, 25, 30, 36, 40 und 46 Minuten (`npm run simulation`, ein Test prüft es).
+- Zielzeiten der Zimmer 2 bis 8 für gutes Spiel: ungefähr 8, 15, 21, 25, 31, 36 und 41 Minuten (`npm run simulation`, ein Test prüft es).
+- Das Spiel soll vorerst simpel bleiben. Der Parkplatz ist abgeschaltet (`aus: true` in `balance.js`), der Code liegt noch da.
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.
 - 3D-Teile dürfen aus Batverse kopiert werden. In Batverse selbst nichts ändern.

@@ -190,7 +190,7 @@ test('Ziele: immer das nächste, am Ende endlos', () => {
     if (z.art === 'rivale') s.rivale.besiegt = true;
     if (z.art === 'endlos') break;
   }
-  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'zimmer', 'rate', 'rivale', ...Array(6).fill('zimmer'), 'endlos']);
+  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'zimmer', 'rate', 'rivale', ...Array(5).fill('zimmer'), 'endlos']);
   s.statistik.verdient = 5e13;
   assert.equal(sp.naechstesZiel(s).betrag, 1e15);
 });
@@ -283,22 +283,44 @@ test('Angezeigter Geldgewinn stimmt mit dem Kauf überein', () => {
   });
 });
 
+test('Statistik: gemessene Auszahlung stimmt auch bei stark wachsenden Einsätzen', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(21);
+  s.zimmer[0].einheiten = 14;
+  for (let k = 0; k < 60; k++) { s.zimmer[0].stufen.einsatz = k * 5; laufen(s, 300, rng); }
+  const q = s.statistik.gaeste;
+  assert.ok(q.gezaehlt > 20_000);
+  nah(q.soll / q.gezaehlt, 0.92, 1e-9, 'Soll');
+  nah(q.ist / q.gezaehlt, 0.92, 0.12, 'Ist');
+});
+
 test('Stimmung: Text im Spiel passt zu den Zahlen', () => {
   const html = readFileSync('index.html', 'utf8');
   assert.ok(html.includes(`um ${STIMMUNG.proRunde * STIMMUNG.mehrEinsatz * 100} %, höchstens um ${STIMMUNG.mehrEinsatz * 100} %`));
   assert.ok(html.includes(`in ${STIMMUNG.abbauSekunden / 60} Minuten`));
 });
 
-test('Gästezahl: ganzes Haus ohne Eingang und Parkplatz', () => {
+test('Gästezahl: ganzes Haus ohne Eingang', () => {
   const s = sp.neuerSpielstand();
   s.kasse = 1e30;
   while (sp.zimmerKaufen(s)) { /* alle */ }
   s.zimmer.forEach((z, i) => { z.gaeste = Array.from({ length: i + 1 }, (_, id) => ({ id, platz: id, uhr: 0, bilanz: 0 })); });
-  assert.equal(sp.gaesteImHaus(s), 45 - (sp.nummer('eingang') + 1) - (sp.nummer('parkplatz') + 1));
+  assert.equal(sp.gaesteImHaus(s), 36 - (sp.nummer('eingang') + 1));
 });
 
-test('Eingang bringt VIPs, Parkplatz bringt Gebühren und mehr Gäste', () => {
-  const ein = sp.nummer('eingang'), park = sp.nummer('parkplatz'), s = sp.neuerSpielstand();
+test('Abgeschaltete Zimmer verschwinden sauber, auch aus alten Spielständen', () => {
+  assert.equal(sp.nummer('parkplatz'), -1);
+  assert.equal(sp.mehrGaeste(sp.neuerSpielstand()), 0);
+  const alt = (ids, aktuell) => lesen(JSON.stringify({ stand: { version: 4, kasse: 5, aktuell, zimmer: ids.map((id, n) => ({ id, einheiten: n + 1 })) } })).stand;
+  const reihe = ['automaten', 'blackjack', 'bar', 'roulette', 'eingang', 'toiletten', 'crash', 'parkplatz', 'poker'];
+  const voll = alt(reihe, 8), ohne = alt(reihe.slice(0, 8), 7);
+  assert.deepEqual(voll.zimmer.map((z) => z.einheiten), [1, 2, 3, 4, 5, 6, 7, 6]);
+  assert.equal(ZIMMER[voll.aktuell].id, 'poker');
+  assert.equal(ohne.zimmer.length, 7);
+  assert.equal(ohne.aktuell, 0);
+});
+
+test('Eingang bringt VIPs', () => {
+  const ein = sp.nummer('eingang'), s = sp.neuerSpielstand();
   s.kasse = 1e30;
   while (s.zimmer.length < ein) sp.zimmerKaufen(s);
   assert.equal(sp.vipAnteil(s), 0);
@@ -310,12 +332,6 @@ test('Eingang bringt VIPs, Parkplatz bringt Gebühren und mehr Gäste', () => {
   laufen(s, 4000, zufall(10));
   assert.ok(s.statistik.vips > 0);
   assert.ok(sp.einnahmeJeRunde(s, 0) > jeRunde * 1.3);
-  while (s.zimmer.length < park) sp.zimmerKaufen(s);
-  const gaeste = sp.gaesteProSekunde(s, 0);
-  sp.zimmerKaufen(s);
-  assert.ok(sp.gaesteProSekunde(s, 0) > gaeste && sp.erwarteteEinnahmen(s, park) > 0);
-  laufen(s, 600, zufall(11));
-  assert.ok(s.statistik.autos > 5);
 });
 
 test('Einnahmen mit VIPs entsprechen der Erwartung', () => {
@@ -350,9 +366,9 @@ test('Alter Spielstand mit einem Zimmer wird übernommen', () => {
 
 test('Tempo: Zimmer gehen nach und nach auf', () => {
   const m = durchspielen('geplant', 1.2).marken, g = durchspielen('gemuetlich', 0.8).marken;
-  for (const [n, von, bis] of [[2, 5, 12], [3, 7, 17], [4, 13, 28], [5, 18, 32], [6, 23, 38], [7, 28, 45], [8, 33, 52], [9, 38, 65]]) assert.ok(m[`zimmer${n}`] > von * 60 && m[`zimmer${n}`] < bis * 60, `Zimmer ${n}: ${m[`zimmer${n}`] / 60} min`);
+  for (const [n, von, bis] of [[2, 5, 12], [3, 7, 17], [4, 13, 28], [5, 18, 32], [6, 23, 38], [7, 28, 45], [8, 38, 65]]) assert.ok(m[`zimmer${n}`] > von * 60 && m[`zimmer${n}`] < bis * 60, `Zimmer ${n}: ${m[`zimmer${n}`] / 60} min`);
   assert.ok(g.zimmer2 < 22 * 60);
-  for (const n of [2, 3, 4, 5, 6, 7, 8, 9]) assert.ok(m[`anteil${n}`] > 0.1, 'neues Zimmer bringt sofort spürbar Geld');
+  for (const n of [2, 3, 4, 5, 6, 7, 8]) assert.ok(m[`anteil${n}`] > 0.1, 'neues Zimmer bringt sofort spürbar Geld');
 });
 
 test('Zahlen bleiben lesbar und werden nie aufgerundet', () => {

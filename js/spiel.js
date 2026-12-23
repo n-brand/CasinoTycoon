@@ -7,7 +7,8 @@ import { SPIELE } from './spiele.js';
 
 export const VERSION = 4;
 export const STUFEN = ['einsatz', 'werbung', 'getraenke', 'personal'];
-const leereQuote = () => ({ runden: 0, treffer: 0, eingesetzt: 0, ausgezahlt: 0, erwartet: 0, hoechster: 0 });
+// soll und ist: Summe der Auszahlungsfaktoren über "gezaehlt" Runden. Jede Runde zählt gleich, sonst würden die wachsenden Einsätze alles verzerren.
+const leereQuote = () => ({ runden: 0, treffer: 0, eingesetzt: 0, ausgezahlt: 0, hoechster: 0, gezaehlt: 0, soll: 0, ist: 0 });
 
 export const neuesZimmer = (einheiten = 1) => ({
   einheiten,
@@ -227,7 +228,9 @@ function buchen(quote, betrag, faktor, hausvorteil) {
   quote.runden += 1;
   quote.eingesetzt += betrag;
   quote.ausgezahlt += gewinn;
-  quote.erwartet += betrag * (1 - hausvorteil);
+  quote.gezaehlt += 1;
+  quote.soll += 1 - hausvorteil;
+  quote.ist += faktor;
   if (faktor > 1) quote.treffer += 1;
   quote.hoechster = Math.max(quote.hoechster, gewinn);
   return gewinn;

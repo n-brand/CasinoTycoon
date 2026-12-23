@@ -1,8 +1,8 @@
 # Plan
 
-## Fertig: neun Zimmer
+## Fertig: acht Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Parkplatz (Gebühren und mehr Gäste), Poker. Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Jedes Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -11,7 +11,7 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security
 
 ## Reihenfolge
 
-Nicolas (23.12.2026): Zuerst die vorhandenen neun Räume inhaltlich perfektionieren, keine neuen Räume oder grossen Mechaniken. Echte Karten und Rouletteergebnisse auf den 3D-Tischen braucht es nicht.
+Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, keine neuen Räume oder grossen Mechaniken. Das Spiel soll simpel, aber gut sein, darum ist auch der Parkplatz vorerst raus. Echte Karten und Rouletteergebnisse auf den 3D-Tischen braucht es nicht.
 
 - Selbst spielen ist bei Blackjack und Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: Poker mit Karten tauschen, Blackjack mit Verdoppeln und Teilen
 - Ziel für das späte Spiel, wenn die Räume voll sind

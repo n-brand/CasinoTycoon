@@ -326,17 +326,17 @@ function spielenZeichnen(s) {
 function statistikZeichnen(s) {
   const { gaeste: g, selbst: d } = s.statistik, st = s.statistik;
   const zeile = (name, wert) => `<tr><th>${name}</th><td>${wert(g)}</td><td>${wert(d)}</td></tr>`;
-  const quote = (feld) => (q) => (q.eingesetzt ? prozent(q[feld] / q.eingesetzt) : 'noch nichts');
-  $('quoten').innerHTML = zeile('Auszahlung eingestellt', quote('erwartet')) + zeile('Auszahlung gemessen', quote('ausgezahlt'))
-    + zeile('Runden', (q) => zahl(q.runden)) + zeile('davon Gewinne', (q) => (q.runden ? prozent(q.treffer / q.runden) : 'noch nichts'))
+  const quote = (feld) => (q) => (q.gezaehlt ? prozent(q[feld] / q.gezaehlt) : '–');
+  $('quoten').innerHTML = zeile('Auszahlung laut Hausvorteil', quote('soll')) + zeile('Auszahlung wirklich', quote('ist'))
+    + zeile('Runden', (q) => zahl(q.runden)) + zeile('davon Gewinne', (q) => (q.runden ? prozent(q.treffer / q.runden) : '–'))
     + zeile('Eingesetzt', (q) => geld(q.eingesetzt)) + zeile('Ausgezahlt', (q) => geld(q.ausgezahlt)) + zeile('Höchster Gewinn', (q) => geld(q.hoechster));
   $('zahlen').innerHTML = [
-    ['Verdient insgesamt', geld(st.verdient)], ['davon während du weg warst', geld(st.offline)], ['Besucher', zahl(st.besucher)],
-    ...(st.vips ? [['Davon VIPs', zahl(st.vips)]] : []), ...(st.autos ? [['Geparkte Autos', zahl(st.autos)]] : []),
+    ['Verdient insgesamt', geld(st.verdient)], ['davon während du weg warst', geld(st.offline)], ['Besucher bisher', zahl(st.besucher)],
+    ...(st.vips ? [['Davon VIPs', zahl(st.vips)]] : []), ...(st.autos && sp.nummer('parkplatz') >= 0 ? [['Geparkte Autos', zahl(st.autos)]] : []),
     ...(st.getraenke ? [['Verkaufte Getränke', zahl(st.getraenke)], ['Trinkgeld an der Bar', geld(st.trinkgeld)]] : []),
     ...(st.cheats ? [['Geld aus Cheats', geld(st.cheats)]] : []),
-    ['Gegangen, genug gespielt', zahl(st.gegangen.genug)], ['Gegangen, kein Platz frei', zahl(st.gegangen.voll)], ['Gespielte Zeit', dauer(s.zeit)],
-    ...(st.siegZeit ? [['Spielhalle besiegt nach', dauer(st.siegZeit)]] : []),
+    ['Gäste, die fertig waren und gingen', zahl(st.gegangen.genug)], ['Gäste, die gingen, weil alles voll war', zahl(st.gegangen.voll)], ['Gespielte Zeit', dauer(s.zeit)],
+    ...(st.siegZeit ? [['Kampf gegen die Spielhalle gegenüber', `gewonnen nach ${dauer(st.siegZeit)} Spielzeit`], ['Belohnung dafür', `Alle Einsätze mal ${RIVALE.beuteEinsatz}`]] : []),
   ].map(([k, w]) => `<div><dt>${k}</dt><dd>${w}</dd></div>`).join('');
 }
 
