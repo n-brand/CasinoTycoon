@@ -297,6 +297,29 @@ test('Statistik: gemessene Auszahlung stimmt auch bei stark wachsenden Einsätze
   nah(q.ist / q.gezaehlt, 0.92, 0.12, 'Ist');
 });
 
+test('Aktionen aus dem Büro: Preis, Wirkung, Ablauf, Speichern', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 0;
+  assert.equal(sp.aktionStarten(s, 'gutscheine'), false);
+  s.kasse = 1e9;
+  const vorher = sp.erwarteteEinnahmen(s), z = sp.zufriedenheit(s), g = sp.gaesteProSekunde(s, 0), preis = sp.aktionPreis(s, 'freilose');
+  const plus = sp.bringtAktion(s, 'gutscheine');
+  assert.ok(sp.aktionStarten(s, 'gutscheine'));
+  assert.equal(sp.aktionStarten(s, 'gutscheine'), false, 'nicht doppelt');
+  nah(sp.erwarteteEinnahmen(s) / vorher, 1.5, 0.05, 'Einsätze');
+  nah((sp.erwarteteEinnahmen(s) - vorher) * 180, plus, 1e-6, 'angezeigter Gewinn');
+  assert.equal(sp.aktionPreis(s, 'freilose'), preis, 'laufende Aktionen verteuern die anderen nicht');
+  assert.ok(sp.aktionStarten(s, 'freilose') && sp.aktionStarten(s, 'kampagne'));
+  nah(sp.zufriedenheit(s) - z, 0.5, 1e-9, 'Zufriedenheit');
+  nah(sp.gaesteProSekunde(s, 0) / g, 2, 1e-9, 'Gäste');
+  assert.deepEqual(lesen(schreiben(s, 0)).stand.aktionen, s.aktionen);
+  const ohne = { ...s, aktionen: { kampagne: 0, gutscheine: 0, freilose: 0 } };
+  assert.equal(sp.offlineGutschreiben({ ...s, statistik: { ...s.statistik } }, 3600), sp.offlineGutschreiben({ ...ohne, statistik: { ...s.statistik } }, 3600), 'offline zählen sie nicht');
+  laufen(s, 301, zufall(30));
+  assert.deepEqual(Object.values(s.aktionen), [0, 0, 0]);
+  nah(sp.erwarteteEinnahmen(s), vorher, 1e-9, 'danach wie vorher');
+});
+
 test('Stimmung: Text im Spiel passt zu den Zahlen', () => {
   const html = readFileSync('index.html', 'utf8');
   assert.ok(html.includes(`um ${STIMMUNG.proRunde * STIMMUNG.mehrEinsatz * 100} %, höchstens um ${STIMMUNG.mehrEinsatz * 100} %`));

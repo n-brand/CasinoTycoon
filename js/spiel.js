@@ -1,7 +1,7 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ,
+  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN,
 } from './balance.js';
 import { SPIELE } from './spiele.js';
 
@@ -20,6 +20,8 @@ export const neuesZimmer = (einheiten = 1) => ({
   einnahmen: [], // letzte 60 Sekunden, für die Anzeige pro Minute
 });
 
+const keineAktionen = () => Object.fromEntries(AKTIONEN.map((a) => [a.id, 0]));
+
 export function neuerSpielstand() {
   return {
     version: VERSION,
@@ -30,6 +32,7 @@ export function neuerSpielstand() {
     raten: 0,
     rivale: { anteil: RIVALE.startAnteil, zeit: 0, besiegt: false },
     freispiele: 0, // restliche Sekunden
+    aktionen: keineAktionen(), // restliche Sekunden je Aktion aus dem Büro
     stimmung: 0,
     offen: { betrag: 0, zimmer: 0, vorteil: 0 }, // eigener Einsatz einer laufenden Runde
     statistik: {
@@ -61,7 +64,9 @@ const summe = (s, i) => {
   const z = s.zimmer[i];
   return z ? beitrag(i, 'einheit', z.einheiten) + STUFEN.reduce((plus, id) => plus + beitrag(i, id, z.stufen[id]), 0) : 0;
 };
-export const zufriedenheit = (s) => summe(s, WC);
+// Was gerade laufende Aktionen zu "gaeste", "einsatz" oder "zufriedenheit" dazugeben
+const ausAktionen = (s, was) => AKTIONEN.reduce((plus, a) => plus + (s.aktionen[a.id] > 0 ? a[was] ?? 0 : 0), 0);
+export const zufriedenheit = (s) => summe(s, WC) + ausAktionen(s, 'zufriedenheit');
 export const trinkgeld = (s) => zufriedenheit(s) * ZUFRIEDENHEIT.trinkgeld; // Anteil vom Getränkepreis
 export const vipAnteil = (s) => summe(s, EINGANG);
 export const mehrGaeste = (s) => summe(s, PARK);
@@ -74,7 +79,7 @@ export const plaetze = (s, i) => ZIMMER[i].plaetze[s.zimmer[i].groesse];
 export const sitze = (s, i) => s.zimmer[i].einheiten * ZIMMER[i].sitze;
 // Einsatz im Spielzimmer, Getränkepreis an der Bar, bei den Toiletten 0
 export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => Math.round((ZIMMER[i].einsatz ?? 0) * wirkung('einsatz', stufe)
-  * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung) * (istSpiel(i) ? 1 + zufriedenheit(s) : 1));
+  * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung) * (istSpiel(i) ? (1 + zufriedenheit(s)) * (1 + ausAktionen(s, 'einsatz')) : 1));
 export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
 export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
 const grundrunden = (i, h) => ({
@@ -84,7 +89,7 @@ export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, g
 // Durch den Eingang und zur Toilette geht jeder Gast im Haus ab und zu, sonst zählen Werbung und Parkplatz.
 export const gaesteProSekunde = (s, i) => (ZIMMER[i].art === 'service'
   ? plaetzeImHaus(s) / HAUSWIRKUNG[i].sekundenBisBesuch
-  : (i === PARK ? 1 : 1 + mehrGaeste(s)) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
+  : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + ausAktionen(s, 'gaeste')) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
 
 export const einnahmeJeRunde = (s, i) => einsatz(s, i) * (istSpiel(i)
   ? s.zimmer[i].hausvorteil * (1 + vipAnteil(s) * (VIP.einsatzMal - 1)) : ZIMMER[i].trinkgeld ? 1 + trinkgeld(s) : 1);
@@ -148,13 +153,24 @@ export function kaufen(s, i, id, menge = 1) {
 
 // So viel mehr Geld bringt eine Änderung voraussichtlich je Sekunde (die Anzeige rechnet auf Minuten um), im ganzen Haus gerechnet.
 function unterschied(s, aendern) {
-  const neu = { ...s, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) };
+  const neu = { ...s, aktionen: { ...s.aktionen }, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) };
   aendern(neu);
   return erwarteteEinnahmen(neu) - erwarteteEinnahmen(s);
 }
 export const bringtAusbau = (s, i, id, anzahl) => unterschied(s, (n) => {
   if (id === 'einheit') n.zimmer[i].einheiten += anzahl; else if (id !== 'vergroessern') n.zimmer[i].stufen[id] += anzahl;
 });
+// ---- Aktionen aus dem Büro ----
+const aktion = (id) => AKTIONEN.find((a) => a.id === id);
+export const aktionPreis = (s, id) => Math.max(aktion(id).mindestens, runden2(erwarteteEinnahmen({ ...s, aktionen: keineAktionen() }) * aktion(id).preis));
+export function aktionStarten(s, id) {
+  const preisJetzt = aktionPreis(s, id);
+  if (s.aktionen[id] > 0 || s.kasse < preisJetzt) return false;
+  s.kasse -= preisJetzt;
+  s.aktionen[id] = aktion(id).dauer;
+  return true;
+}
+export const bringtAktion = (s, id) => unterschied(s, (n) => { n.aktionen[id] = 1; }) * aktion(id).dauer; // über die ganze Dauer
 export const bringtVorteil = (s, i, h) => unterschied(s, (n) => { n.zimmer[i].hausvorteil = h; });
 export const bringtZimmer = (s) => (ZIMMER[s.zimmer.length] ? unterschied(s, (n) => n.zimmer.push(neuesZimmer())) : 0);
 
@@ -327,6 +343,7 @@ export function schritt(s, dt, rng = Math.random) {
   }
   s.stimmung = Math.max(0, s.stimmung - dt / STIMMUNG.abbauSekunden);
   s.freispiele = Math.max(0, s.freispiele - dt);
+  for (const id in s.aktionen) s.aktionen[id] = Math.max(0, s.aktionen[id] - dt);
   for (let i = 0; i < s.zimmer.length; i++) zimmerSchritt(s, i, dt, rng, ereignisse);
 
   if (rivaleAktiv(s)) {
@@ -343,7 +360,7 @@ export function schritt(s, dt, rng = Math.random) {
 
 export function offlineGutschreiben(s, sekunden) {
   if (!(sekunden >= OFFLINE.abSekunden)) return 0;
-  const betrag = Math.floor(erwarteteEinnahmen({ ...s, stimmung: 0 }) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
+  const betrag = Math.floor(erwarteteEinnahmen({ ...s, stimmung: 0, aktionen: keineAktionen() }) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
   s.kasse += betrag;
   s.statistik.verdient += betrag;
   s.statistik.offline += betrag;

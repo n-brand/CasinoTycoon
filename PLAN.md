@@ -2,7 +2,7 @@
 
 ## Fertig: acht Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Übersicht und Statistik. Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -17,7 +17,14 @@ Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, 
 - Ziel für das späte Spiel, wenn die Räume voll sind
 - Tempo selbst testen, auf einem echten Handy testen
 
+## Offen, Nicolas entscheidet
+
+- Geldeintreiber am Eingang sichtbar machen, solange Schulden offen sind
+- Eingang von aussen zeigen (Fassade, Security und Empfang vor der Tür) oder innen lassen
+
 ## Ideen
+
+Von Nicolas für später: Im Büro Strom und Miete aufführen. Neue Räume, Automaten, Toiletten usw. brauchen Strom und kosten Unterhalt.
 
 Von Nicolas gewünscht als Vorbild: RollerCoaster Tycoon (nur Mechaniken und Machart, keine Grafiken, Namen oder Texte daraus). Vorschläge, noch nicht entschieden:
 

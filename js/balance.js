@@ -52,6 +52,13 @@ export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, per
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };
 
+// Aktionen aus dem Büro, gelten eine Zeit lang im ganzen Haus. dauer in Sekunden, preis in Sekunden der jetzigen Einnahmen.
+export const AKTIONEN = [
+  { id: 'kampagne', name: 'Werbekampagne', zweck: 'Plakate in der ganzen Stadt locken mehr Gäste in alle Zimmer', gaeste: 1, dauer: 300, preis: 60, mindestens: 40 },
+  { id: 'gutscheine', name: 'Gutscheine', zweck: 'Gäste bekommen Spielguthaben und setzen mehr', einsatz: 0.5, dauer: 180, preis: 45, mindestens: 40 },
+  { id: 'freilose', name: 'Freilose', zweck: 'Jeder Gast bekommt ein Gratislos, das macht zufrieden', zufriedenheit: 0.5, dauer: 300, preis: 60, mindestens: 40 },
+];
+
 export const HAUSVORTEIL = {
   min: 0.02,
   max: 0.15,

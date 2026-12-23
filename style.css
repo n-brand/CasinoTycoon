@@ -99,7 +99,7 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .reiter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .reiter button { min-height: 46px; padding: 6px 4px; border: 1px solid var(--linie); border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: var(--leise); font-weight: 700; }
 .reiter [aria-selected=true] { background: var(--wand); color: var(--papier); box-shadow: inset 0 3px 0 var(--messing); }
-.rechts .karte { border-radius: 0 0 10px 10px; } .rechts #feld-statistik { border-radius: 10px; }
+.rechts .karte { border-radius: 0 0 10px 10px; } .rechts #feld-statistik, .rechts #feld-aktionen { border-radius: 10px; } #feld-aktionen { margin-bottom: 14px; } #aktionen { margin-top: 12px; }
 .kauf { display: grid; grid-template-columns: 42px 1fr minmax(92px, auto); gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--linie); }
 .kauf:first-child { padding-top: 0; } .kauf:last-child { border: 0; padding-bottom: 0; }
 .kauf .bild { height: 42px; } .kauf p { font-size: .9rem; line-height: 1.3; } .kauf small { color: var(--leise); } .kauf .wirkung { color: var(--messing); font-weight: 700; } .kauf .bringt { color: var(--gut); } .kauf .nichts { color: var(--leise); } .kauf .bringt:empty { display: none; }

@@ -1,6 +1,6 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, EIGENER_EINSATZ } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, EIGENER_EINSATZ } from './balance.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
@@ -23,7 +23,7 @@ function ruhigerWert(name, stand, rechnen) {
   gemerkt.set(name, { stand, zeit: jetzt, wert });
   return wert;
 }
-const ausbauStand = (s) => JSON.stringify([s.raten, s.rivale.besiegt, s.zimmer.map((z) => [z.einheiten, z.hausvorteil, ...Object.values(z.stufen)])]);
+const ausbauStand = (s) => JSON.stringify([Object.values(s.aktionen).map((rest) => rest > 0), s.raten, s.rivale.besiegt, s.zimmer.map((z) => [z.einheiten, z.hausvorteil, ...Object.values(z.stufen)])]);
 const proMinute = (n) => `${geld(n * 60)} pro Minute`;
 
 const REGLER = ['gesamt', 'musik', 'effekte'];
@@ -48,7 +48,7 @@ const VORTEIL = {
 };
 
 let raum;
-const kaufzeilen = {}, zimmerKnoepfe = [], einsatzKnoepfe = [], mengenKnoepfe = [];
+const aktionszeilen = {}, kaufzeilen = {}, zimmerKnoepfe = [], einsatzKnoepfe = [], mengenKnoepfe = [];
 let bueroOffen = false, reiter = 'ausbau', letztesZimmer = -1; // Das Büro ist nur eine Ansicht, die Spiellogik kennt es nicht
 let einsatzProzent = 5, menge = 1, spiel = null, spielZimmer = -1, tabelleFuer = '';
 
@@ -68,7 +68,7 @@ function bereicheZeigen() {
     $(`feld-${r}`).hidden = bueroOffen || r !== reiter;
   }
   $('reiter').hidden = bueroOffen;
-  $('feld-statistik').hidden = $('uebersichtKarte').hidden = !bueroOffen;
+  $('feld-statistik').hidden = $('feld-aktionen').hidden = $('uebersichtKarte').hidden = !bueroOffen;
   if (bueroOffen) $('vorteilKarte').hidden = $('zufriedenKarte').hidden = true;
   raum.eigenerAutomat(!bueroOffen && reiter === 'spielen');
 }
@@ -76,7 +76,7 @@ export function aufbauen(aktionen, raumBauen) {
   aktion = aktionen;
   raum = raumBauen($('halle'));
   bueroKnopf = knopfBauen($('zimmer'), () => { bueroOffen = true; bereicheZeigen(); aktionen.neuZeichnen(); });
-  bueroKnopf.innerHTML = '<b>Büro</b><span>Übersicht und Statistik</span>';
+  bueroKnopf.innerHTML = '<b>Büro</b><span>Aktionen und Statistik</span>';
   // Leiste: Büro, dann die Zimmer ohne Einnahmen, dann der Rest in der Reihenfolge der Freischaltung
   const reihe = ZIMMER.map((_, i) => i).sort((a, b) => (ZIMMER[b].art === 'service') - (ZIMMER[a].art === 'service'));
   reihe.forEach((i) => {
@@ -88,6 +88,15 @@ export function aufbauen(aktionen, raumBauen) {
     const el = knopfBauen($('menge'), () => { menge = wert; aktionen.neuZeichnen(); });
     el.textContent = text === 'Max.' ? text : `×${text}`;
     mengenKnoepfe.push({ el, wert });
+  }
+  for (const a of AKTIONEN) {
+    const zeile = document.createElement('div');
+    zeile.className = 'kauf';
+    zeile.innerHTML = `<span class="bild">${VERBESSERUNGSBILD[a.id]}</span><div><b>${a.name}</b><p>${a.zweck}</p><p class="wirkung"></p><p class="bringt"></p></div>`;
+    const wirkung = a.gaeste ? `Neue Gäste: +${zahl(a.gaeste * 100)} %` : a.einsatz ? `Einsätze: +${zahl(a.einsatz * 100)} %` : `Kundenzufriedenheit: +${zahl(a.zufriedenheit * 100)} %`;
+    zeile.querySelector('.wirkung').textContent = `${wirkung}, ${zahl(a.dauer / 60)} Minuten lang`;
+    aktionszeilen[a.id] = { knopf: knopfBauen(zeile, () => aktionen.aktion(a.id), 'haupt'), geld: zeile.querySelector('.bringt') };
+    $('aktionen').append(zeile);
   }
   for (const id of KAEUFE) {
     const zeile = document.createElement('div');
@@ -220,7 +229,7 @@ function infoZeichnen(s) {
   balken($('zufriedenBalken'), Math.min(1, wert / hoechstens));
   setzen($('zufriedenWert'), pz(wert));
   zeilen.forEach(([name, text], n) => { setzen($(`infoName${n + 1}`), name); setzen($(`infoWert${n + 1}`), text); });
-  setzen($('zufriedenRat'), !s.zimmer[nr] ? 'Noch gibt es keine Toiletten. Mit ihnen werden Kunden zufrieden, setzen mehr und geben Trinkgeld.' : wert >= hoechstens - 1e-9 ? 'Alles voll ausgebaut.' : rat);
+  setzen($('zufriedenRat'), !s.zimmer[nr] ? 'Noch gibt es keine Toiletten. Mit ihnen werden Kunden zufrieden, setzen mehr und geben Trinkgeld.' : KAEUFE.every((kauf) => sp.sperre(s, nr, kauf) === 'max') ? 'Alles voll ausgebaut.' : rat);
 }
 
 function vorteilZeichnen(s) {
@@ -294,7 +303,7 @@ function ausbauZeichnen(s) {
     if (a && id !== 'vergroessern') {
       const plus = ruhigerWert(id, `${i}/${a.anzahl}/${stand}`, () => sp.bringtAusbau(s, i, id, a.anzahl));
       zeile.geld.classList.toggle('nichts', !(plus > 0));
-      setzen(zeile.geld, plus > 0 ? `Bringt etwa +${proMinute(plus)}` : `Bringt gerade kein Geld: ${id === 'werbung' || id === 'getraenke' ? 'Alle Plätze sind schon voll' : 'Es kommen zu wenig Gäste dafür'}`);
+      setzen(zeile.geld, plus > 0 ? `Bringt etwa +${proMinute(plus)}` : `Bringt gerade kein Geld: ${id === 'werbung' || id === 'getraenke' ? 'Es kommen schon genug Gäste' : 'Es kommen zu wenig Gäste dafür'}`);
     } else setzen(zeile.geld, '');
     if (sperre === 'max') stufe = ''; // „Max.“ steht schon auf dem Knopf
     else if (sperre === 'platz') stufe += ', vergrössere zuerst das Zimmer';
@@ -341,6 +350,19 @@ function spielenZeichnen(s) {
     + `<tr><td>Auszahlung im Schnitt</td><td></td><td>${prozent(1 - h, 0)}</td></tr>`;
 }
 
+function aktionenZeichnen(s) {
+  const stand = ausbauStand(s);
+  for (const a of AKTIONEN) {
+    const { knopf, geld: text } = aktionszeilen[a.id], rest = s.aktionen[a.id];
+    const { preis, plus } = ruhigerWert(`aktion${a.id}`, stand, () => ({ preis: sp.aktionPreis(s, a.id), plus: sp.bringtAktion(s, a.id) }));
+    text.classList.toggle('nichts', rest > 0 || plus <= preis);
+    setzen(text, rest > 0 ? `Läuft noch ${dauer(rest)}` : plus <= 0 ? 'Bringt gerade kein Geld: Es kommen schon genug Gäste' : `Bringt zusammen etwa +${geld(plus)}${plus <= preis ? ', weniger als sie kostet' : ''}`);
+    setzen(knopf, rest > 0 ? 'Läuft' : geld(preis));
+    knopf.disabled = rest > 0 || s.kasse < preis;
+    knopf.setAttribute('aria-label', rest > 0 ? `${a.name} läuft` : `${a.name} starten für ${geld(preis)}`);
+  }
+}
+
 function uebersichtZeichnen(s) {
   const zeilen = s.zimmer.map((z, i) => {
     const art = { eingang: () => `VIP-Gäste +${prozent(sp.vipAnteil(s), 0)}`, toiletten: () => `Zufriedenheit +${prozent(sp.zufriedenheit(s), 0)}` }[ZIMMER[i].id];
@@ -380,6 +402,7 @@ export function zeichnen(s) {
   zielZeichnen(s);
   raumZeichnen(s);
   if (bueroOffen) {
+    aktionenZeichnen(s);
     uebersichtZeichnen(s);
     return statistikZeichnen(s);
   }

@@ -96,6 +96,12 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
+  aktion(id) {
+    if (!sp.aktionStarten(stand, id)) return;
+    ton('kauf');
+    sichern();
+    zeichnen();
+  },
   geldCheaten(betrag) {
     sp.geldCheaten(stand, betrag);
     ton('kauf');

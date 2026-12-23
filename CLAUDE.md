@@ -18,7 +18,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
 - `3D/index.html`: leitet nur die alte Adresse weiter.
 - `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/` und `lib/`).
-- Das Büro ist kein Eintrag in `ZIMMER`, sondern nur eine Ansicht (`bueroOffen` in `anzeige.js`): Übersicht aller Zimmer und Statistik, keine Einnahmen, von Anfang an offen.
+- Das Büro ist kein Eintrag in `ZIMMER`, sondern nur eine Ansicht (`bueroOffen` in `anzeige.js`): Aktionen fürs ganze Haus (`AKTIONEN` in `balance.js`), Übersicht aller Zimmer und Statistik, keine Einnahmen, von Anfang an offen.
 
 ## Regeln
 
