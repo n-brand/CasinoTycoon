@@ -1,10 +1,10 @@
 # Ausbau sichtbar machen
 
-Stand 24.12.2026, Entwurf zur Freigabe. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html).
+Stand 24.12.2026, gegengelesen, Entwurf zur Freigabe. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
 
 ## Worum es geht
 
-Nicolas: „was bei welchem Upgrade neu dazukommt, auch dass Automaten etc. mit den Upgrades krasser aussehen“, dazu die überarbeiteten Automaten aus Batverse übernehmen und andere Sachen auch überarbeiten. Entschieden: Am Anfang sieht alles schäbig aus, mit jedem Ausbau wird es krasser.
+Nicolas: „was bei welchem Upgrade neu dazukommt, auch dass Automaten etc. mit den Upgrades krasser aussehen“, dazu die überarbeiteten Automaten aus Batverse übernehmen und andere Sachen auch überarbeiten. Entschieden: Am Anfang sieht alles schäbig aus, mit jedem Ausbau wird es krasser. Und: „Ich will, dass man beim Upgraden den Raum sieht, dass man sieht, wie sich die Sachen verändern.“
 
 Man soll jedem Raum sofort ansehen, wie weit er ausgebaut ist, und jeder Kauf soll sich lohnen. Heute klappt das kaum: Das erste Zimmer hat schon Holzpaneele und Goldleisten, ein Automat sieht auf Stufe 0 gleich aus wie auf Stufe 1000, und nach Stufe 100 kommt gar nichts mehr dazu.
 
@@ -47,8 +47,13 @@ Schäbig, Klassisch, Lichter, Neon, Gold, Diamant. Jeder Raum hat seine eigene A
 | Roulette | Rad auf einem Fass | Holztisch | Rad mit Lichtkranz | Turm mit letzten Zahlen | goldenes Rad | Kristallrad, leuchtende Kugel |
 | Poker | Küchentisch | Filz mit Holzrand | Lederrand, tiefe Lampe | Leuchtbahn rundum | Gold, Pokale | Tisch aus Eis |
 | Bar | Brett auf Bierkisten | Holztheke | beleuchtete Flaschenwand | Neontheke, DJ-Pult | goldene Theke, Marmor | Eisbar mit Aquarium |
-| Toiletten | Bretterklo | Kabinen wie heute | Fliesen, Spiegellicht | Neonklo | goldenes Klo | Diamantklo, Kronleuchter |
+| Toiletten | Plumpsklo hinter Brettern | Kabinen wie heute | Fliesen, Spiegellicht | Neonklo | goldenes Klo | Diamantklo, Kronleuchter |
 | Eingang | Brett über der Tür, bröckelnder Putz | Schild mit Lampen, saubere Ziegel | Lauflicht | Neonfassade | goldene Säulen, Brunnen | Kristall, Lichtstrahl in den Himmel |
+
+- Toiletten: Ist eine Kabine frei, steht ihre Tür offen, sonst sähe man das Klo nie. Besetzt geht sie zu.
+- Der eigene Automat „für dich“ macht dieselben Generationen mit und fällt durch ein beleuchtetes Podest auf, nicht mehr durch die goldene Farbe.
+- Croupiers und Barkeeper stehen wie heute von Anfang an am Tisch. Ihre Kleidung richtet sich nach „Personal“.
+- Nach Stufe 100 ist nicht Schluss: Mit jeder weiteren Verdopplung (125, 150 ...) kreisen zwei kleine Diamanten mehr um den grossen, höchstens zwölf. An den Tischen genauso.
 
 Wann welche Generation kommt:
 
@@ -57,7 +62,7 @@ Wann welche Generation kommt:
 | Automaten, Crash, Blackjack, Roulette, Poker | Höhere Einsätze | 0, 10, 25, 50, 75, 100 | ab 25 fällt es mit „doppelter Einsatz“ zusammen. In der Simulation bei den Automaten nach 14–29, 17–36, 22–48, 27–57 und 40–72 Minuten |
 | Bar | Bessere Getränke | 0, 2, 6, 15, 30, 60 | die Bar wird langsamer ausgebaut |
 | Toiletten | Ausstattung | 0, 1, 3, 6, 10, 15 | geht nur bis 15 |
-| Eingang | Grösse | 1 bis 6 | Türen, Glas und Drehtüren je Grösse bleiben genau wie heute, neu sind Fassade, Schild und Drumherum. Der VIP-Eingang bleibt |
+| Eingang | Grösse | 1 bis 6 | Türen, Glas und Drehtüren behalten Form und Platz. Neu sind Fassade, Schild, Drumherum und das Metall der Rahmen: am Anfang stumpfes Blech, ab Grösse 3 Gold. Der VIP-Eingang bleibt |
 
 ## Sechs Stile für Wände, Boden und Licht
 
@@ -70,7 +75,7 @@ Wann welche Generation kommt:
 5. Goldsaal: Marmor, Säulen, Samtvorhänge, Kronleuchter
 6. Palast: weisser Marmor und Kristall, Sternenhimmel, leuchtender Boden
 
-Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 6. 4 Grössen (Toiletten, Blackjack, Roulette) 1, 3, 5, 6. 3 Grössen (Bar, Poker) 1, 3, 6. Der Eingang hat keinen, dort gilt die Fassade.
+Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 6. 4 Grössen (Toiletten, Blackjack, Roulette) 1, 3, 5, 6. 3 Grössen (Bar, Poker) 1, 3, 6. Der Eingang hat keinen, dort gilt die Fassade. Der Kronleuchter, der heute nach der letzten Rate erscheint, gehört neu zum Goldsaal.
 
 ## Werbung, Getränke, Personal
 
@@ -84,24 +89,32 @@ Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 
 
 VIP-Betreuung und Security am Eingang bleiben wie heute. Was es an Deko schon gibt (Wandleuchten, Bilder, Kronleuchter, Zierleiste, Lauflicht, Wagen, Sekt, Popcorn), geht in diesen Tabellen auf, die alten Schwellen fallen weg. Wie viele Leute vom Personal dastehen, bleibt wie heute.
 
+Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Verbesserung ihren festen Platz, und Neues ersetzt dort das Alte:
+
+- Werbung an der Rückwand: Schild, darunter das Laufband. Das Glücksrad hängt an der linken Wand über den Köpfen, die LED-Wand ersetzt das Schild.
+- Getränke vorne links: Wagen, darauf der Sektkübel, am Ende steht dort die Pyramide statt des Wagens. Becher gehören zu den Plätzen, der Kellner läuft.
+- Personal links an der Wand: das Pult steht neben den Leuten, Kameras hängen an der Decke.
+
 ## Der Moment, in dem etwas Neues kommt
 
 - Kommt eine neue Generation, erscheinen die neuen Geräte nacheinander mit Lichtring und Funken, zusammen höchstens 1.5 Sekunden, dazu der Klang vom Freischalten und eine Meldung wie „Neue Automaten: Neon“. Kleinere Neuerungen erscheinen kurz mit Funken, ohne Meldung.
-- Wer mehrere Stufen auf einmal kauft, sieht nur das Ergebnis. Bei „weniger Bewegung“ wechselt es ohne Effekt. Passiert es in einem Zimmer, das man gerade nicht sieht, kommt nur die Meldung.
-- Im Fenster „Ausbauen“ steht bei jeder Verbesserung, wann das nächste Neue kommt, zum Beispiel „Stufe 12, doppelt und neue Automaten ab 25“. Es steht in der bestehenden Zeile neben der Stufe, das Fenster wird nicht höher.
+- Man sieht ihn sofort beim Kaufen, denn „Ausbauen“ steht seit dem 24.12.2026 neben dem Raum und verdunkelt ihn nicht mehr. Kauft man im Büro, kommt nur die Meldung, mit einem Knopf „Anschauen“.
+- Wer mit ×10 oder „Max.“ mehrere Stufen auf einmal kauft, sieht den Effekt einmal, für die höchste erreichte Generation. Bei „weniger Bewegung“ wechselt es ohne Effekt.
+- In der Zeile neben der Stufe steht, wann das nächste Neue kommt, kurz genug für eine Zeile: „Stufe 12, neu ab 25“. Was es ist, zeigt die Erklärung beim Darüberfahren („Ab Stufe 25: Lichterkasten, und der Einsatz verdoppelt sich“).
 
 ## Anzeigen
 
 - Automaten: „7 7 7 zahlt …“ mit dem Betrag beim jetzigen Einsatz (Einsatz mal 200).
-- Andere Räume: höchster Gewinn eines Gastes bisher (`statistik.gaeste.hoechster`).
+- Andere Räume: „Rekord im Haus …“, der höchste Gewinn eines Gastes im ganzen Haus (`statistik.gaeste.hoechster`).
 - Walzen, Gewinnblitz und die Bilanz des Gastes bleiben an jedem Automaten zu sehen wie heute.
 
 ## Vorgaben für den Bau
 
+- Grundlage ist der Stand mit den neuen Figuren (Commit „Neue Figuren“, 24.12.2026). Wege um neue Möbel, für Kellner und Putzkraft gibt es dort schon (`js/teile/gehen.js`), Kleidung in `js/teile/leute.js`.
 - Modelle entstehen im Code wie bisher, ohne Dateien von aussen. Automat und Glücksrad kommen aus Batverse (`js/gotham/spielautomat-modell.js`, `geraete-bau.js`, `js/fahrzeuge/modellbau.js`, `buildGluecksrad` in `js/ui/casino-spiele.js`), als Module kopiert, dort nichts ändern.
 - Jedes Gerät gibt es schlank für die Reihen. Nur der eigene Automat „für dich“ und die Nahansicht beim Selbstspielen dürfen fein sein.
 - In der Reihe höchstens 1.3 m breit (Abstand 1.35 m) und 3.2 m hoch, sonst verdecken sie das Schild. Sitzplätze, Wege und Türen bleiben, wo sie sind. Gehwege lesen neue Möbel von selbst ab.
-- Budget im vollsten Raum mit allen Gästen: höchstens 700 Zeichenaufrufe und 600'000 Dreiecke. Bewegte Bilder werden je Raum einmal gezeichnet, höchstens zehnmal pro Sekunde.
+- Budget im vollsten Raum mit allen Gästen: höchstens 800 Zeichenaufrufe und 500'000 Dreiecke. Heute sind es im vollen Roulette 648 und 250'000, das meiste davon Figuren. Tische und Deko dürfen also höchstens 150 Aufrufe mehr brauchen als jetzt. Bewegte Bilder werden je Raum einmal gezeichnet, höchstens zehnmal pro Sekunde.
 - Metall und Lack brauchen eine Spiegelung, eine kleine gemalte Umgebung genügt für alles.
 - Welches Aussehen gilt, rechnet eine reine Funktion aus den Stufen, mit Tests. Im Spielstand kommt nichts dazu, alte Spielstände zeigen sofort das passende Aussehen.
 
