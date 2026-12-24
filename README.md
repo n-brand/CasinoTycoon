@@ -26,6 +26,7 @@ Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 - Oben stehen Kasse, Uhr und Datum im Spiel. Ein Spieltag dauert 10 gespielte Minuten, danach zeigt „Gestern“, wie er lief. Unter der Glocke stehen die Meldungen, unter dem Pokal die Erfolge.
 - Escape öffnet das Pausenmenü (auf dem Handy über die Einstellungen). Alles steht still und braucht kaum Leistung.
 - VIPs tragen Gold und setzen in den Spielzimmern ein Mehrfaches. Mehr davon bringt der Eingang, ab Stufe 3 der VIP-Betreuung mit einer eigenen Tür.
+- Ganz selten fährt ein Diamant-VIP mit Limousine und Leibwächtern vor. Er setzt 10-mal so viel wie ein VIP. Fährt man mit der Maus über ihn oder einen Geldeintreiber, steht da, was es mit ihm auf sich hat.
 
 ## Prüfen
 

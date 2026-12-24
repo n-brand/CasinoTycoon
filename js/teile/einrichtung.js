@@ -329,20 +329,26 @@ function vipLoungeBauen(rang) { // hinter der VIP-Tür: Violett und Gold mit Sof
   })();
   return lounges[rang].clone();
 }
-export function limousineBauen() { // Front nach -z wie bei autoBauen
-  const g = new THREE.Group(), lang = 6;
-  kiste(g, 1.66, 0.5, lang, 0x121116, 0, 0.6, 0);
-  kiste(g, 1.4, 0.46, 3.9, 0x2a3038, 0, 1.06, 0.35);
-  kiste(g, 1.36, 0.08, 3.7, 0x121116, 0, 1.32, 0.35);
-  for (const z of [-1.5, -0.55, 0.4, 1.35, 2.25]) kiste(g, 1.43, 0.46, 0.09, 0x121116, 0, 1.06, z);
-  for (const s of [-1, 1]) {
-    kiste(g, 0.03, 0.05, lang - 0.3, GOLD, s * 0.835, 0.66, 0);
-    kiste(g, 0.36, 0.14, 0.04, 0xfff3c4, s * 0.56, 0.68, -lang / 2 - 0.01);
-    kiste(g, 0.34, 0.1, 0.04, 0xb3261e, s * 0.58, 0.68, lang / 2 + 0.01);
-    for (const z of [-2, 2]) { zylinder(g, 0.32, 0.32, 0.2, 0x17181b, s * 0.76, 0.32, z, 20).rotation.z = Math.PI / 2; zylinder(g, 0.17, 0.17, 0.22, GOLD, s * 0.76, 0.32, z, 14).rotation.z = Math.PI / 2; }
-  }
-  kiste(g, 0.8, 0.22, 0.05, 0xd8dde4, 0, 0.62, -lang / 2 - 0.02);
-  return zusammenfassen(g, { glanz: true });
+const limousinen = {};
+export function limousineBauen(dia = false) { // Front nach -z wie bei autoBauen. dia: weiss mit blauem Licht, für den Diamant-VIP
+  limousinen[dia] ??= (() => {
+    const g = new THREE.Group(), lang = dia ? 6.6 : 6, lack = dia ? 0xd6e9ff : 0x121116, zier = dia ? 0x8fd8ff : GOLD;
+    kiste(g, 1.66, 0.5, lang, lack, 0, 0.6, 0);
+    kiste(g, 1.4, 0.46, lang - 2.1, 0x2a3038, 0, 1.06, 0.35);
+    kiste(g, 1.36, 0.08, lang - 2.3, lack, 0, 1.32, 0.35);
+    for (let z = -lang / 2 + 1.5; z < lang / 2 - 0.6; z += 0.95) kiste(g, 1.43, 0.46, 0.09, lack, 0, 1.06, z);
+    for (const s of [-1, 1]) {
+      kiste(g, 0.03, 0.05, lang - 0.3, zier, s * 0.835, 0.66, 0);
+      kiste(g, 0.36, 0.14, 0.04, 0xfff3c4, s * 0.56, 0.68, -lang / 2 - 0.01);
+      kiste(g, 0.34, 0.1, 0.04, 0xb3261e, s * 0.58, 0.68, lang / 2 + 0.01);
+      for (const z of [-lang / 3, lang / 3]) { zylinder(g, 0.32, 0.32, 0.2, 0x17181b, s * 0.76, 0.32, z, 20).rotation.z = Math.PI / 2; zylinder(g, 0.17, 0.17, 0.22, zier, s * 0.76, 0.32, z, 14).rotation.z = Math.PI / 2; }
+      if (dia) leuchtet(g, new THREE.BoxGeometry(0.06, 0.03, lang - 1), 0x7fd4ff, s * 0.7, 0.3, 0);
+    }
+    kiste(g, 0.8, 0.22, 0.05, 0xd8dde4, 0, 0.62, -lang / 2 - 0.02);
+    if (dia) leuchtet(g, new THREE.OctahedronGeometry(0.13).scale(1, 1.3, 1), 0xc8f0ff, 0, 1.0, -lang / 2 + 0.25);
+    return zusammenfassen(g, { glanz: true });
+  })();
+  return limousinen[dia].clone();
 }
 // Halle hinter dem Portal, zu sehen durch Glas und offene Türen. Sie leuchtet selbst, denn draussen ist Nacht.
 const hallen = {};
@@ -434,15 +440,16 @@ export function aussenBauen({ breite: W, tiefe: D, tor, vip }) {
   halle.position.z = hinten - 0.04; // knapp dahinter, sonst scheinen ihre Seitenwände durch die Mauer
   g.add(halle);
   if (vip) { const lounge = vipLoungeBauen(vip.rang); lounge.position.set(vip.x, 0, hinten - 0.04); g.add(lounge); }
-  const weg = flaeche(B, GEHWEG, platten, B / 5, GEHWEG / 5);
+  const L = B + 44; // Strasse und Gehweg gehen neben dem Haus weiter, damit Autos ins Bild fahren können
+  const weg = flaeche(L, GEHWEG, platten, L / 5, GEHWEG / 5);
   weg.rotation.x = -Math.PI / 2;
   weg.position.set(0, 0, hinten + GEHWEG / 2);
-  const strasse = flaeche(B, D - GEHWEG + 1.5, asphalt, B / 5, 1);
+  const strasse = flaeche(L, D - GEHWEG + 1.5, asphalt, L / 5, 1);
   strasse.rotation.x = -Math.PI / 2;
   strasse.position.set(0, -0.14, kante + (D - GEHWEG + 1.5) / 2);
   g.add(wand, weg, strasse);
   const fest = new THREE.Group();
-  kiste(fest, B, 0.16, 0.2, 0xb9bcc0, 0, -0.07, kante + 0.1);
+  kiste(fest, L, 0.16, 0.2, 0xb9bcc0, 0, -0.07, kante + 0.1);
   let ab = -B / 2;
   for (const { x, breite: b } of [...luecken, { x: B / 2 + 0.16, breite: 0 }]) { const bis = x - b / 2 - 0.16; kiste(fest, bis - ab, 0.5, 0.12, 0x2a2f36, (ab + bis) / 2, 0.25, hinten + 0.06); ab = x + b / 2 + 0.16; } // Sockel zwischen den Öffnungen
   kiste(fest, B, 0.22, 0.4, GOLD, 0, H, hinten + 0.1);
@@ -454,7 +461,7 @@ export function aussenBauen({ breite: W, tiefe: D, tor, vip }) {
     fest.add(licht);
     kiste(fest, 0.06, 1.15, 0.14, 0xd8c8a0, x, 5.95, hinten + 0.07);
   }
-  for (let x = -B / 2 + 1; x < B / 2; x += 2.4) kiste(fest, 1.2, 0.01, 0.12, 0xf1f1ec, x, -0.12, kante + 2.3);
+  for (let x = -L / 2 + 1; x < L / 2; x += 2.4) kiste(fest, 1.2, 0.01, 0.12, 0xf1f1ec, x, -0.12, kante + 2.3);
   for (const x of [-W / 2 - 1.5, W / 2 + 0.6]) { // Strassenlaternen
     zylinder(fest, 0.06, 0.09, 3.8, 0x1c2228, x, 1.9, kante - 0.35, 10);
     const lampe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffefc0 }));

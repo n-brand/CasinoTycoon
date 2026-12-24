@@ -3,7 +3,7 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
-import { RATEN, RIVALE, OFFLINE, ZIMMER } from './balance.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA } from './balance.js';
 import { raum2dBauen } from './raum2d.js';
 import { zahl } from './zahlen.js';
 
@@ -88,6 +88,13 @@ anzeige.aufbauen({
     zeichnen();
     return gewinn;
   },
+  // Zum Testen: Er kommt so an wie sonst auch, man sieht ihm am Eingang zu.
+  diaLosschicken() {
+    if (!sp.diaRufen(stand)) return anzeige.melden('Es ist schon ein Diamant-VIP im Haus oder unterwegs.');
+    stand.aktuell = sp.nummer('eingang');
+    diaMelden();
+    zeichnen();
+  },
   klang: ton,
   async zuruecksetzen() {
     const ja = await anzeige.fragen({
@@ -132,6 +139,16 @@ function offline(sekunden) {
   if (betrag > 0) anzeige.melden(`Willkommen zurück. Während du weg warst, kamen ${anzeige.geld(betrag)} in die Kasse (höchstens ${OFFLINE.maxSekunden / 60} Minuten zählen).`);
 }
 
+const zeigen = (i, knopf) => (stand.aktuell === i ? undefined : { knopf, klick() { stand.aktuell = i; zeichnen(); } });
+function diaMelden() {
+  ton('schulden');
+  anzeige.melden(`Ein Diamant-VIP ist unterwegs. In ${DIA.anfahrt} Sekunden fährt er am Eingang vor.`, zeigen(sp.nummer('eingang'), 'Zum Eingang'));
+}
+function diaEreignis(e) {
+  if (e.was === 'spielt') anzeige.melden(`Der Diamant-VIP spielt jetzt: ${ZIMMER[e.zimmer].name}.`, zeigen(e.zimmer, 'Zuschauen'));
+  if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`); sichern(); }
+}
+
 // In der Pause läuft kein Takt, kein 3D-Bild und kein Ton. Die Zeit der Pause zählt nicht, auch nicht als Abwesenheit.
 function pausieren(ja) {
   clearInterval(uhrwerk);
@@ -166,9 +183,11 @@ function takt() {
     letzteZeit += schritte * SCHRITT * 1000;
     if (jetzt < letzteZeit - 1000) letzteZeit = jetzt; // Uhr wurde zurückgestellt
     for (let i = 0; i < schritte; i++) {
+      if (sp.diaKommt(stand, SCHRITT)) diaMelden();
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
         if (e.art === 'runde' && e.einsatz && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
+        if (e.art === 'dia') diaEreignis(e);
         if (e.art === 'tag' && stand.tag.gestern.nummer === e.nummer) {
           const { einnahmen, gaeste } = stand.tag.gestern;
           anzeige.melden(`Tag ${e.nummer} ist vorbei: ${anzeige.geld(einnahmen)} eingenommen, ${zahl(gaeste)} Gäste.`);

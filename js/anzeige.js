@@ -1,7 +1,7 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Räume, Büro oder Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, RATEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, TAG, EIGENER_EINSATZ } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, RATEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, TAG, EIGENER_EINSATZ } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
@@ -130,7 +130,7 @@ function karteBauen(eltern) {
   vorteil.innerHTML = `<label for="${id}"><b>Hausvorteil</b> <small></small><output for="${id}"></output></label><input id="${id}" type="range" min="${HAUSVORTEIL.min * 100}" step="1">`
     + '<dl><div><dt>Du verdienst je Runde</dt><dd></dd></div><div><dt>Ein Gast bleibt etwa</dt><dd></dd></div><div><dt>Zusammen</dt><dd></dd></div></dl><p></p>';
   info.className = 'karte';
-  info.innerHTML = '<b></b><div class="zufrieden"><div class="balken"><i></i></div><strong></strong></div><dl><div><dt></dt><dd></dd></div><div><dt></dt><dd></dd></div></dl><p></p>';
+  info.innerHTML = '<b></b><div class="zufrieden"><div class="balken"><i></i></div><strong></strong></div><dl><div><dt></dt><dd></dd></div><div><dt></dt><dd></dd></div><div><dt></dt><dd></dd></div></dl><p></p>';
   eltern.append(vorteil, info);
   let zimmer = 0;
   const regler = vorteil.querySelector('input'), [jeRunde, bleibt, zusammen] = vorteil.querySelectorAll('dd');
@@ -157,7 +157,7 @@ function karteBauen(eltern) {
   function infoZeichnen(s, i) {
     const art = { eingang: 'eingang', parkplatz: 'parkplatz' }[ZIMMER[i].id] ?? 'toiletten', nr = sp.nummer(art);
     const [titel, wert, zeilen, rat] = {
-      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], 'Grösse, VIP-Betreuung und Security zählen zusammen.'],
+      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Ein Diamant-VIP setzt', `${sp.vipFaktor(s) * DIA.mal}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], 'Grösse, VIP-Betreuung und Security zählen zusammen.'],
       parkplatz: () => ['Mehr Gäste im ganzen Haus', sp.mehrGaeste(s), [['Parkgebühr je Auto', geld(sp.einsatz(s, nr))], ['Autos gleichzeitig', zahl(sp.sitze(s, nr))]], 'Jede Parkreihe bringt mehr Gäste in alle anderen Zimmer.'],
       toiletten: () => ['Kundenzufriedenheit', sp.zufriedenheit(s), [['Einsätze in Spielzimmern', pz(sp.zufriedenheit(s))], ['Trinkgeld an der Bar', pz(sp.trinkgeld(s))]], 'Kabinen, Ausstattung und Reinigung der Toiletten zählen zusammen.'],
     }[art]();
@@ -165,7 +165,7 @@ function karteBauen(eltern) {
     setzen(info.querySelector('b'), titel);
     balken(info.querySelector('.balken'), Math.min(1, wert / hoechstens));
     setzen(info.querySelector('strong'), pz(wert));
-    info.querySelectorAll('dl > div').forEach((el, n) => { setzen(el.firstElementChild, zeilen[n][0]); setzen(el.lastElementChild, zeilen[n][1]); });
+    info.querySelectorAll('dl > div').forEach((el, n) => { el.hidden = !zeilen[n]; if (zeilen[n]) { setzen(el.firstElementChild, zeilen[n][0]); setzen(el.lastElementChild, zeilen[n][1]); } });
     setzen(info.querySelector('p'), !s.zimmer[nr] ? 'Noch gibt es keine Toiletten. Mit ihnen werden Kunden zufrieden, setzen mehr und geben Trinkgeld.' : KAEUFE.every((kauf) => sp.sperre(s, nr, kauf) === 'max') ? 'Alles voll ausgebaut.' : rat);
   }
 
@@ -255,6 +255,7 @@ export function aufbauen(aktionen, raumBauen) {
   $('einsatzPlus').addEventListener('click', () => einsatzSetzen(einsatzProzent + 1));
   for (const betrag of CHEAT_BETRAEGE) knopfBauen($('cheats'), () => aktionen.geldCheaten(betrag), 'haupt').textContent = `+${geld(betrag)}`;
   knopfBauen($('cheats'), () => aktionen.geldCheaten(null), 'haupt').textContent = 'Kasse mal 1000';
+  knopfBauen($('cheats'), () => { $('einstellungen').close(); if ($('pause').open) $('pause').close(); aktionen.diaLosschicken(); }, 'haupt breit').textContent = 'Diamant-VIP losschicken';
   for (const id of REITER) $(`reiter-${id}`).addEventListener('click', () => { reiter = id; aktionen.neuZeichnen(); });
   $('zielKnopf').addEventListener('click', aktionen.zielKnopf);
   $('zuruecksetzen').addEventListener('click', aktionen.zuruecksetzen);
@@ -513,7 +514,7 @@ function statistikZeichnen(s) {
     + zeile('Eingesetzt', (q) => geld(q.eingesetzt)) + zeile('Ausgezahlt', (q) => geld(q.ausgezahlt)) + zeile('Höchster Gewinn', (q) => geld(q.hoechster)));
   htmlSetzen($('zahlen'), [
     ['Verdient insgesamt', geld(st.verdient)], ['davon während du weg warst', geld(st.offline)], ['Besucher bisher', zahl(st.besucher)],
-    ...(st.vips ? [['Davon VIPs', zahl(st.vips)]] : []), ...(st.autos && sp.nummer('parkplatz') >= 0 ? [['Geparkte Autos', zahl(st.autos)]] : []),
+    ...(st.vips ? [['Davon VIPs', zahl(st.vips)]] : []), ...(st.dias ? [['Diamant-VIPs', zahl(st.dias)]] : []), ...(st.autos && sp.nummer('parkplatz') >= 0 ? [['Geparkte Autos', zahl(st.autos)]] : []),
     ...(st.getraenke ? [['Verkaufte Getränke', zahl(st.getraenke)], ['Trinkgeld an der Bar', geld(st.trinkgeld)]] : []),
     ...(st.cheats ? [['Geld aus Cheats', geld(st.cheats)]] : []),
     ['Gäste, die fertig waren und gingen', zahl(st.gegangen.genug)], ['Gäste, die gingen, weil alles voll war', zahl(st.gegangen.voll)], ['Gespielte Zeit', dauer(Math.floor(s.zeit))],
@@ -587,12 +588,14 @@ export function notieren(text) {
   meldungenZeichnen();
 }
 
-export function melden(text) {
+// extra: { knopf, klick } hängt einen Knopf an, solche Meldungen bleiben länger stehen
+export function melden(text, extra) {
   notieren(text);
   const el = document.createElement('div');
   el.textContent = text;
+  if (extra) knopfBauen(el, () => { el.remove(); fensterSchliessen(false); extra.klick(); }, 'haupt').textContent = extra.knopf;
   $('meldungen').append(el);
-  setTimeout(() => el.remove(), 5000);
+  setTimeout(() => el.remove(), extra ? 9000 : 5000);
 }
 
 export function zeichnen(s) {

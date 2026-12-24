@@ -174,6 +174,7 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-
 
 /* ---- Kurze Meldungen, Einstellungen und Fragen ---- */
 #meldungen { position: fixed; z-index: 50; top: calc(var(--oben) + 72px); left: 50%; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; width: min(480px, calc(100vw - 28px)); pointer-events: none; }
+#meldungen .haupt { min-height: 34px; margin-left: 12px; padding: 3px 14px; pointer-events: auto; }
 #meldungen div { padding: 9px 16px; border-radius: 8px; background: var(--papier); color: #2b2418; text-align: center; box-shadow: 0 6px 24px #0009; animation: erscheinen .25s ease-out; }
 @keyframes erscheinen { from { transform: translateY(-10px); opacity: 0; } }
 dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 22px; border: 0; border-radius: 12px; background: var(--papier); color: #2b2418; }
@@ -183,7 +184,16 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; } .schalter input { width: 22px; height: 22px; accent-color: #9a6410; }
 .laut { display: grid; grid-template-columns: 7rem 1fr 3.4rem; align-items: center; gap: 10px; } .laut input { accent-color: #9a6410; } .laut output { text-align: right; }
 #speicherInfo { margin-bottom: 10px; font-size: .92rem; }
-.cheats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 8px; }
+.cheats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 8px; } .cheats .breit { grid-column: 1 / -1; }
+
+/* Infos über den Köpfen von Geldeintreibern und Diamant-VIP, gesetzt von js/halle.js. Mit der Maus darüber (auch über der Figur) kommt die Erklärung. */
+.schilder { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.schildchen { position: absolute; left: 0; top: 0; padding: 3px 10px 4px; border: 1px solid #d4483a; border-radius: 8px; background: #2a0f0ef0; color: #ffe1d6; font-size: .8rem; line-height: 1.25; text-align: center; white-space: nowrap; cursor: help; pointer-events: auto; }
+.schildchen::after { content: ""; position: absolute; top: 100%; left: 50%; width: calc(var(--figur, 80px) * .5); height: var(--figur, 80px); transform: translateX(-50%); }
+.schildchen b, .schildchen span { display: block; } .schildchen b { font-size: .86rem; color: #ff9d86; }
+.schildchen.dia { border-color: #9fe3ff; background: #0f2434f0; color: #e4f7ff; box-shadow: 0 0 16px #7fd4ff66; } .schildchen.dia b { color: #a9e8ff; }
+.schildchen p { display: none; position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 1; width: 290px; padding: 10px 13px; transform: translateX(-50%); border-radius: 9px; background: var(--papier); color: #2b2418; font-size: .88rem; line-height: 1.4; text-align: left; white-space: normal; box-shadow: 0 8px 26px #000b; }
+.schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:hover, .schildchen:focus { z-index: 2; } .schildchen:hover p, .schildchen:focus p { display: block; }
 
 /* ---- 2D-Raum (js/raum2d.js) ---- */
 .halle.flach { inset: calc(var(--oben) + 74px) 350px calc(var(--unten) + 76px); overflow: auto; border-radius: 10px; border: 1px solid var(--linie); background: var(--teppich); }
