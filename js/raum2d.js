@@ -6,7 +6,7 @@ import { WALZENBILD, VERBESSERUNGSBILD, gastBild } from './symbole.js';
 
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const setzen = (el, text) => { if (el.textContent !== text) el.textContent = text; };
-const aussehen = (g) => gastBild(g.person?.id ?? g.id); // dieselbe Person sieht in jedem Zimmer gleich aus
+const aussehen = (g) => gastBild(g.person?.id ?? g.id, g.vip); // dieselbe Person sieht in jedem Zimmer gleich aus
 
 export function raum2dBauen(behaelter) {
   behaelter.classList.add('flach');

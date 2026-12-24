@@ -1,4 +1,6 @@
 // Eigene kleine SVG-Bilder für Walzen, Gäste und Verbesserungen.
+import { GAESTE, VIPS } from './teile/leute.js';
+
 const svg = (inhalt, box = '0 0 40 40') => `<svg viewBox="${box}" aria-hidden="true">${inhalt}</svg>`;
 
 export const WALZENBILD = {
@@ -10,11 +12,16 @@ export const WALZENBILD = {
   kirsche: svg('<path d="M13 25C14 15 20 9 29 6M27 27c0-8 0-14 2-21" stroke="#3d7a3a" stroke-width="2.5" fill="none"/><circle cx="12" cy="28" r="7.5" fill="#cf2f3a"/><circle cx="27" cy="29" r="7.5" fill="#b8202c"/><circle cx="9.500" cy="25.500" r="2" fill="#ff9d9d"/>'),
 };
 
-const FARBEN = ['#d9694f', '#4f8fb8', '#d6a33f', '#7a67b5', '#5b9e6b', '#b75b86', '#c9c2ae'];
-const HAUT = ['#f0c9a4', '#d9a77c', '#a87048', '#7a4c30'];
-export const gastBild = (id) => svg(
-  `<path d="M5 40c0-11 5-16 13-16s13 5 13 16z" fill="${FARBEN[id % FARBEN.length]}"/><circle cx="18" cy="14" r="9" fill="${HAUT[(id * 3) % HAUT.length]}"/>`
-  + `<path d="M8.500 13c0-7 4-10 9.500-10s9.500 3 9.500 10c-4-1-6-4-7-5-2 3-7 5-12 5z" fill="${['#3a2a20', '#7b5230', '#1f1c1c', '#b8863c', '#8b8b8b'][id % 5]}"/>`, '0 0 36 40');
+// Brustbild einer Person, mit denselben Farben wie ihre Figur in 3D
+const farbe = (n) => `#${n.toString(16).padStart(6, '0')}`;
+export function gastBild(id, vip = false) {
+  const { haut = 0xe0b48c, haar = 0x2a1a10, oberteil, frau, frisur, hut, hutfarbe = 0x2a2c30 } = (vip ? VIPS : GAESTE)[id % (vip ? VIPS : GAESTE).length], H = farbe(haar), lang = frau && ['lang', 'locken', 'zopf', 'bob'].includes(frisur);
+  return svg((lang ? `<path d="M7 26c-2-18 1-23 11-23s13 5 11 23z" fill="${H}"/>` : '')
+    + `<path d="M5 40c0-11 5-16 13-16s13 5 13 16z" fill="${farbe(oberteil)}"/><circle cx="18" cy="14" r="9" fill="${farbe(haut)}"/>`
+    + (frisur === 'glatze' ? '' : frisur === 'kranz' ? `<path d="M9 15c-1-4 0-6 1-7l1 6zM27 15c1-4 0-6-1-7l-1 6z" fill="${H}"/>` : `<path d="M8.500 13c0-7 4-10 9.500-10s9.500 3 9.500 10c-4-1-6-4-7-5-2 3-7 5-12 5z" fill="${H}"/>`)
+    + (frisur === 'dutt' ? `<circle cx="18" cy="2.500" r="3" fill="${H}"/>` : '')
+    + (hut === 'zylinder' ? `<path d="M11 8V0h14v8h4v2H7V8z" fill="${farbe(hutfarbe)}"/>` : hut === 'kappe' ? `<path d="M9 9c0-5 4-7 9-7s9 2 9 7h5v2H9z" fill="${farbe(hutfarbe)}"/>` : hut ? `<path d="M11 8c0-5 3-7 7-7s7 2 7 7h6v2.500H5V8z" fill="${farbe(hutfarbe)}"/>` : ''), '0 0 36 40');
+}
 
 export const VERBESSERUNGSBILD = {
   kampagne: svg('<rect x="4" y="5" width="32" height="20" rx="1.500" fill="#f3e8cf" stroke="#8f3524" stroke-width="2"/><path d="M12 25v13M28 25v13" stroke="#8f3524" stroke-width="3"/><path d="M20 8l2 4.500 5 .5-3.700 3.200 1.100 4.800L20 18.500 15.600 21l1.100-4.800L13 13l5-.5z" fill="#c13a2e"/>'),

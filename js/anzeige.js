@@ -443,7 +443,7 @@ function folgenZeichnen(s) {
   const wo = sp.personFinden(s, folgt), i = wo ? wo.zimmer : -2, eingang = sp.nummer('eingang'), imBild = raum.personImBild(folgt); // -1 = zwischen zwei Zimmern, -2 = auf dem Heimweg
   if (wo) gefolgt = wo.person;
   hin = i === -2 ? eingang : i; // hinaus geht es durch den Eingang
-  htmlSetzen($('folgenBild'), gefolgt.vip ? VERBESSERUNGSBILD.vip : gastBild(gefolgt.id));
+  htmlSetzen($('folgenBild'), gastBild(gefolgt.id, gefolgt.vip));
   setzen($('folgenName'), nameVon(gefolgt) + (gefolgt.vip ? ' (VIP)' : ''));
   setzen($('folgenWo'), i === -2 ? (imBild || s.aktuell !== eingang ? 'geht nach Hause' : 'ist nach Hause gegangen')
     : imBild && i !== s.aktuell ? (s.aktuell === eingang ? 'geht hinein' : 'geht hinaus') : i === -1 ? 'geht durchs Haus' : taetigkeit(i, wo.gast.platz < 0));

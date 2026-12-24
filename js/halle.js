@@ -5,10 +5,14 @@ import { vipRang, vipFaktor } from './spiel.js';
 import { zahl, geld } from './zahlen.js';
 import { canvasTex, zusammenfassen } from './teile/helfer.js';
 import { buildSpielautomat, slotSymDraw } from './teile/spielautomat.js';
-import { buildFigur, FIG_PERSONAL } from './teile/figur.js';
+import { figurHolen, gelenkeVon, FIG_PERSONAL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER } from './teile/figur.js';
+import { haltung } from './teile/haltung.js';
+import { leuteBauen, umgebungLesen } from './teile/gehen.js';
 import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG, dekoHolen } from './teile/einrichtung.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
+const GEHTEMPO = 2.3, RECHTS = 0.3; // so schnell gehen Menschen, und so weit rechts halten sie sich in der Tür
+const ANDRANG = 26; // mehr Leute zeigt der Eingang nicht gleichzeitig, die übrigen kommen ungesehen herein
 const ZEICHEN = { sieben: '7', diamant: 'D', glocke: 'G', stern: 'S', zitrone: 'L', kirsche: 'C' };
 const FARBEN = [0x6a1ab0, 0xb01028, 0x1a4ab0, 0x0f7a4a, 0x8a6a10];
 const GOLDEN = 0xd4a640;
@@ -125,56 +129,20 @@ function kabineAufstellen([x, z, dx, dz]) {
   return { g, lampe, hoehe: 2.4, zug: 0, malen() {}, sitze: [{ ort: mitte, blick: Math.atan2(-dx, -dz), weg: [davor], ruhig: true }] };
 }
 
-// Dunkler Anzug, Hut und Sonnenbrille
-function geldeintreiberBauen(n) {
-  const g = figurVorlage({ haut: HAUT[[1, 3, 0][n]], haar: 0x141212, oberteil: 0x17181c, hose: 0x17181c, schuhe: 0x0b0b0c, frisur: 3, bart: n === 1, schulter: 1.22, bauch: n === 2 ? 1.35 : 1, groesse: 1.04 });
-  const kopf = g.getObjectByName('kopf'), schwarz = new THREE.MeshStandardMaterial({ color: 0x0d0e10, roughness: 0.6 });
-  for (const [geo, y, z] of [[new THREE.CylinderGeometry(0.25, 0.25, 0.025, 20), 0.245, 0], [new THREE.CylinderGeometry(0.14, 0.165, 0.15, 18), 0.32, 0], [new THREE.BoxGeometry(0.24, 0.055, 0.03), 0.165, -0.15]]) {
-    const m = new THREE.Mesh(geo, schwarz);
-    m.position.set(0, y, z);
-    kopf.add(m);
-  }
-  return waffeAnhaengen(g, 0.4, 0x4a3524);
-}
+// Gangster im Nadelstreifenanzug mit Hut, Zigarre und Tommy Gun oder Schläger
+const geldeintreiberBauen = (n) => figurHolen(GELDEINTREIBER[n % GELDEINTREIBER.length]);
+// Der äusserst seltene Diamant-Gast: weiss und eisblau, mit Krone und Umhang
+const diaBauen = () => figurHolen(DIAMANT);
+// Seine Leibwächter, n = 0 bis 3: dunkler Anzug, Sonnenbrille, Knopf im Ohr, Waffe vor der Brust
+const leibwaechterBauen = (n) => figurHolen(LEIBWAECHTER[n % LEIBWAECHTER.length]);
+// Türsteher neben dem VIP-Eingang: angezogen wie die Leibwächter, aber ohne Waffe
+const TUERSTEHER = LEIBWAECHTER.slice(0, 2).map((o) => ({ ...o, rolle: 'security', waffe: undefined }));
 
-// Einfache Waffe vor der Brust, hängt am Rumpf
-function waffeAnhaengen(g, lauf = 0.5, farbe = 0x1c1d21) {
-  const w = new THREE.Group(), stahl = new THREE.MeshStandardMaterial({ color: farbe, roughness: 0.45, metalness: 0.4 });
-  for (const [b, h, t, x, y] of [[0.34, 0.08, 0.06, 0, 0], [lauf, 0.035, 0.035, -0.17 - lauf / 2, 0.015], [0.2, 0.07, 0.05, 0.25, -0.02], [0.05, 0.16, 0.05, 0.02, -0.11], [0.05, 0.12, 0.05, 0.12, -0.09]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, t), stahl); m.position.set(x, y, 0); w.add(m); }
-  const fertig = zusammenfassen(w);
-  fertig.position.set(0.02, 0.27, -0.33);
-  fertig.rotation.z = -0.3;
-  g.getObjectByName('rumpf').add(fertig);
-  return g;
-}
-let diaVorlage;
-const leibVorlagen = [];
-function diaBauen() { // Diamant-VIP: Weiss und Eisblau, mit Krone und einem Diamanten auf der Brust
-  if (!diaVorlage) {
-    diaVorlage = figurVorlage({ haut: HAUT[2], haar: 0xf2f2f2, oberteil: 0xeaf6ff, hose: 0xcfe9f8, schuhe: 0x9fdcf5, frisur: 3, schulter: 1.12, groesse: 1.05 });
-    const glanz = new THREE.MeshBasicMaterial({ color: 0xbfeeff }), kopf = diaVorlage.getObjectByName('kopf');
-    const krone = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.09, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffdf8a, side: THREE.DoubleSide }));
-    krone.position.y = 0.31;
-    kopf.add(krone);
-    for (let k = 0; k < 6; k++) { const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.035), glanz); d.position.set(Math.sin(k * 1.047) * 0.165, 0.385, Math.cos(k * 1.047) * 0.165); kopf.add(d); }
-    const stein = new THREE.Mesh(new THREE.OctahedronGeometry(0.08).scale(1, 1.3, 0.6), glanz);
-    stein.position.set(0, 0.36, -0.19);
-    diaVorlage.getObjectByName('rumpf').add(stein);
-  }
-  return diaVorlage.clone();
-}
-function leibwaechterBauen(n) {
-  leibVorlagen[n] ??= waffeAnhaengen(figurVorlage({ haut: HAUT[[1, 3, 0, 4][n]], haar: 0x141212, oberteil: 0x20242c, hose: 0x20242c, schuhe: 0x0b0b0c, frisur: n % 2 ? 3 : 0, schulter: 1.24, groesse: 1.05 }), 0.42);
-  return leibVorlagen[n].clone();
-}
-
-const croupiers = {};
 function spieltischBauen([x, z], spiel, nr, spur) {
-  const { g, dreht, sitze, croupier } = tischBauen(spiel), art = 'croupier', n = `${art}${nr % FIG_PERSONAL[art].length}`;
+  const { g, dreht, sitze, croupier } = tischBauen(spiel);
   g.position.set(x, 0, z);
   if (croupier) {
-    croupiers[n] ??= figurVorlage(FIG_PERSONAL[art][nr % FIG_PERSONAL[art].length]);
-    const c = croupiers[n].clone();
+    const c = figurHolen(FIG_PERSONAL.croupier[nr % FIG_PERSONAL.croupier.length]);
     c.position.set(croupier[0], 0, croupier[1]);
     c.rotation.y = Math.PI;
     g.add(c);
@@ -203,6 +171,10 @@ function eingangBauen([, z], { tor, vip }) {
   }
   g.add(detektor, teppich);
   const punkt = (x, dz) => new THREE.Vector3(x, 0, z + dz);
+  for (const t of tueren) if (t.art === 'dreh') { // hier stehen sie an, vorne zuerst
+    const breit = tor.tueren.length > 1 ? [0, 0.85] : [0, 0.85, 1.7];
+    t.reihe = [0, 1, 2].flatMap((r) => (r % 2 ? breit.slice(1).map((x) => x - 0.42) : breit).map((x) => ({ ort: punkt(t.x + x, tor.vorn + r * 0.85), f: null })));
+  }
   let vipSitze;
   if (vip) { // eigene Tür mit violettem Teppich
     const { g: vg, tuer } = vipEingangBauen(vip.rang), laeufer = rotTeppichBauen(vip.breite / 2, 0x5a2a86);
@@ -220,53 +192,14 @@ function eingangBauen([, z], { tor, vip }) {
   };
 }
 
-// Figur mit beweglichen Armen und Beinen, alles andere zusammengefasst.
-const GELENKE = ['kopf', 'armL', 'armR', 'beinL', 'beinR'];
-function figurVorlage(o) {
-  const f = buildFigur(o), U = f.userData;
-  U.unterarmL.rotation.x = U.unterarmR.rotation.x = 0.35;
-  const g = new THREE.Group(), rumpf = zusammenfassen(U.rumpf, { ausser: GELENKE.map((n) => U[n]) });
-  rumpf.position.copy(U.rumpf.position);
-  rumpf.name = 'rumpf';
-  g.add(rumpf);
-  for (const n of GELENKE) {
-    const teil = zusammenfassen(U[n]);
-    teil.name = n;
-    teil.position.copy(U[n].position);
-    teil.scale.copy(U[n].scale);
-    rumpf.add(teil);
-  }
-  g.scale.copy(f.scale);
-  const schatten = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false }));
-  schatten.position.y = 0.015;
-  g.add(schatten);
-  return g;
-}
-const HAUT = [0xf0c9a4, 0xd8a880, 0xb07850, 0x8a5a3a, 0x6a4028], HAAR = [0x2a1a10, 0x7b5230, 0x141212, 0xb8863c, 0x9a9a9a], OBERTEIL = [0xd9694f, 0x4f8fb8, 0xd6a33f, 0x7a67b5, 0x5b9e6b, 0xb75b86, 0xc9c2ae];
-const gastVorlagen = [];
-const vipVorlagen = [];
-function vipBauen(id) { // VIPs tragen Gold
-  const n = id % 4;
-  vipVorlagen[n] ??= figurVorlage({ haut: HAUT[n], haar: HAAR[n], oberteil: 0xe8b83a, hose: 0x17181c, frisur: n, schulter: 1.08 });
-  return vipVorlagen[n].clone();
-}
+const vipBauen = (id) => figurHolen(VIPS[id % VIPS.length]);
 const autoVorlagen = [];
 function autoHolen(id) {
   const n = id % 32;
   autoVorlagen[n] ??= autoBauen(n);
   return autoVorlagen[n].clone();
 }
-function gastBauen(id) {
-  const n = id % 21; // 21 verschiedene Gäste genügen, danach wiederholen sie sich
-  gastVorlagen[n] ??= figurVorlage({
-    haut: HAUT[(n * 3) % 5], haar: HAAR[(n * 2) % 5], oberteil: OBERTEIL[n % 7], hose: [0x2a2c30, 0x2b3a5a, 0x4a3a2c][n % 3],
-    frisur: n % 4, bart: n % 5 === 3, schulter: 0.9 + (n % 4) * 0.07, bauch: 1 + (n % 3) * 0.15, groesse: 0.94 + (n % 5) * 0.025,
-  });
-  return gastVorlagen[n].clone();
-}
-function gelenkeVon(g) {
-  return Object.fromEntries(['rumpf', ...GELENKE].map((n) => [n, g.getObjectByName(n)]));
-}
+const gastBauen = (id) => figurHolen(GAESTE[id % GAESTE.length]);
 
 const texte = new Map();
 function schwebetext(text) {
@@ -320,7 +253,8 @@ export function halleBauen(behaelter) {
   let pendelzeit = 0, versatz = 0; // versatz: Pixel, um die die Mitte nach links rückt, wenn rechts ein Fenster steht
 
   const figuren = new Map(); // Gast-ID -> Figur
-  const personal = [];
+  let leute = null, umgebung = -1, gastgeberin = null; // wer wo geht (gehen.js), wie viele Dinge beim letzten Ablesen im Raum standen, Dame am Empfang
+  const personal = [], tuersteher = [];
   const texteInLuft = [];
   let flug = null, eigeneRunde = null, nah = false, nachbau = false, steht = false;
 
@@ -346,7 +280,7 @@ export function halleBauen(behaelter) {
     automaten = [];
     eigener = null;
     eigeneRunde = null;
-    personal.length = 0;
+    personal.length = tuersteher.length = 0;
     eintreiber = [];
     dekoDa = '';
     lauflichter = [];
@@ -393,7 +327,7 @@ export function halleBauen(behaelter) {
       treffpunkt.set(W / 2 - 0.5, 0, vorne - 1.1);
       empfang = gaestelisteBauen();
       empfang.position.set(vip ? vip.x + vip.breite / 2 + 1.15 : W / 2 - 0.7, 0, -D / 2 + (vip ? 2.5 : 3));
-      const dame = figurVorlage(FIG_PERSONAL.croupier[1]);
+      const dame = figurHolen(FIG_PERSONAL.croupier[1]);
       dame.position.z = -0.65;
       dame.rotation.y = Math.PI;
       empfang.add(dame);
@@ -413,7 +347,8 @@ export function halleBauen(behaelter) {
       auto.rotation.y = Math.PI / 2;
       bau.add(auto);
       if (vip?.rang > 1) for (const s of [-1, 1]) { // Türsteher neben der VIP-Tür
-        const t = figurVorlage({ haut: HAUT[s > 0 ? 2 : 1], haar: 0x141212, oberteil: 0x17131d, hose: 0x17131d, schuhe: 0x0b0b0c, frisur: 3, bart: s > 0, schulter: 1.2 });
+        const t = figurHolen(TUERSTEHER[s > 0 ? 1 : 0]);
+        tuersteher.push({ g: t, gelenke: gelenkeVon(t) });
         t.position.set(vip.x + s * (vip.breite / 2 + 0.72), 0, -D / 2 + 1.35);
         t.rotation.y = Math.PI;
         bau.add(t);
@@ -456,6 +391,8 @@ export function halleBauen(behaelter) {
   // Bei Tischen führt der Weg vorne durch den Gang und dann zwischen den Tischen hindurch.
   const gangWeg = (sitz) => (sitz?.weg ? [...(sitz.gang ? [new THREE.Vector3(sitz.weg[0].x, 0, plan.tiefe / 2 - 2.9)] : []), ...sitz.weg] : []);
 
+  // Vor der Drehtür steht man länger an, als das Spiel es weiss. Darum bekommt dort jeder seinen eigenen Platz in der Schlange.
+  const reihenplatz = (t) => t.reihe.find((r) => !r.f || r.f.sitz?.tuer !== t || !['bereit', undefined, null].includes(r.f.tuergang) || ![...figuren.values()].includes(r.f));
   function gaesteAbgleichen(s) {
     let warteplatz = 0;
     const da = new Set();
@@ -464,25 +401,34 @@ export function halleBauen(behaelter) {
       const platz = gast.platz < 0 ? `w${warteplatz}` : `a${gast.platz}`;
       let f = figuren.get(gast.id);
       if (f?.geht) { f.geht = false; f.platz = f.tuergang = null; } // nach dem Zurücksetzen beginnen die Nummern neu
+      const p = gast.platz < 0 ? null : sitzFinden(gast), dreht = p?.sitz.tuer?.art === 'dreh';
+      if (!f && plan.spiel === 'eingang' && gast.person?.id !== verfolgt && (figuren.size >= ANDRANG || (dreht && !reihenplatz(p.sitz.tuer)))) continue;
       if (!f) {
         const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.dia ? diaBauen() : (gast.person?.vip ?? gast.vip ? vipBauen : gastBauen)(gast.person?.id ?? gast.id);
         g.position.copy(tuer);
-        f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], phase: gast.id, platz: null, automat: null, geht: false, person: gast.dia ? null : gast.person };
+        if (plan.spiel === 'eingang') g.position.z -= (gast.id % 3) * 0.7;
+        f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, person: gast.dia ? null : gast.person };
         figuren.set(gast.id, f);
         szene.add(g);
         if (gast.dia) for (const n of [0, 1, 2, 3]) begleiterBauen(f, n); // dieselben vier Leibwächter wie am Eingang
       }
       if (f.platz !== platz) {
-        const neu = f.platz === null;
+        const neu = f.platz === null, reihe = dreht && reihenplatz(p.sitz.tuer);
+        if (dreht && !reihe && f.person?.id !== verfolgt) { // die Schlange ist voll, da dreht er wieder um
+          figuren.delete(gast.id);
+          figuren.set(`weg${rausNr++}`, Object.assign(f, { geht: true, sitz: null, automat: null }));
+          figurSchicken(f, treffpunkt, tuer);
+          continue;
+        }
         f.platz = platz;
-        const p = gast.platz < 0 ? null : sitzFinden(gast);
         f.automat = p?.a ?? null;
         f.sitz = p?.sitz ?? null;
-        const ziel = p ? p.sitz.ort : plan.spiel === 'parkplatz' ? new THREE.Vector3(plan.breite / 2 - 5 - warteplatz * 2.3, 0, plan.tiefe / 2 - 0.9)
+        if (reihe) { reihe.f = f; f.sitz = { ...p.sitz, ort: reihe.ort }; }
+        const ziel = p ? f.sitz.ort : plan.spiel === 'parkplatz' ? new THREE.Vector3(plan.breite / 2 - 5 - warteplatz * 2.3, 0, plan.tiefe / 2 - 0.9)
           : new THREE.Vector3((plan.vip ? plan.tor.breite / 2 + 1.9 : plan.breite / 2 - (plan.spiel === 'eingang' ? 0.5 : 3.6)) - warteplatz * 0.85, 0, plan.spiel === 'eingang' ? -plan.tiefe / 2 + GEHWEG - 0.7 : plan.tiefe / 2 - 0.35); // mit VIP-Eingang links von dessen Teppich
         f.blick = p ? p.sitz.blick : 0;
         // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie. Wem man folgt, der kommt durch die Tür herein.
-        if (nachbau && !(f.person && f.person.id === mitgegangen)) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
+        if (nachbau && !(f.person && f.person.id === mitgegangen)) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [new THREE.Vector3(treffpunkt.x, 0, treffpunkt.z + f.g.position.z - tuer.z)] : []), ...gangWeg(p?.sitz), ziel);
       }
       if (gast.platz < 0) warteplatz++;
     }
@@ -497,25 +443,41 @@ export function halleBauen(behaelter) {
       }
       f.automat = null;
       // Am Eingang erst den Weg vor die Tür zu Ende gehen: Das Spiel ist oft schneller als die Figur, und die Abkürzung führte durch die Mauer.
-      figurSchicken(f, ...(f.sitz?.ende ? [...f.weg, ...f.sitz.ende] : [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
+      figurSchicken(f, ...(f.sitz?.ende ? [...(f.unterwegs ? [f.sitz.ort] : []), ...f.sitz.ende] : [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
     }
   }
 
-  // Leibwächter folgen schräg hinter ihrem Schützling und verschwinden mit ihm durch die Tür.
+  // Leibwächter gehen mit ihrem Schützling mit, stellen sich hinter ihn und verschwinden mit ihm durch die Tür.
   function begleiterBauen(folgt, n) {
-    const g = leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], phase: n * 2, platz: null, automat: null, geht: false, bewaffnet: true, folgt, seite: (n % 2 ? 1 : -1) * (n > 1 ? 1.35 : 0.72), hinten: n > 1 ? 1.75 : 1.05 };
+    const g = leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, folgt, nr: n, ort: g.position };
     g.position.copy(folgt.g.position);
     figuren.set(`leib${n}`, f);
     szene.add(g);
   }
+  // Ein freier Platz hinter jemandem, der bei "ort" steht und in Richtung "blick" schaut. Nie auf einem Gästeplatz.
+  function platzDahinter(ort, blick, nr) {
+    const sitze = automaten.flatMap((a) => a.sitze).map((x) => x.ort);
+    for (const weit of [0.95, 1.3, 1.7, 2.1, 2.6]) for (const w of [0.7, 1.15, 0.2, 1.6]) for (const seite of nr % 2 ? [1, -1] : [-1, 1]) {
+      const a = blick + seite * w, p = new THREE.Vector3(ort.x + Math.sin(a) * weit, 0, ort.z + Math.cos(a) * weit);
+      if (leute.frei(p) && sitze.every((q) => q.distanceTo(p) > 0.7)) return p;
+    }
+    return null;
+  }
+  // Geschickt werden sie nur, wenn er ein neues Ziel hat, sonst würde in jedem Bild neu geplant.
   function begleiterBewegen() {
-    for (const [id, f] of figuren) {
-      if (!f.folgt) continue;
-      if (![...figuren.values()].includes(f.folgt)) { szene.remove(f.g); figuren.delete(id); continue; }
-      const { position: p, rotation: { y: r } } = f.folgt.g, { hinten } = f;
-      const ziel = new THREE.Vector3(p.x + f.seite * Math.cos(r) + hinten * Math.sin(r), 0, p.z - f.seite * Math.sin(r) + hinten * Math.cos(r));
-      f.blick = r;
-      f.weg = f.g.position.distanceTo(ziel) > (f.weg.length ? 0.12 : 0.4) ? [ziel] : [];
+    for (const f of figuren.values()) {
+      const { folgt } = f;
+      if (!folgt || f.geht || (f.angemeldet && f.fuer === folgt.weg)) continue;
+      f.fuer = folgt.weg;
+      f.blick = folgt.blick;
+      if (folgt.geht) { // er geht, sie gehen mit
+        f.geht = true;
+        figurSchicken(f, ...folgt.weg);
+      } else if (folgt.weg.length || !f.angemeldet) {
+        const ziel = platzDahinter(folgt.weg.at(-1) ?? folgt.g.position, folgt.blick ?? 0, f.nr) ?? folgt.g.position;
+        if (folgt.weg.length) figurSchicken(f, ...folgt.weg.slice(0, -1), ziel); else f.g.position.copy(ziel);
+        leute.schicken(f, [ziel], { erscheint: !f.da }); // gleich vormerken, damit der nächste einen anderen Platz nimmt
+      }
     }
   }
 
@@ -523,6 +485,7 @@ export function halleBauen(behaelter) {
   // Zeiten in Sekunden seit dem Ruf. Läuft nach dia.zeit aus dem Spielstand, darum kann man auch mitten drin dazukommen.
   const ZEIT = { vor: DIA.anfahrt, haelt: DIA.anfahrt + 2.8, raus: DIA.anfahrt + 3.5, losgehen: DIA.anfahrt + 5, abfahrt: DIA.anfahrt + 7.5, leer: DIA.anfahrt + 11 };
   const ABHOLEN = { vor: 0.6, haelt: 3.4, raus: 2.4, abfahrt: DIA.hinaus - 4.2, leer: DIA.hinaus - 0.7 }; // dasselbe rückwärts, Sekunden seit dia.raus
+  const GRUPPE = 1.75; // Meter pro Sekunde, alle fünf gleich schnell
   const glatt = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
   // weit: Meter bis zum Halteplatz x, positiv = noch rechts davon. Gefahren wird auf der zweiten Spur, zum Halten schert das Auto an den Strassenrand ein.
   function autoStellen(o, x, rand, weit) {
@@ -537,31 +500,31 @@ export function halleBauen(behaelter) {
     auftritt = { ab, t, soll: t, wagen, tuer, x: tuer.x + (plan.vip ? 0.4 : 1.2), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > (ab ? ABHOLEN.raus + 1 : ZEIT.losgehen), leute: [] };
   }
   function aussteigen(a) {
-    for (const [n, dx, spaet] of [[0, -1.1, 0], [1, 1.5, 0], ['dia', 0.2, 0.55], [2, -0.6, 1.05], [3, 1.0, 1.05]]) {
-      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], phase: dx, platz: null, automat: null, geht: true, tuergang: 'bereit', bewaffnet: !dia, tempo: 0.45, blick: Math.PI * (dia ? 0 : 1), sitz: { tuer: a.tuer } };
+    for (const [nr, [n, dx, spaet]] of [[0, -1.25, 0], [1, 1.65, 0], ['dia', 0.2, 0.55], [2, -0.65, 1.05], [3, 1.05, 1.05]].entries()) {
+      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: true, tuergang: 'bereit', tempo: GRUPPE, blick: Math.PI * (dia ? 0 : 1), sitz: { tuer: a.tuer } };
       g.position.set(a.x + dx, 0, a.rand - 1.55 - (dia ? 0.25 : 0));
       g.rotation.y = f.blick;
       figuren.set(dia ? 'dia' : `leib${n}`, f);
       szene.add(g);
-      a.leute.push({ f, spaet, neben: dia ? 0 : n % 2 ? 0.42 : -0.42 });
+      a.leute.push({ f, spaet, nr, neben: dia ? 0 : n % 2 ? 0.42 : -0.42 });
     }
   }
   function abholen(a) { // aus dem Haus zum Wagen, dort steigen alle ein
     const z = plan.stellplaetze[0][1], p = (x, zz) => new THREE.Vector3(x, 0, zz);
-    for (const [n, neben, spaet, dx] of [[0, -0.42, 0, -1.1], [1, 0.42, 0, 1.5], ['dia', 0, 0.7, 0.2], [2, -0.42, 1.4, -0.6], [3, 0.42, 1.4, 1]]) {
-      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], phase: dx, platz: null, automat: null, bewaffnet: !dia, tempo: 0.45 };
+    for (const [nr, [n, neben, spaet, dx]] of [[0, -0.42, 0, -1.25], [1, 0.42, 0, 1.65], ['dia', 0, 0.7, 0.2], [2, -0.42, 1.4, -0.65], [3, 0.42, 1.4, 1.05]].entries()) {
+      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, tempo: GRUPPE };
       a.leute.push({ spaet: ABHOLEN.raus + spaet, los: false, raus() {
         const x = a.tuer.x + neben;
         figuren.set(dia ? 'dia' : `leib${n}`, f);
-        hinausSchicken(f, { tuer: a.tuer, x }, [p(x, z + 5.9), p(a.x + dx, a.rand - 1.3)]);
+        hinausSchicken(f, { tuer: a.tuer, x }, [p(x, z + 5.9), p(a.x + dx, a.rand - 1.3)], nr);
       } });
     }
   }
-  function hineingehen(a, { f, neben }) {
+  function hineingehen(a, { f, neben, nr }) {
     const x = a.tuer.x + neben, z = plan.stellplaetze[0][1];
     if (a.tuer.art === 'dreh') { // durch die Drehtür einzeln, wie alle anderen
       f.sitz.ende = [new THREE.Vector3(a.tuer.x, 0, z + a.tuer.radius + 0.5)];
-      figurSchicken(f, new THREE.Vector3(x, 0, z + a.tuer.radius + 1.6));
+      figurSchicken(f, new THREE.Vector3(x - 1, 0, z + a.tuer.radius + 1.5 + Math.floor((nr + 1) / 2) * 0.35 + (nr > 2 ? 0.35 : 0))); // links von den anderen Wartenden
       a.tuer.schlange.push(f);
       return;
     }
@@ -609,16 +572,16 @@ export function halleBauen(behaelter) {
   szene.add(marke);
   function markeStellen() {
     const f = verfolgt && [...figuren.values()].find((x) => x.person?.id === verfolgt);
-    marke.visible = !!f;
+    marke.visible = !!f && f.g.visible;
     if (!f) return;
     marke.position.set(f.g.position.x, 0, f.g.position.z);
-    pfeil.position.y = 2.15 + (ruhig.matches ? 0 : Math.sin(performance.now() / 260) * 0.09);
+    pfeil.position.y = 2.25 + (ruhig.matches ? 0 : Math.sin(performance.now() / 260) * 0.09);
   }
   function personBei(e) { // nächste Person unter dem Zeiger
     const { left, top } = leinwand.getBoundingClientRect(), b = behaelter.clientWidth, hoch = behaelter.clientHeight, p = new THREE.Vector3();
     let beste = null, nah2 = Infinity;
     for (const f of figuren.values()) {
-      if (!f.person) continue;
+      if (!f.person || !f.g.visible) continue;
       const y0 = (1 - p.set(f.g.position.x, 0, f.g.position.z).project(kamera).y) / 2 * hoch, x = (p.x + 1) / 2 * b, y1 = (1 - p.set(f.g.position.x, 1.8, f.g.position.z).project(kamera).y) / 2 * hoch;
       const dx = Math.abs(e.clientX - left - x), y = e.clientY - top, breit = Math.max(14, (y0 - y1) * 0.26);
       if (dx < breit && y > y1 - 8 && y < y0 + 8 && dx < nah2) { nah2 = dx; beste = f.person; }
@@ -661,7 +624,8 @@ export function halleBauen(behaelter) {
     const b = behaelter.clientWidth, hoch = behaelter.clientHeight;
     kamera.updateMatrixWorld();
     for (const { el, g, hoeher } of schilder.values()) {
-      const oben = punkt.set(g.position.x, 2.12, g.position.z).project(kamera), x = (oben.x + 1) / 2 * b, y = (1 - oben.y) / 2 * hoch, fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
+      if (el.hidden === g.visible) el.hidden = !g.visible;
+      const oben = punkt.set(g.position.x, g.userData.merkmale?.umhang ? 2.4 : 2.2, g.position.z).project(kamera), x = (oben.x + 1) / 2 * b, y = (1 - oben.y) / 2 * hoch, fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
       el.style.transform = `translate(${x.toFixed(1)}px, ${(y - hoeher).toFixed(1)}px) translate(-50%, -100%)`;
       el.style.setProperty('--figur', `${Math.max(20, fuss - y + hoeher).toFixed(0)}px`);
       el.classList.toggle('unten', y < 260);
@@ -715,6 +679,9 @@ export function halleBauen(behaelter) {
       gebaut = schluessel;
       plan = umbauen(s);
       nachbau = true;
+      const { breite: W, tiefe: D } = plan;
+      leute = leuteBauen(plan.spiel === 'eingang' ? [-W / 2 - 8, -D / 2 - 6, W / 2 + 7, -D / 2 + GEHWEG - 0.2] : [-W / 2, -D / 2, W / 2, D / 2]);
+      umgebung = -1;
     }
     const n = eingang ? 1 : z.einheiten;
     while (automaten.length < n) {
@@ -722,6 +689,8 @@ export function halleBauen(behaelter) {
       const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : spieltischBauen(ort, plan.spiel, i, plan.breite / 2 - 1.7);
       automaten.push(a);
       bau.add(a.g);
+      const c = a.g.children.find((k) => k.userData.mensch); // Croupier oder Barkeeper
+      if (c) a.mitarbeiter = { g: c, gelenke: gelenkeVon(c), tisch: a };
     }
     while (automaten.length > n) {
       const a = automaten.pop();
@@ -757,7 +726,7 @@ export function halleBauen(behaelter) {
         g.position.set(-plan.breite / 2 - 1.2 + eintreiber.length * 1.5, 0, -plan.tiefe / 2 + 2.6 + (eintreiber.length % 2) * 0.7);
         g.rotation.y = Math.PI;
         bau.add(g);
-        eintreiber.push({ g, gelenke: gelenkeVon(g), phase: eintreiber.length * 2, bewaffnet: true });
+        eintreiber.push({ g, gelenke: gelenkeVon(g) });
       }
       while (eintreiber.length > soll) { // Rate bezahlt: einer geht den Gehweg hinunter
         const e = eintreiber.pop();
@@ -769,13 +738,22 @@ export function halleBauen(behaelter) {
     }
     anzahl(team, Math.min(personalplaetze.length, 5, Math.ceil(z.stufen.personal / 2)), (i) => {
       const art = plan.spiel === 'eingang' || plan.spiel === 'parkplatz' ? 'security' : i % 3 === 0 ? 'kasse' : 'croupier', [x, z, ry] = personalplaetze[i];
-      const g = figurVorlage(FIG_PERSONAL[art][i % FIG_PERSONAL[art].length]);
+      const g = figurHolen(FIG_PERSONAL[art][i % FIG_PERSONAL[art].length]);
       g.position.set(x, 0, z);
       g.rotation.y = ry;
-      personal[i] = { gelenke: gelenkeVon(g), phase: i * 1.7 };
+      personal[i] = { g, gelenke: gelenkeVon(g) };
       return g;
     });
     personal.length = team.children.length;
+    // Kam etwas dazu oder weg, lesen die Gehenden neu ab, was im Raum steht
+    let dinge = 0;
+    bau.traverseVisible(() => { dinge++; });
+    if (dinge !== umgebung) {
+      umgebung = dinge;
+      leute.einrichten(umgebungLesen(bau));
+      const dame = empfang?.children.find((k) => k.userData.mensch);
+      if (dame !== gastgeberin?.g) gastgeberin = dame ? { g: dame, gelenke: gelenkeVon(dame) } : null;
+    }
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);
@@ -820,10 +798,53 @@ export function halleBauen(behaelter) {
     eigeneRunde = { r, t: ruhig.matches ? 9 : 0, bild: 0 };
   }
 
+  // f.weg ist der Auftrag einer Figur. Wer ihn neu setzt (figurSchicken), schickt sie los, leer heisst angekommen. Den genauen Weg um alle anderen herum sucht gehen.js.
+  // Wer neu dazukommt (f.kommt), erscheint erst, wenn an seinem Anfang Platz ist. An der Drehtür (f.tuergang) steht still, wer auf ein freies Viertel wartet oder darin mitgeht.
+  const FEST = ['warten', 'drin'];
+  function wegAnmelden(f) {
+    f.ort ??= f.g.position;
+    f.tempo ??= GEHTEMPO * (f.g.userData.merkmale?.tempo ?? 1) * (0.94 + Math.random() * 0.12);
+    if (FEST.includes(f.tuergang)) {
+      if (f.unterwegs || !f.angemeldet) leute.anhalten(f);
+      f.angemeldet = f.weg;
+    } else if (f.weg === f.angemeldet) {
+      if (f.weg.length && !f.unterwegs) f.weg = f.angemeldet = [];
+    } else if (!f.weg.length) { // steht gleich dort, nach einem Umbau oder mit weniger Bewegung
+      f.angemeldet = f.weg;
+      leute.schicken(f, [f.ort], { gleich: true });
+    } else {
+      f.angemeldet = f.weg;
+      const anDerTuer = (p) => Math.hypot(p.x - tuer.x, p.z - tuer.z) < 0.1, weg = f.weg.map(({ x, z }) => ({ x, z })), erscheint = f.da === undefined && !!f.kommt;
+      // Rechtsverkehr in der Tür: Kommende und Gehende nebeneinander
+      if (anDerTuer(weg.at(-1))) weg.at(-1).z += RECHTS;
+      if (erscheint && anDerTuer(f.ort)) f.ort.z -= RECHTS;
+      // Kabinen und Eingangstüren sind für die Möbelsuche zu: dort zählt der vorgesehene Weg. Wer noch unterwegs ist, kommt erst einmal normal dorthin.
+      const durch = !f.sitz?.ruhig && !f.sitz?.tuer && !f.tuergang ? 0 : f.geht || f.tuergang ? Math.max(1, weg.length - (f.unterwegs ? 1 : 0)) : 1;
+      leute.schicken(f, weg, { erscheint, verschwindet: f.geht && !f.tuergang, tuer: durch });
+    }
+  }
+
+  // Setzt nur die Haltung (Beine, Arme, Wippen) und bewegt die Figur nicht. laeuft: true oder Meter pro Sekunde. f.bewaffnet: beide Arme halten die Waffe.
+  function gehbild(f, dt, laeuft) {
+    const spielt = f.automat && !f.unterwegs && !f.sitz?.ruhig, rolle = f.g?.userData.merkmale?.rolle;
+    haltung(f, dt, { laeuft: laeuft === true ? 1.2 : Number(laeuft) || 0, art: spielt ? 'spielen' : rolle === 'croupier' && !f.tisch ? 'personal' : rolle, zug: (f.automat ?? f.tisch)?.zug, ruhig: ruhig.matches });
+  }
+
   function figurBewegen(f, dt) {
-    const { g, gelenke: G } = f;
-    f.phase += dt;
-    let rest = (!G ? TEMPO * 1.7 * dt : f.geht || f.weg.length > 1 ? TEMPO * dt : TEMPO * 0.9 * dt) * (f.tempo ?? 1), laeuft = false;
+    const { g } = f;
+    if (!f.gelenke) return autoFahren(f, dt);
+    g.visible = f.da !== false;
+    if (f.tuergang === 'drin') return;
+    const soll = f.unterwegs ? f.richtung ?? g.rotation.y : f.blick ?? 0;
+    const unterschied = Math.atan2(Math.sin(soll - g.rotation.y), Math.cos(soll - g.rotation.y));
+    g.rotation.y += Math.max(-dt * 6.5, Math.min(dt * 6.5, unterschied * Math.min(1, dt * 9)));
+    f.dreh = g.rotation.y;
+    gehbild(f, dt, f.laeuft);
+  }
+
+  function autoFahren(f, dt) {
+    const { g } = f;
+    let rest = TEMPO * 1.7 * dt, laeuft = false;
     while (f.weg.length && rest > 0) {
       const ziel = f.weg[0], abstand = Math.hypot(ziel.x - g.position.x, ziel.z - g.position.z);
       if (abstand <= rest) { g.position.copy(ziel); f.weg.shift(); rest -= abstand; continue; }
@@ -837,23 +858,9 @@ export function halleBauen(behaelter) {
     const soll = laeuft ? f.richtung : f.blick ?? 0;
     const unterschied = Math.atan2(Math.sin(soll - g.rotation.y), Math.cos(soll - g.rotation.y));
     g.rotation.y += unterschied * Math.min(1, dt * 10);
-    if (G) gehbild(f, laeuft); // Autos haben keine Beine
   }
 
-  // Nur die Haltung: Beine, Arme und Körper beim Gehen, Stehen oder Spielen
-  function gehbild(f, laeuft) {
-    const G = f.gelenke;
-    const schwung = laeuft ? Math.sin(f.phase * 11) * 0.65 : 0;
-    G.beinL.rotation.x = schwung;
-    G.beinR.rotation.x = -schwung;
-    const spielt = f.automat && !laeuft && !f.sitz?.ruhig;
-    G.armL.rotation.x = f.bewaffnet ? 1.05 : spielt ? 0.75 : -schwung * 0.8;
-    G.armR.rotation.x = f.bewaffnet ? 0.8 : spielt ? 0.7 + f.automat.zug * 0.8 : schwung * 0.8;
-    G.kopf.rotation.y = laeuft || spielt ? 0 : Math.sin(f.phase * 0.6) * 0.5;
-    G.rumpf.position.y = 0.95 + (laeuft ? Math.abs(schwung) * 0.04 : Math.sin(f.phase * 2) * 0.01);
-  }
-
-  // Drehtür: Von jeder Seite tritt einer nach dem anderen vor, wartet auf ein freies Viertel und geht dann mit den Flügeln im Halbkreis mit.
+  // Drehtür: Von jeder Seite tritt einer nach dem anderen vor, wartet auf ein freies Viertel und geht dann mit den Flügeln im Halbkreis mit. Der Nächste rückt schon nach.
   // Winkel zählen von aussen über rechts nach innen, die Flügel stehen bei t.winkel plus Vielfachen von 90 Grad. Hinein geht es rechts, hinaus links.
   const VIERTEL = Math.PI / 2, normal = (w) => Math.atan2(Math.sin(w), Math.cos(w));
   function drehtuerenBewegen(dt) {
@@ -862,13 +869,19 @@ export function halleBauen(behaelter) {
       t.schlange = t.schlange.filter((f) => f.tuergang);
       t.raus = t.raus.filter((f) => f.tuergang);
       t.viertel = t.viertel.map((f) => (f?.tuergang ? f : null));
-      const dran = [t.schlange, t.raus].map((liste) => liste.find((f) => f.tuergang !== 'bereit') ?? liste.find((f) => !f.weg.length)); // wer noch auf dem Weg ist, kommt später dran
+      const dran = [t.schlange, t.raus].map((liste, innen) => {
+        const vor = (f, ...weg) => { f.tuergang = weg.length ? 'nach' : 'hin'; figurSchicken(f, ...(weg.length ? weg : f.sitz.ende)); return f; };
+        let vorne = liste.find((f) => f.tuergang === 'hin' || f.tuergang === 'warten'), zweiter = liste.find((f) => f.tuergang === 'nach');
+        if (!vorne && zweiter) { vorne = vor(zweiter); zweiter = null; }
+        const naechster = !zweiter && liste.find((f) => f.tuergang === 'bereit' && !f.weg.length); // wer noch auf dem Weg ist, kommt später dran
+        if (naechster && vorne) { const { x, z } = naechster.sitz.ende[0]; vor(naechster, new THREE.Vector3(x, 0, z + (innen ? -0.65 : 0.65))); } else if (naechster) vorne = vor(naechster);
+        return vorne;
+      });
       t.tempo += ((dran.some(Boolean) || t.viertel.some(Boolean) ? 1.9 : 0.35) - t.tempo) * Math.min(1, dt * 4);
       t.winkel += t.tempo * dt;
       t.kreuz.rotation.y = t.winkel;
       dran.forEach((f, innen) => { // innen: 0 kommt von aussen, 1 von innen
-        if (f?.tuergang === 'bereit') { f.tuergang = 'hin'; figurSchicken(f, ...f.sitz.ende); }
-        else if (f?.tuergang === 'hin' && !f.weg.length) { f.tuergang = 'warten'; f.blick = innen * Math.PI; }
+        if (f?.tuergang === 'hin' && !f.weg.length) { f.tuergang = 'warten'; f.blick = innen * Math.PI; }
         else if (f?.tuergang === 'warten') {
           const mitte = (k) => normal(t.winkel + VIERTEL * (k + 0.5) - innen * Math.PI); // Mitte des Viertels k, 0 = genau vor ihm
           const k = [0, 1, 2, 3].find((n) => !t.viertel[n] && mitte(n) > -0.3 && mitte(n) < 0.05); // kurz vorher, dann holt sie ihn beim Eintreten ein
@@ -886,7 +899,7 @@ export function halleBauen(behaelter) {
         const weiter = t.winkel - f.drehAb - f.drehVersatz, a = weiter + f.innen * Math.PI, weit = dt * 3.2, soll = weiter > 2.45 ? t.radius + 0.6 : t.radius * 0.56;
         if (weiter > 3) { // auf der anderen Seite angekommen, ab hier geht er selbst weiter
           t.viertel[k] = f.tuergang = null;
-          figurSchicken(f, ...(f.danach ?? [new THREE.Vector3(f.g.position.x, 0, t.z - t.radius - 2.2)]));
+          figurSchicken(f, ...(f.danach ?? [new THREE.Vector3(t.x + 1.1, 0, t.z - t.radius - 2.2)]));
           return;
         }
         f.drehRadius += Math.max(-weit, Math.min(weit, soll - f.drehRadius));
@@ -898,14 +911,15 @@ export function halleBauen(behaelter) {
   }
 
   // Wer nach Hause geht, kommt durch die Tür heraus und geht weg: Gäste nach links, VIPs nach rechts.
-  function hinausSchicken(f, spur, weg) {
+  function hinausSchicken(f, spur, weg, nr = 0) {
     const { tuer: t, x } = spur, z = plan.stellplaetze[0][1];
-    Object.assign(f, { geht: true, spur, sitz: { tuer: t } });
+    Object.assign(f, { geht: true, kommt: true, spur, sitz: { tuer: t } });
     f.g.rotation.y = Math.PI;
-    if (t.art === 'dreh') {
-      f.g.position.set(t.x, 0, z - t.radius - 2.2);
+    if (t.art === 'dreh') { // drinnen stellen sie sich links an, rechts kommen die anderen herein
+      f.g.position.set(t.x - 1.1, 0, z - t.radius - 2.9);
       Object.assign(f, { tuergang: 'bereit', danach: weg });
       f.sitz.ende = [new THREE.Vector3(t.x, 0, z - t.radius - 0.5)];
+      figurSchicken(f, new THREE.Vector3(t.x - 0.75 - (nr % 2) * 0.7, 0, z - t.radius - 1.3 - Math.floor(nr / 2) * 0.6));
       t.raus.push(f);
     } else {
       f.g.position.set(x, 0, z - 2.8);
@@ -920,12 +934,13 @@ export function halleBauen(behaelter) {
     const [person] = drinnen;
     const vip = person.vip && a.vipRaus, spur = vip || a.raus[rausNr % a.raus.length], z = plan.stellplaetze[0][1];
     if (auftritt && spur.tuer === auftritt.tuer) return; // solange der Diamant-VIP kommt oder geht, bleibt seine Tür für ihn frei
-    if ([...figuren.values()].some((f) => f.spur === spur && f.g.position.z < z + 2)) return; // einer nach dem anderen
+    if (spur.tuer.art === 'dreh' ? spur.tuer.raus.length > 2 : [...figuren.values()].some((f) => f.spur === spur && !f.da)) return; // einer nach dem anderen
+    if (figuren.size >= ANDRANG && person.id !== verfolgt) return;
     drinnen.shift();
-    const { id } = person, g = (person.vip ? vipBauen : gastBauen)(id), f = { g, gelenke: gelenkeVon(g), weg: [], phase: id, platz: null, automat: null, person };
+    const { id } = person, g = (person.vip ? vipBauen : gastBauen)(id), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, person };
     const p = (x, dz) => new THREE.Vector3(x, 0, z + dz), vorne = vip ? 6.9 : plan.tor.vorn + 2.2;
     figuren.set(`raus${rausNr++}`, f);
-    hinausSchicken(f, spur, [p(spur.x, vorne), p(vip ? plan.breite / 2 + 6 : -plan.breite / 2 - 7, vorne)]);
+    hinausSchicken(f, spur, [p(spur.x, vorne), p(vip ? plan.breite / 2 + 6 : -plan.breite / 2 - 7, vorne)], rausNr % 4);
   }
 
   function bewegen(dt) {
@@ -933,8 +948,12 @@ export function halleBauen(behaelter) {
     herauskommen();
     auftrittBewegen(dt);
     begleiterBewegen();
+    if (figuren.size) {
+      for (const f of figuren.values()) if (f.gelenke) wegAnmelden(f);
+      leute.schritt(dt);
+    }
     for (const [id, f] of figuren) {
-      if (f.tuergang === 'drin') { f.phase += dt; gehbild(f, true); } else figurBewegen(f, dt);
+      if (f.tuergang === 'drin') gehbild(f, dt, true); else figurBewegen(f, dt);
       if (f.geht && f.weg.length && f.sitz?.tuer?.fluegel && Math.abs(f.g.position.z - plan.stellplaetze[0][1]) < 3.3) f.sitz.tuer.oeffnen = 0.3; // offen, solange jemand in der Nähe hindurch will
       if (f.geht && !f.weg.length && !f.tuergang) {
         if (f.person?.id === verfolgt) mitgegangen = verfolgt;
@@ -942,12 +961,8 @@ export function halleBauen(behaelter) {
         figuren.delete(id);
       }
     }
-    for (const p of [...personal, ...eintreiber]) {
-      p.phase += dt;
-      if (p.bewaffnet) { p.gelenke.armL.rotation.x = 1.05; p.gelenke.armR.rotation.x = 0.8; }
-      p.gelenke.kopf.rotation.y = Math.sin(p.phase * 0.35) * 0.45;
-      p.gelenke.rumpf.position.y = 0.95 + Math.sin(p.phase * 2) * 0.01;
-    }
+    for (const p of [...personal, ...eintreiber, ...tuersteher]) gehbild(p, dt, 0);
+    for (const m of [gastgeberin, ...automaten.map((a) => a.mitarbeiter)]) if (m) gehbild(m, dt, 0);
     for (const a of eigener ? [...automaten, eigener] : automaten) {
       a.zug = Math.max(0, a.zug - dt * 2.4);
       if (a.dreht) a.dreht.rotation.y += dt * (0.6 + a.zug * 5);

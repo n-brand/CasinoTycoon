@@ -54,7 +54,7 @@ export const ZUFRIEDENHEIT = { einheit: 0.1, getraenke: { plus: 0.04, mehr: 0.00
 export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, rangAlle: 3, raenge: 5, jeRang: 1, sekundenBisBesuch: 60 };
 // Diamant-VIP: kommt im Schnitt einmal in so vielen gespielten Sekunden, immer gleich wahrscheinlich. Er setzt mal so viel wie ein normaler VIP, mehr also nur über die VIP-Betreuung.
 // anfahrt: Sekunden vom Ruf, bis die Limousine vorfährt. hinein: Sekunden danach, bis er spielt. hinaus: So lange dauert es am Ende, bis er abgeholt ist.
-export const DIA = { imSchnitt: 45 * 60, mal: 10, anfahrt: 5, hinein: 11, hinaus: 19 };
+export const DIA = { imSchnitt: 45 * 60, mal: 10, anfahrt: 5, hinein: 16, hinaus: 22 };
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };
 
