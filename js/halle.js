@@ -425,7 +425,8 @@ export function halleBauen(behaelter) {
         continue;
       }
       f.automat = null;
-      figurSchicken(f, ...(f.sitz?.ende ?? [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
+      // Am Eingang erst den Weg vor die Tür zu Ende gehen: Das Spiel ist oft schneller als die Figur, und die Abkürzung führte durch die Mauer.
+      figurSchicken(f, ...(f.sitz?.ende ? [...f.weg, ...f.sitz.ende] : [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
     }
   }
 
@@ -610,33 +611,35 @@ export function halleBauen(behaelter) {
       if (t.art !== 'dreh') continue;
       t.schlange = t.schlange.filter((f) => f.tuergang);
       t.viertel = t.viertel.map((f) => (f?.tuergang ? f : null));
-      const [dran] = t.schlange;
+      const dran = t.schlange.find((f) => f.tuergang !== 'bereit') ?? t.schlange.find((f) => !f.weg.length); // wer noch auf dem Weg ist, kommt später dran
       t.tempo += ((dran || t.viertel.some(Boolean) ? 1.9 : 0.35) - t.tempo) * Math.min(1, dt * 4);
       t.winkel += t.tempo * dt;
       t.kreuz.rotation.y = t.winkel;
       if (dran?.tuergang === 'bereit') { dran.tuergang = 'hin'; figurSchicken(dran, ...dran.sitz.ende); }
       else if (dran?.tuergang === 'hin' && !dran.weg.length) { dran.tuergang = 'warten'; dran.blick = 0; }
       else if (dran?.tuergang === 'warten') {
-        const mitte = (k) => (((t.winkel + VIERTEL * (k + 0.5)) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); // Mitte des Viertels k
-        const k = [0, 1, 2, 3].find((n) => !t.viertel[n] && mitte(n) < 0.3);
+        const mitte = (k) => { const w = t.winkel + VIERTEL * (k + 0.5); return Math.atan2(Math.sin(w), Math.cos(w)); }; // Mitte des Viertels k, 0 = genau vorne
+        const k = [0, 1, 2, 3].find((n) => !t.viertel[n] && mitte(n) > -0.3 && mitte(n) < 0.05); // kurz bevor sie vorne ist, dann holt sie ihn beim Eintreten ein
         if (k !== undefined) {
-          t.schlange.shift();
+          const dx = dran.g.position.x - t.x, dz = dran.g.position.z - t.z;
+          t.schlange = t.schlange.filter((f) => f !== dran);
           t.viertel[k] = dran;
-          dran.tuergang = 'drin';
-          dran.drehAb = t.winkel - mitte(k);
-          dran.drehRadius = Math.hypot(dran.g.position.x - t.x, dran.g.position.z - t.z);
+          Object.assign(dran, { tuergang: 'drin', drehAb: t.winkel - mitte(k), drehRadius: Math.hypot(dx, dz), drehVersatz: mitte(k) - Math.atan2(dx, dz) }); // versatz: so weit neben der Mitte des Viertels tritt er ein
         }
       }
       t.viertel.forEach((f, k) => {
         if (!f) return;
-        const a = t.winkel - f.drehAb, raus = a > 2.45;
-        f.drehRadius += ((raus ? t.radius + 0.6 : t.radius * 0.56) - f.drehRadius) * Math.min(1, dt * 7);
+        f.drehVersatz *= Math.max(0, 1 - dt * 5);
+        const a = t.winkel - f.drehAb - f.drehVersatz, weit = dt * 3.2, soll = a > 2.45 ? t.radius + 0.6 : t.radius * 0.56;
+        if (a > 3) { // hinten angekommen, ab hier geht er selbst weiter
+          t.viertel[k] = f.tuergang = null;
+          figurSchicken(f, new THREE.Vector3(f.g.position.x, 0, t.z - t.radius - 2.2));
+          return;
+        }
+        f.drehRadius += Math.max(-weit, Math.min(weit, soll - f.drehRadius));
         f.g.position.set(t.x + Math.sin(a) * f.drehRadius, 0, t.z + Math.cos(a) * f.drehRadius);
-        const soll = Math.atan2(-Math.cos(a), Math.sin(a)), unterschied = Math.atan2(Math.sin(soll - f.g.rotation.y), Math.cos(soll - f.g.rotation.y));
-        f.g.rotation.y += unterschied * Math.min(1, dt * 10);
-        if (a < 3) return;
-        t.viertel[k] = f.tuergang = null;
-        figurSchicken(f, new THREE.Vector3(f.g.position.x, 0, t.z - t.radius - 2.2));
+        const blick = Math.atan2(-Math.cos(a), Math.sin(a)), drehen = Math.atan2(Math.sin(blick - f.g.rotation.y), Math.cos(blick - f.g.rotation.y));
+        f.g.rotation.y += drehen * Math.min(1, dt * 10);
       });
     }
   }
