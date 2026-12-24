@@ -46,8 +46,18 @@ export function gewinnKlang(gewinn, einsatz) {
   return faktor < 200 ? 'gewinnGross' : 'gewinnHaupt';
 }
 
+let pause = false; // in der Pause bleibt es still, auch wenn man klickt
+function stilleSetzen() {
+  if (!kontext) return;
+  if (document.hidden || pause) kontext.suspend(); else kontext.resume();
+}
+export function tonPause(ja) {
+  pause = ja;
+  stilleSetzen();
+}
+
 function starten() {
-  if (kontext) { if (kontext.state === 'suspended' && !document.hidden) kontext.resume(); return; }
+  if (kontext) { if (kontext.state === 'suspended') stilleSetzen(); return; }
   try { kontext = new AudioContext(); } catch { return; }
   regler = { gesamt: kontext.createGain(), musik: kontext.createGain(), effekte: kontext.createGain() };
   for (const r of Object.values(regler)) r.gain.value = 0;
@@ -66,10 +76,7 @@ function starten() {
 }
 if (typeof window !== 'undefined') {
   for (const art of ['click', 'keydown']) window.addEventListener(art, starten, { capture: true });
-  document.addEventListener('visibilitychange', () => {
-    if (!kontext) return;
-    if (document.hidden) kontext.suspend(); else kontext.resume();
-  });
+  document.addEventListener('visibilitychange', stilleSetzen);
 }
 
 // ---- Bausteine ----

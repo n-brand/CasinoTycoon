@@ -36,12 +36,12 @@ const ALLE_ZIMMER = [
   { id: 'roulette', name: 'Roulette', art: 'spiel', spiel: 'roulette', einheit: 'Roulette-Tisch', mehrzahl: 'Roulette-Tische', artikel: 'einen',
     preis: 12e3, einsatz: 600, dauer: 4, sitze: 4, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
   { id: 'crash', name: 'Crash', art: 'spiel', spiel: 'crash', einheit: 'Crash-Automat', mehrzahl: 'Crash-Automaten', artikel: 'einen',
-    preis: 100e6, einsatz: 5e6, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
+    preis: 150e6, einsatz: 5e6, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
   { id: 'parkplatz', aus: true, name: 'Parkplatz', art: 'verkauf', spiel: 'parkplatz', einheit: 'Parkreihe', mehrzahl: 'Parkreihen', artikel: 'eine',
     preis: 5e9, einsatz: 250e6, dauer: 20, runden: 1, sitze: 3, plaetze: [2, 4, 6], angebot: ['Kleinwagen', 'Limousine', 'Geländewagen', 'Taxi'],
     stufen: { einsatz: 'Parkgebühr', werbung: 'Wegweiser', personal: 'Schranke' } },
   { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', selbst: false, einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
-    preis: 50e12, einsatz: 150e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
+    preis: 200e12, einsatz: 150e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
 ];
 export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus);
 export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele sind am Anfang offen
@@ -50,7 +50,8 @@ export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele si
 // Toiletten: Kundenzufriedenheit. So viel mehr setzen Gäste in den Spielzimmern, das Trinkgeld an der Bar ist trinkgeld-mal so viel.
 export const ZUFRIEDENHEIT = { einheit: 0.1, getraenke: { plus: 0.04, mehr: 0.004 }, personal: { plus: 0.03, mehr: 0.003 }, trinkgeld: 2, sekundenBisBesuch: 90 };
 // Eingang: Anteil der VIPs unter den Gästen, einheit = je Grösse des Eingangs. VIPs setzen in den Spielzimmern einsatzMal so viel.
-export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, sekundenBisBesuch: 60 };
+// Der eigene VIP-Eingang kommt mit der VIP-Betreuung und wird alle rangAlle Stufen ausgebaut, höchstens raenge-mal. Jeder Ausbau erhöht einsatzMal um jeRang.
+export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, rangAlle: 3, raenge: 5, jeRang: 1, sekundenBisBesuch: 60 };
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };
 

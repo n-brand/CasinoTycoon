@@ -370,6 +370,31 @@ test('Eingang bringt VIPs', () => {
   assert.ok(sp.einnahmeJeRunde(s, 0) > jeRunde * 1.3);
 });
 
+test('VIPs setzen mit jedem Ausbau des VIP-Eingangs mehr', () => {
+  const s = sp.neuerSpielstand(), stufen = s.zimmer[sp.nummer('eingang')].stufen, bei = (n) => { stufen.getraenke = n; return [sp.vipRang(s), sp.vipFaktor(s)]; };
+  assert.deepEqual([0, 2, 3, 6, 9, 12, 15].map(bei), [[0, 5], [0, 5], [1, 6], [2, 7], [3, 8], [4, 9], [5, 10]]);
+  s.zimmer[0].einheiten = 1;
+  s.zimmer[0].gaeste = [{ id: 1, platz: 0, uhr: 99, bilanz: 0, vip: true }];
+  const [runde] = sp.schritt(s, 0.1, zufall(3)).filter((e) => e.art === 'runde' && e.zimmer === 0);
+  nah(runde.einsatz / sp.einsatz(s, 0), 10, 1e-9, 'Einsatz eines VIPs bei Stufe 15');
+});
+
+test('Am Eingang sieht man die VIPs ankommen, gezählt werden sie nur in den Spielzimmern', () => {
+  const s = sp.neuerSpielstand(), ein = sp.nummer('eingang'), rng = zufall(14), gesehen = new Set();
+  s.zimmer[ein].stufen.getraenke = 15;
+  s.zimmer[ein].einheiten = 6;
+  Object.assign(s.zimmer[0], { einheiten: 14, groesse: 5 });
+  let vipsImSpiel = 0;
+  const kennt = new Set();
+  for (let k = 0; k < 6000; k++) {
+    sp.schritt(s, 0.1, rng);
+    for (const g of s.zimmer[ein].gaeste) if (g.vip) gesehen.add(g.id);
+    for (const g of s.zimmer[0].gaeste) if (g.vip && !kennt.has(g.id)) { kennt.add(g.id); vipsImSpiel++; }
+  }
+  assert.ok(gesehen.size > 20, `VIPs am Eingang: ${gesehen.size}`);
+  assert.equal(s.statistik.vips, vipsImSpiel);
+});
+
 test('Eingang: jeder Kauf vergrössert den einen Eingang, ein zweites Vergrössern gibt es nicht', () => {
   const s = sp.neuerSpielstand(), ein = sp.nummer('eingang');
   s.kasse = 1e30;

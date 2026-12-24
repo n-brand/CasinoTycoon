@@ -165,7 +165,16 @@
     <h3>Cheats: Geld zum Testen</h3>
     <div class="cheats" id="cheats"></div>
     <p class="hinweis">Das Geld kommt sofort in die Kasse. Die Statistik führt es getrennt, deine Einnahmen und Quoten bleiben echt.</p>
-    <div class="knoepfe"><button id="einstellungenZu" class="haupt" type="button">Fertig</button></div>
+    <div class="knoepfe"><button id="pauseKnopf" class="klein" type="button">Pause</button><button id="einstellungenZu" class="haupt" type="button">Fertig</button></div>
+  </dialog>
+
+  <!-- Escape: Spiel, 3D-Bild und Ton stehen still, es läuft nichts im Hintergrund -->
+  <dialog id="pause" aria-labelledby="pauseTitel">
+    <h2 id="pauseTitel">Pause</h2>
+    <p id="pauseInfo"></p>
+    <button id="pauseWeiter" class="haupt gross" type="button">Weiterspielen</button>
+    <button id="pauseEinstellungen" class="klein" type="button">Einstellungen</button>
+    <p class="hinweis">Uhr, Gäste, Einnahmen und Musik stehen still. Mit Escape geht es weiter.</p>
   </dialog>
 
   <dialog id="fenster">

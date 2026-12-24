@@ -13,7 +13,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/speicher.js`: localStorage. Ändert sich die Form des Spielstands unverträglich, `VERSION` in `spiel.js` erhöhen und alte Stände umwandeln.
 - `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. Anzeigen liegen in den Ecken über der Halle, dazu höchstens ein offenes Fenster (`fenster-...` in `index.html`). `js/main.js` verbindet alles und wählt die Raumansicht.
 - `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`. In 3D pendelt die Kamera von allein (`PENDEL`), drehen kann man sie nicht. Welche Deko ab welcher Stufe dazukommt, steht in `DEKO`, die Modelle in `DEKOTEILE` (`js/teile/einrichtung.js`).
-- Der Eingang ist die einzige Ansicht von aussen (`aussenBauen`): Fassade, Gehweg, Strasse, durch die Türen sieht man die Eingangshalle. Es gibt nur einen Eingang, `einheiten` ist seine Grösse. Den Aufbau je Grösse bestimmt `PORTALE` in `js/teile/einrichtung.js`: Schiebetüren, neben denen festes Glas so breit wie ein Flügel steht, ab Grösse 5 Drehtüren (`drehtuerenBewegen` in `halle.js`). Je offene Schuldenrate steht dort ein Geldeintreiber. Security und VIP-Bereich erscheinen erst mit dem Ausbau.
+- Der Eingang ist die einzige Ansicht von aussen (`aussenBauen`): Fassade, Gehweg, Strasse, durch die Türen sieht man die Eingangshalle. Es gibt nur einen Eingang, `einheiten` ist seine Grösse. Den Aufbau je Grösse bestimmt `PORTALE` in `js/teile/einrichtung.js`: Schiebetüren, neben denen festes Glas so breit wie ein Flügel steht, ab Grösse 5 Drehtüren (`drehtuerenBewegen` in `halle.js`). Rechts daneben steht ab Stufe 3 der VIP-Betreuung ein eigener VIP-Eingang, der alle 3 Stufen ausgebaut wird (`vipRang` in `spiel.js`, `vipEingangBauen`). Jeder Ausbau lässt VIPs mehr setzen (`vipFaktor`). Je offene Schuldenrate steht dort ein Geldeintreiber. Security und VIP-Bereich erscheinen erst mit dem Ausbau.
 - `js/teile/`: Modelle aus oder nach Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
 - `js/ton.js`: alle Klänge und Lautstärken. Per Web Audio erzeugt, keine Dateien. Start erst nach dem ersten Klick, im Hintergrund-Tab still.
 - `js/musik.js`: ruhige Hintergrundmusik. `STUECKE` enthält eigene Akkordfolgen, `stueckSchreiben` macht daraus jedes Mal eine etwas andere Fassung. Keine fremden Melodien nachbauen. `js/klavier.js`: Klavierton, Kopie aus SoundtracksCreatedwithAI.
@@ -25,6 +25,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 ## Regeln
 
 - Die Seite scrollt nie. Nur Erfolge und Meldungen dürfen in ihrem Fenster scrollen, alle anderen Fenster müssen ab 1366 × 730 auch bei vollem Ausbau ganz hineinpassen. Auf dem Handy scrollen Fenster.
+- Escape schliesst ein offenes Fenster, sonst kommt die Pause. In der Pause läuft nichts: kein Takt, kein 3D-Bild, kein Ton. Die Zeit zählt nicht.
 - Geld wird überall pro Minute angezeigt, nie pro Sekunde, und nur alle paar Sekunden neu gerechnet (`ruhigerWert`).
 - Nur Spielgeld: keine Zahlungen, echten Gewinne oder Werbung.
 - Keine Tricks: keine gestellten Beinahe-Gewinne, versteckten Quoten, künstlicher Zeitdruck oder Strafen fürs Aufhören. Angezeigte Chancen müssen zu `automat.js` passen.
@@ -36,7 +37,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
 - Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).
 - Von Anfang an offen sind Automaten, Bar und alle Zimmer ohne Einnahmen. Die Bar soll das Haus beleben und bringt anfangs nur wenig, darum ist ihr Ausbau vergleichsweise teuer (`wert`). Von den gesperrten wird nur das nächste gezeigt.
-- Zielzeiten für gutes Spiel: Blackjack ungefähr 6, Roulette 16, Crash 26 und Poker 33 Minuten, gemütlich etwa doppelt bis dreimal so lange (`npm run simulation`, ein Test prüft es).
+- Zielzeiten für gutes Spiel: Blackjack ungefähr 6, Roulette 16, Crash 25 und Poker 33 Minuten, gemütlich etwa doppelt bis dreimal so lange (`npm run simulation`, ein Test prüft es).
 - Einsätze rechnen in ganzen Dollar, nur Zimmer mit Grundpreis unter 10 $ (Bar) auf den Cent. Die Rundung bestimmt das Tempo mit, nie ohne Simulation ändern.
 - Ein Spieltag dauert 10 gespielte Minuten (`TAG`). Die Uhr ist nur Anzeige und schliesst um Mitternacht die Tagesbilanz für „Gestern“ ab, sie verändert nichts am Spiel.
 - Ausbau soll man in 3D sehen, aber nicht jede Stufe. Bestehende Bilder aus `js/symbole.js` bleiben, neue Knopfbilder sind einfache Striche (`LINIE` in `anzeige.js`).

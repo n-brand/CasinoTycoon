@@ -2,7 +2,7 @@
 import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
-import { ton, tonAn, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
+import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
 import { RATEN, RIVALE, OFFLINE, ZIMMER } from './balance.js';
 import { raum2dBauen } from './raum2d.js';
 import { zahl } from './zahlen.js';
@@ -124,11 +124,24 @@ anzeige.aufbauen({
   },
   tonprobe: () => ton('kauf'),
   einstellungenOeffnen: () => anzeige.speicherZeigen(sichern()),
+  pause: pausieren,
 }, raumBauen);
 
 function offline(sekunden) {
   const betrag = sp.offlineGutschreiben(stand, sekunden);
   if (betrag > 0) anzeige.melden(`Willkommen zurück. Während du weg warst, kamen ${anzeige.geld(betrag)} in die Kasse (höchstens ${OFFLINE.maxSekunden / 60} Minuten zählen).`);
+}
+
+// In der Pause läuft kein Takt, kein 3D-Bild und kein Ton. Die Zeit der Pause zählt nicht, auch nicht als Abwesenheit.
+function pausieren(ja) {
+  clearInterval(uhrwerk);
+  clearInterval(sicherung);
+  tonPause(ja);
+  anzeige.anhalten(ja);
+  if (ja) return sichern();
+  letzteZeit = Date.now();
+  uhrwerk = setInterval(takt, 100);
+  sicherung = setInterval(sichern, 10_000);
 }
 
 // Meilensteine höchstens einmal pro Sekunde prüfen
@@ -186,8 +199,7 @@ else anzeige.fragen({
   ja: 'Aufschließen',
 });
 zeichnen();
-setInterval(takt, 100);
-setInterval(sichern, 10_000);
+let uhrwerk = setInterval(takt, 100), sicherung = setInterval(sichern, 10_000);
 addEventListener('pagehide', sichern);
 document.addEventListener('visibilitychange', () => { if (document.hidden) sichern(); });
 

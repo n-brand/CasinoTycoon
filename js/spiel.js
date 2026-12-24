@@ -82,6 +82,8 @@ const ausAktionen = (s, was) => AKTIONEN.reduce((plus, a) => plus + (s.aktionen[
 export const zufriedenheit = (s) => summe(s, WC) + ausAktionen(s, 'zufriedenheit');
 export const trinkgeld = (s) => zufriedenheit(s) * ZUFRIEDENHEIT.trinkgeld; // Anteil vom Getränkepreis
 export const vipAnteil = (s) => summe(s, EINGANG);
+export const vipRang = (s, stufe = s.zimmer[EINGANG].stufen.getraenke) => Math.min(VIP.raenge, Math.floor(stufe / VIP.rangAlle)); // Ausbau des VIP-Eingangs, 0 = noch keiner
+export const vipFaktor = (s, stufe) => VIP.einsatzMal + VIP.jeRang * vipRang(s, stufe); // so viel mal mehr setzt ein VIP
 export const mehrGaeste = (s) => summe(s, PARK);
 const plaetzeImHaus = (s) => s.zimmer.reduce((plus, _, i) => plus + (ZIMMER[i].art === 'service' || i === PARK ? 0 : sitze(s, i)), 0);
 
@@ -106,7 +108,7 @@ export const gaesteProSekunde = (s, i) => (ZIMMER[i].art === 'service'
   : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + ausAktionen(s, 'gaeste')) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
 
 export const einnahmeJeRunde = (s, i) => einsatz(s, i) * (istSpiel(i)
-  ? s.zimmer[i].hausvorteil * (1 + vipAnteil(s) * (VIP.einsatzMal - 1)) : ZIMMER[i].trinkgeld ? 1 + trinkgeld(s) : 1);
+  ? s.zimmer[i].hausvorteil * (1 + vipAnteil(s) * (vipFaktor(s) - 1)) : ZIMMER[i].trinkgeld ? 1 + trinkgeld(s) : 1);
 
 export function erwarteteEinnahmen(s, i) {
   if (i === undefined) return s.zimmer.reduce((summe, _, k) => summe + erwarteteEinnahmen(s, k), 0);
@@ -305,8 +307,8 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
   const z = s.zimmer[i], spiel = SPIELE[ZIMMER[i].spiel], { art, angebot } = ZIMMER[i];
   if (rng() < gaesteProSekunde(s, i) * dt) {
     if (z.gaeste.filter((g) => g.platz < 0).length < GAESTE.maxWartend) {
-      const vip = art === 'spiel' && rng() < vipAnteil(s);
-      if (vip) s.statistik.vips += 1;
+      const vip = (art === 'spiel' || i === EINGANG) && rng() < vipAnteil(s); // am Eingang nur fürs Bild, dort setzt niemand etwas
+      if (vip && art === 'spiel') s.statistik.vips += 1;
       z.gaeste.push({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip });
       s.statistik.besucher += 1;
       if (art !== 'service') s.tag.gaeste += 1; // am Eingang und auf der Toilette sind es dieselben Gäste
@@ -330,7 +332,7 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
     }
     if (g.uhr < dauer) return true;
     g.uhr -= dauer;
-    const betrag = g.vip ? grundbetrag * VIP.einsatzMal : grundbetrag;
+    const betrag = g.vip ? grundbetrag * vipFaktor(s) : grundbetrag;
     let ergebnis, gewinn = 0, einnahme = 0;
     if (art === 'spiel') {
       ergebnis = spiel.ziehen(z.hausvorteil, rng);

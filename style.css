@@ -179,6 +179,7 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-
 dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 22px; border: 0; border-radius: 12px; background: var(--papier); color: #2b2418; }
 dialog::backdrop { background: #06120fcc; } dialog h2 { font-size: 1.5rem; margin-bottom: 8px; } dialog h3 { margin-top: 18px; }
 dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; } dialog .klein { border-color: #9c8a63; } dialog .hinweis { color: #6b5a3a; } dialog :focus-visible { outline-color: #2b2418; }
+#pause { width: min(380px, calc(100vw - 32px)); text-align: center; } #pause button { width: 100%; margin-top: 12px; } #pause .hinweis { margin-top: 14px; }
 .schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; } .schalter input { width: 22px; height: 22px; accent-color: #9a6410; }
 .laut { display: grid; grid-template-columns: 7rem 1fr 3.4rem; align-items: center; gap: 10px; } .laut input { accent-color: #9a6410; } .laut output { text-align: right; }
 #speicherInfo { margin-bottom: 10px; font-size: .92rem; }

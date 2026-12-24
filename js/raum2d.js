@@ -28,6 +28,7 @@ export function raum2dBauen(behaelter) {
     atmosphaere: false,
     eigenerAutomat() {},
     eigeneRunde() {},
+    anhalten() {},
     zeichnen(s) {
       const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);
       if (raum !== s.aktuell) {

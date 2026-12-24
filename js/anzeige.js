@@ -47,7 +47,7 @@ const SPIELHINWEIS = {
 
 const VORTEIL = {
   bar: 'Gäste kaufen Getränke. ',
-  eingang: `Zieht VIPs an, die ${VIP.einsatzMal}-mal so viel setzen. `,
+  eingang: 'Zieht VIPs an, die viel mehr setzen. ',
   toiletten: 'Erhöht die Kundenzufriedenheit: höhere Einsätze und Trinkgeld. ',
   parkplatz: 'Gäste zahlen Parkgebühr, und in alle Zimmer kommen mehr Gäste. ',
 };
@@ -109,6 +109,12 @@ function fensterOeffnen(id, knopf) {
   if (id === 'meldungen') { ungelesen = 0; meldungenZeichnen(); }
   el.focus({ preventScroll: true });
 }
+function pauseOeffnen() {
+  fensterSchliessen(false);
+  aktion.pause(true);
+  setzen($('pauseInfo'), `Tag ${sp.spieltag(stand)}, ${uhrText(stand)} Uhr. Kasse: ${geld(Math.max(0, stand.kasse))}. Dein Spielstand ist gespeichert.`);
+  $('pause').showModal();
+}
 function verwaltenOeffnen(nur, knopf) {
   nurZimmer = nur;
   verwaltet = stand.aktuell; // das Büro beginnt mit dem Zimmer, in dem man steht
@@ -151,7 +157,7 @@ function karteBauen(eltern) {
   function infoZeichnen(s, i) {
     const art = { eingang: 'eingang', parkplatz: 'parkplatz' }[ZIMMER[i].id] ?? 'toiletten', nr = sp.nummer(art);
     const [titel, wert, zeilen, rat] = {
-      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${VIP.einsatzMal}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (VIP.einsatzMal - 1))]], 'Grösse, VIP-Betreuung und Security zählen zusammen.'],
+      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], 'Grösse, VIP-Betreuung und Security zählen zusammen.'],
       parkplatz: () => ['Mehr Gäste im ganzen Haus', sp.mehrGaeste(s), [['Parkgebühr je Auto', geld(sp.einsatz(s, nr))], ['Autos gleichzeitig', zahl(sp.sitze(s, nr))]], 'Jede Parkreihe bringt mehr Gäste in alle anderen Zimmer.'],
       toiletten: () => ['Kundenzufriedenheit', sp.zufriedenheit(s), [['Einsätze in Spielzimmern', pz(sp.zufriedenheit(s))], ['Trinkgeld an der Bar', pz(sp.trinkgeld(s))]], 'Kabinen, Ausstattung und Reinigung der Toiletten zählen zusammen.'],
     }[art]();
@@ -187,7 +193,15 @@ export function aufbauen(aktionen, raumBauen) {
   $('ausbauenKnopf').addEventListener('click', () => verwaltenOeffnen(true, $('ausbauenKnopf')));
   document.querySelectorAll('.schliesser').forEach((k) => { k.innerHTML = linie('kreuz'); k.addEventListener('click', () => fensterSchliessen()); });
   $('abdunkeln').addEventListener('click', () => fensterSchliessen());
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && offen && !document.querySelector('dialog[open]')) fensterSchliessen(); });
+  addEventListener('keydown', (e) => { // Escape schliesst erst das Fenster, dann kommt die Pause
+    if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog[open]')) return;
+    e.preventDefault(); // sonst schlösse derselbe Tastendruck die Pause gleich wieder
+    if (offen) fensterSchliessen(); else pauseOeffnen();
+  });
+  $('pause').addEventListener('close', () => aktionen.pause(false));
+  $('pauseWeiter').addEventListener('click', () => $('pause').close());
+  $('pauseEinstellungen').addEventListener('click', () => $('einstellungenKnopf').click());
+  $('pauseKnopf').addEventListener('click', () => { $('einstellungen').close(); if (!$('pause').open) pauseOeffnen(); });
   addEventListener('pointerdown', (e) => { // kleine Fenster gehen zu, wenn man daneben klickt
     if ((offen === 'info' || offen === 'meldungen') && !e.target.closest(`#fenster-${offen}`) && !oeffner.contains(e.target)) fensterSchliessen(false);
   });
@@ -282,6 +296,7 @@ export const speicherZeigen = (geklappt) => setzen($('speicherInfo'), geklappt
   ? 'Wird automatisch in diesem Browser gespeichert, alle 10 Sekunden und nach jedem Kauf. Die Lautstärken auch.'
   : 'Dieser Browser erlaubt gerade kein Speichern, zum Beispiel im privaten Modus. Dein Fortschritt geht beim Schließen verloren.');
 export const hatAtmosphaere = () => raum.atmosphaere;
+export const anhalten = (ja) => raum.anhalten(ja);
 
 // ---- Anzeigen über der Halle ----
 const uhrText = (s) => { const { stunde, minute } = sp.uhrzeit(s); return `${String(stunde).padStart(2, '0')}:${String(minute - (minute % 10)).padStart(2, '0')}`; };
@@ -418,7 +433,7 @@ const ZWECK = {
   spiel: { einheit: 'Mehr Gäste können gleichzeitig spielen', einsatz: 'Gäste setzen pro Runde mehr Geld', werbung: 'Lockt mehr Gäste in dieses Zimmer', getraenke: 'Gäste bleiben länger und spielen mehr', personal: 'Runden laufen schneller' },
   bar: { einheit: 'Mehr Gäste können gleichzeitig trinken', einsatz: 'Getränke kosten mehr', werbung: 'Lockt mehr Gäste an die Bar', getraenke: 'Gäste bleiben länger und trinken mehr', personal: 'Getränke kommen schneller' },
   parkplatz: { einheit: 'Mehr Autos, und mehr Gäste im ganzen Haus', einsatz: 'Parken kostet mehr', werbung: 'Lockt mehr Autos an', personal: 'Autos fahren schneller ein und aus, du verdienst öfter' },
-  eingang: { einheit: 'Ein grösserer Eingang zieht mehr VIPs an', getraenke: 'Roter Teppich und Gästeliste ziehen mehr VIPs an', personal: 'Wachleute und Metalldetektoren ziehen mehr VIPs an' },
+  eingang: { einheit: 'Ein grösserer Eingang zieht mehr VIPs an', getraenke: 'Roter Teppich, ab Stufe 3 ein eigener VIP-Eingang', personal: 'Wachleute und Metalldetektoren ziehen mehr VIPs an' },
   toiletten: { einheit: 'Erhöht die Kundenzufriedenheit', getraenke: 'Erhöht die Kundenzufriedenheit', personal: 'Erhöht die Kundenzufriedenheit' },
 };
 function ausbauText(s, i, id, anzahl) {
@@ -428,7 +443,8 @@ function ausbauText(s, i, id, anzahl) {
   const zweck = id === 'vergroessern' ? `Macht Platz für mehr ${d.mehrzahl}` : (ZWECK[d.id] ?? ZWECK.spiel)[id];
   const beitrag = { toiletten: 'Kundenzufriedenheit', eingang: 'VIP-Gäste', parkplatz: 'Gäste im ganzen Haus' }[d.id];
   if (id === 'vergroessern') return [zweck, wert(`Platz für ${d.mehrzahl}`, (n) => d.plaetze[n])];
-  if (sp.beitrag(i, id, 1)) return [zweck, wert(beitrag, (n) => genau(sp.beitrag(i, id, n)))];
+  const vip = d.id === 'eingang' && id === 'getraenke' && sp.vipFaktor(s, neu) > sp.vipFaktor(s, alt) ? `, sie setzen ${sp.vipFaktor(s, neu)}-mal so viel` : '';
+  if (sp.beitrag(i, id, 1)) return [zweck, wert(beitrag, (n) => genau(sp.beitrag(i, id, n))) + vip];
   if (id === 'einheit') return [zweck, wert('Gäste gleichzeitig', (n) => zahl(n * d.sitze))];
   if (id === 'einsatz') {
     const sprung = Math.floor(neu / AUSBAU.einsatz.sprungAlle) > Math.floor(alt / AUSBAU.einsatz.sprungAlle);
@@ -460,6 +476,7 @@ function ausbauZeichnen(s, i) {
     } else setzen(zeile.geld, '');
     if (sperre === 'max') stufe = ''; // „Max.“ steht schon auf dem Knopf
     else if (sperre === 'platz') stufe += ', erst vergrössern';
+    else if (d.id === 'eingang' && id === 'getraenke' && sp.vipRang(s) < VIP.raenge) stufe += `, VIP-Eingang ${sp.vipRang(s) ? 'wächst' : 'kommt'} ab ${(sp.vipRang(s) + 1) * VIP.rangAlle}`;
     else if (id === 'einsatz') stufe += `, doppelt ab ${(Math.floor(z.stufen.einsatz / AUSBAU.einsatz.sprungAlle) + 1) * AUSBAU.einsatz.sprungAlle}`;
     setzen(zeile.stufe, stufe);
     setzen(zeile.knopf, sperre === 'max' ? 'Max.' : sperre ? 'Voll' : `${stufen && a.anzahl > 1 ? `${a.anzahl}× ` : ''}${geld(a.preis)}`);

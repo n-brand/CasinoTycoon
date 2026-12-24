@@ -265,6 +265,85 @@ export function portalBauen(n) {
     return { ...f, fluegel, offen: 0, oeffnen: 0 };
   }) };
 }
+// ---- VIP-Eingang rechts vom Portal, fünf Ausbauten: Tür, Türsteher und Laternen, Säulen, Limousine, Scheinwerfer ----
+const SCHWARZ = 0x17131d, VIOLETT = 0x4d2272;
+export const vipMass = (rang) => ({ rang, breite: [1.5, 1.7, 1.9, 1.9, 2.1][rang - 1], hoch: [2.6, 2.7, 2.85, 2.85, 3][rang - 1] });
+const STRAHL = new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+const vipVorlagen = {};
+export function vipEingangBauen(rang) {
+  const { breite, hoch } = vipMass(rang), tief = 1.25 + rang * 0.1, r = breite / 2 + 0.5, w = breite / 2 - 0.01;
+  vipVorlagen[rang] ??= (() => {
+    const g = new THREE.Group(), tuer = new THREE.Group();
+    for (const s of [-1, 1]) {
+      kiste(g, 0.34, hoch + 0.3, 0.3, SCHWARZ, s * (breite / 2 + 0.17), (hoch + 0.3) / 2, 0.03);
+      kiste(g, 0.05, hoch + 0.3, 0.34, GOLD, s * (breite / 2 + 0.025), (hoch + 0.3) / 2, 0.03);
+    }
+    kiste(g, breite + 0.7, 0.32, 0.34, SCHWARZ, 0, hoch + 0.16, 0.03);
+    kiste(g, breite, 0.03, 0.3, GOLD, 0, 0.0, 0);
+    // Gewölbtes Vordach mit goldenem Rand und Schild
+    const dach = new THREE.Mesh(new THREE.CylinderGeometry(r, r, tief, 32, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).scale(1, 0.62, 1), M(VIOLETT));
+    dach.position.set(0, hoch + 0.42, tief / 2);
+    const rand = new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 8, 36, Math.PI).scale(1, 0.62, 1), M(GOLD));
+    rand.position.set(0, hoch + 0.42, tief + 0.01);
+    g.add(dach, rand);
+    kiste(g, r * 2 + 0.06, 0.07, tief + 0.05, GOLD, 0, hoch + 0.4, tief / 2);
+    const schild = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.52), new THREE.MeshBasicMaterial({ map: canvasTex(320, 132, (c, b, h) => {
+      c.fillStyle = '#4d2272'; c.fillRect(0, 0, b, h);
+      c.font = 'bold 104px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowColor = '#ffb040'; c.shadowBlur = 14; c.fillStyle = '#ffe3a0'; c.fillText('VIP', b / 2, h / 2 + 6);
+    }) }));
+    schild.position.set(0, hoch + 0.42 + r * 0.26, tief + 0.03);
+    g.add(schild);
+    if (rang > 1) for (const s of [-1, 1]) { kiste(g, 0.08, 0.3, 0.16, GOLD, s * (breite / 2 + 0.62), hoch * 0.7, 0.08); leuchtet(g, new THREE.SphereGeometry(0.13, 14, 10), 0xe8ccff, s * (breite / 2 + 0.62), hoch * 0.7 + 0.2, 0.18); }
+    if (rang > 2) for (const s of [-1, 1]) { // Säulen vorne unter dem Vordach
+      zylinder(g, 0.1, 0.12, hoch + 0.38, SCHWARZ, s * (r - 0.06), (hoch + 0.38) / 2, tief - 0.16, 18);
+      for (const y of [0.09, hoch + 0.3]) zylinder(g, 0.17, 0.17, 0.18, GOLD, s * (r - 0.06), y, tief - 0.16, 18);
+      for (const y of [hoch * 0.35, hoch * 0.7]) zylinder(g, 0.125, 0.125, 0.05, GOLD, s * (r - 0.06), y, tief - 0.16, 18);
+    }
+    if (rang > 4) for (const s of [-1, 1]) zylinder(g, 0.2, 0.24, 0.3, SCHWARZ, s * (breite / 2 + 1.35), 0.15, 0.9, 16);
+    const fest = zusammenfassen(g);
+    if (rang > 4) for (const s of [-1, 1]) { const strahl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.12, 9, 24, 1, true).translate(0, 4.5, 0), STRAHL); strahl.position.set(s * (breite / 2 + 1.35), 0.3, 0.9); strahl.rotation.z = -s * 0.28; fest.add(strahl); }
+    // Ein Türflügel aus dunklem Holz, die Angel bei 0, geht nach innen auf
+    kiste(tuer, w, hoch - 0.03, 0.07, 0x2c1622, w / 2, hoch / 2, 0);
+    for (const y of [hoch * 0.27, hoch * 0.72]) { kiste(tuer, w - 0.2, hoch * 0.36, 0.085, GOLD, w / 2, y, 0); kiste(tuer, w - 0.26, hoch * 0.36 - 0.06, 0.095, VIOLETT, w / 2, y, 0); }
+    kiste(tuer, 0.05, 0.42, 0.16, GOLD, w - 0.09, hoch * 0.46, 0);
+    return { fest, tuer: zusammenfassen(tuer) };
+  })();
+  const g = vipVorlagen[rang].fest.clone();
+  const fluegel = [-1, 1].map((s) => { const f = vipVorlagen[rang].tuer.clone(); f.position.x = s * breite / 2; if (s > 0) f.rotation.y = Math.PI; g.add(f); return f; });
+  return { g, tuer: { art: 'vip', breite, fluegel, offen: 0, oeffnen: 0 } };
+}
+const lounges = {};
+function vipLoungeBauen(rang) { // hinter der VIP-Tür: Violett und Gold mit Sofa
+  lounges[rang] ??= (() => {
+    const { breite, hoch } = vipMass(rang), B = breite + 1.5, T = 4.4, H = hoch + 0.5, g = new THREE.Group();
+    const teil = (w, h, d, farbe, x, y, z) => leuchtet(g, new THREE.BoxGeometry(w, h, d), farbe, x, y, z);
+    for (let x = 0; x < 6; x++) for (let z = 0; z < 8; z++) teil(B / 6, 0.04, T / 8, (x + z) % 2 ? 0x2b2433 : 0xd9cdb8, -B / 2 + (x + 0.5) * B / 6, -0.03, -(z + 0.5) * T / 8);
+    teil(breite - 0.3, 0.02, T - 1.4, 0x6a2f9a, 0, 0.0, -(T - 1.4) / 2);
+    teil(B, H, 0.05, 0x53307a, 0, H / 2, -T);
+    for (const s of [-1, 1]) teil(0.05, H, T, 0x43265f, s * B / 2, H / 2, -T / 2);
+    teil(B, 0.07, 0.1, 0xe8b24a, 0, 1.2, -T + 0.05);
+    teil(1.9, 0.42, 0.7, 0xb98a3a, 0, 0.3, -T + 0.6); teil(1.9, 0.6, 0.2, 0xd0a04a, 0, 0.7, -T + 0.3);
+    for (const s of [-1, 1]) teil(0.2, 0.62, 0.7, 0xd0a04a, s * 0.95, 0.4, -T + 0.6);
+    for (const s of [-1, 1]) leuchtet(g, new THREE.SphereGeometry(0.13, 12, 10), 0xffe9c0, s * (B / 2 - 0.3), 1.6, -T + 0.25);
+    return zusammenfassen(g);
+  })();
+  return lounges[rang].clone();
+}
+export function limousineBauen() { // Front nach -z wie bei autoBauen
+  const g = new THREE.Group(), lang = 6;
+  kiste(g, 1.66, 0.5, lang, 0x121116, 0, 0.6, 0);
+  kiste(g, 1.4, 0.46, 3.9, 0x2a3038, 0, 1.06, 0.35);
+  kiste(g, 1.36, 0.08, 3.7, 0x121116, 0, 1.32, 0.35);
+  for (const z of [-1.5, -0.55, 0.4, 1.35, 2.25]) kiste(g, 1.43, 0.46, 0.09, 0x121116, 0, 1.06, z);
+  for (const s of [-1, 1]) {
+    kiste(g, 0.03, 0.05, lang - 0.3, GOLD, s * 0.835, 0.66, 0);
+    kiste(g, 0.36, 0.14, 0.04, 0xfff3c4, s * 0.56, 0.68, -lang / 2 - 0.01);
+    kiste(g, 0.34, 0.1, 0.04, 0xb3261e, s * 0.58, 0.68, lang / 2 + 0.01);
+    for (const z of [-2, 2]) { zylinder(g, 0.32, 0.32, 0.2, 0x17181b, s * 0.76, 0.32, z, 20).rotation.z = Math.PI / 2; zylinder(g, 0.17, 0.17, 0.22, GOLD, s * 0.76, 0.32, z, 14).rotation.z = Math.PI / 2; }
+  }
+  kiste(g, 0.8, 0.22, 0.05, 0xd8dde4, 0, 0.62, -lang / 2 - 0.02);
+  return zusammenfassen(g, { glanz: true });
+}
 // Halle hinter dem Portal, zu sehen durch Glas und offene Türen. Sie leuchtet selbst, denn draussen ist Nacht.
 const hallen = {};
 function eingangshalleBauen(n) {
@@ -303,9 +382,9 @@ export function detektorBauen(bahn) {
   return zusammenfassen(g);
 }
 // Erscheint mit der VIP-Betreuung: roter Teppich mit goldener Absperrung
-export function rotTeppichBauen(halb) {
+export function rotTeppichBauen(halb, farbe = 0xa8182a) {
   const g = new THREE.Group(), rand = halb + 0.1;
-  kiste(g, rand * 2 - 0.4, 0.03, 4.6, 0xa8182a, 0, 0.035, 3.4);
+  kiste(g, rand * 2 - 0.4, 0.03, 4.6, farbe, 0, 0.035, 3.4);
   for (const s of [-1, 1]) {
     kiste(g, 0.06, 0.035, 4.6, GOLD, s * (rand - 0.23), 0.036, 3.4);
     for (const z of [1.6, 3.2, 4.8]) { zylinder(g, 0.035, 0.035, 0.95, GOLD, s * rand, 0.48, z, 10); zylinder(g, 0.14, 0.16, 0.04, GOLD, s * rand, 0.02, z, 16); zylinder(g, 0.06, 0.06, 0.06, GOLD, s * rand, 0.97, z, 10); }
@@ -343,16 +422,18 @@ const platten = (c, w, h) => {
   for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const g = 128 + ((x * 5 + y * 3) % 4) * 7; c.fillStyle = `rgb(${g},${g + 2},${g + 6})`; c.fillRect((x * w) / 4 + 2, (y * h) / 4 + 2, w / 4 - 4, h / 4 - 4); }
 };
 export const GEHWEG = 7.4; // Tiefe des Gehwegs vor der Fassade
-export function aussenBauen({ breite: W, tiefe: D, tor: { n, breite: t, hoch } }) {
+export function aussenBauen({ breite: W, tiefe: D, tor, vip }) {
   const g = new THREE.Group(), B = W + 10, H = 7, hinten = -D / 2, kante = hinten + GEHWEG;
   const flaeche = (b, h, tex, rx, ry) => new THREE.Mesh(new THREE.PlaneGeometry(b, h), M(0xffffff, { map: canvasTex(256, 256, tex, rx, ry), roughness: 0.9 }));
-  // Mauer mit einer Öffnung fürs Portal, dahinter die Halle
-  const umriss = [[-B / 2, 0], [-t / 2, 0], [-t / 2, hoch], [t / 2, hoch], [t / 2, 0], [B / 2, 0], [B / 2, H], [-B / 2, H]].map(([x, y]) => new THREE.Vector2(x, y));
+  // Mauer mit Öffnungen fürs Portal und den VIP-Eingang, dahinter liegen Halle und Lounge
+  const luecken = [{ x: 0, ...tor }, ...(vip ? [vip] : [])];
+  const umriss = [[-B / 2, 0], ...luecken.flatMap(({ x, breite: b, hoch: h }) => [[x - b / 2, 0], [x - b / 2, h], [x + b / 2, h], [x + b / 2, 0]]), [B / 2, 0], [B / 2, H], [-B / 2, H]].map(([x, y]) => new THREE.Vector2(x, y));
   const wand = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(umriss)), M(0xffffff, { map: canvasTex(256, 256, mauer, 1 / 4, 1 / 4), roughness: 0.9 }));
   wand.position.z = hinten;
-  const halle = eingangshalleBauen(n);
+  const halle = eingangshalleBauen(tor.n);
   halle.position.z = hinten - 0.04; // knapp dahinter, sonst scheinen ihre Seitenwände durch die Mauer
   g.add(halle);
+  if (vip) { const lounge = vipLoungeBauen(vip.rang); lounge.position.set(vip.x, 0, hinten - 0.04); g.add(lounge); }
   const weg = flaeche(B, GEHWEG, platten, B / 5, GEHWEG / 5);
   weg.rotation.x = -Math.PI / 2;
   weg.position.set(0, 0, hinten + GEHWEG / 2);
@@ -362,7 +443,8 @@ export function aussenBauen({ breite: W, tiefe: D, tor: { n, breite: t, hoch } }
   g.add(wand, weg, strasse);
   const fest = new THREE.Group();
   kiste(fest, B, 0.16, 0.2, 0xb9bcc0, 0, -0.07, kante + 0.1);
-  for (const s of [-1, 1]) kiste(fest, (B - t) / 2 - 0.16, 0.5, 0.12, 0x2a2f36, s * ((B + t) / 4 + 0.08), 0.25, hinten + 0.06);
+  let ab = -B / 2;
+  for (const { x, breite: b } of [...luecken, { x: B / 2 + 0.16, breite: 0 }]) { const bis = x - b / 2 - 0.16; kiste(fest, bis - ab, 0.5, 0.12, 0x2a2f36, (ab + bis) / 2, 0.25, hinten + 0.06); ab = x + b / 2 + 0.16; } // Sockel zwischen den Öffnungen
   kiste(fest, B, 0.22, 0.4, GOLD, 0, H, hinten + 0.1);
   kiste(fest, B, 0.12, 0.24, 0xd8c8a0, 0, 5.05, hinten + 0.1);
   for (let x = -B / 2 + 1.5; x < B / 2; x += 2.3) { // beleuchtete Fenster im Obergeschoss
