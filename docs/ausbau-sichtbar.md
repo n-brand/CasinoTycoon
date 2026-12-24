@@ -1,0 +1,119 @@
+# Ausbau sichtbar machen
+
+Stand 24.12.2026, Entwurf zur Freigabe. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html).
+
+## Worum es geht
+
+Nicolas: „was bei welchem Upgrade neu dazukommt, auch dass Automaten etc. mit den Upgrades krasser aussehen“, dazu die überarbeiteten Automaten aus Batverse übernehmen und andere Sachen auch überarbeiten. Entschieden: Am Anfang sieht alles schäbig aus, mit jedem Ausbau wird es krasser.
+
+Man soll jedem Raum sofort ansehen, wie weit er ausgebaut ist, und jeder Kauf soll sich lohnen. Heute klappt das kaum: Das erste Zimmer hat schon Holzpaneele und Goldleisten, ein Automat sieht auf Stufe 0 gleich aus wie auf Stufe 1000, und nach Stufe 100 kommt gar nichts mehr dazu.
+
+## Ziele
+
+- Jede Verbesserung verändert etwas anderes. Wer hinschaut, erkennt, was gekauft wurde.
+- Schon in den ersten zehn Minuten kommt mehrmals etwas Neues.
+- Die letzte Stufe ist überall klar die krasseste.
+
+## Nicht dabei
+
+- Keine neuen Zimmer, Regeln oder Preise, am Balancing ändert sich nichts. Das Glücksrad ist nur Deko.
+- Die 2D-Ansicht bleibt, wie sie ist.
+
+## Was nicht passieren darf
+
+- Ruckeln oder überladene Räume, in denen man Gäste und Plätze nicht mehr sieht.
+- Erfundene Zahlen. Jackpot-Anzeigen zeigen nur echte Werte (siehe „Anzeigen“).
+- Namen oder Zeichen aus Batverse (Gotham, Fledermaus) oder von echten Marken.
+
+## Ansätze
+
+| Ansatz | Dafür | Dagegen |
+|---|---|---|
+| **A: Jede Verbesserung hat ihren eigenen Teil (gewählt)** | Jeder Kauf ist einzeln zu sehen | Es entstehen Mischungen, etwa Goldautomaten im Hinterzimmer |
+| B: Ein gemeinsamer Rang aus allen Verbesserungen | Der Raum passt immer zusammen | Man sieht nicht, was ein einzelner Kauf gebracht hat |
+| C: Nur die Geräte wechseln | Am wenigsten Arbeit | Der Raum sieht weiter von Anfang an edel aus |
+
+Die Mischungen bei A sind gewollt, sie erzählen, worin man investiert hat.
+
+## Sechs Generationen für die Geräte
+
+Schäbig, Klassisch, Lichter, Neon, Gold, Diamant. Jeder Raum hat seine eigene Ausführung:
+
+| Raum | 1 Schäbig | 2 Klassisch | 3 Lichter | 4 Neon | 5 Gold | 6 Diamant |
+|---|---|---|---|---|---|---|
+| Automaten | verbeulte Blechkiste auf Holzkiste | heutiger Automat | geschwungen, gewölbte Walzen, Lauflicht | Neonröhren, Anzeigeturm | Gold, Samt, Krone, Münzen | Kristall, schwebender Diamant |
+| Crash | Bildschirm mit Riss, Papierflieger | Propellerflugzeug | Düsenjet, Lauflicht | Neonrakete mit Flamme | goldene Rakete | UFO aus Kristall |
+| Blackjack | Klapptisch mit Decke | Holz, grüner Filz | Leuchtrand, Lampe | schwarzer Filz, Neonkante | Löwenfüsse, roter Samt | Kristall, schwebende Karten |
+| Roulette | Rad auf einem Fass | Holztisch | Rad mit Lichtkranz | Turm mit letzten Zahlen | goldenes Rad | Kristallrad, leuchtende Kugel |
+| Poker | Küchentisch | Filz mit Holzrand | Lederrand, tiefe Lampe | Leuchtbahn rundum | Gold, Pokale | Tisch aus Eis |
+| Bar | Brett auf Bierkisten | Holztheke | beleuchtete Flaschenwand | Neontheke, DJ-Pult | goldene Theke, Marmor | Eisbar mit Aquarium |
+| Toiletten | Bretterklo | Kabinen wie heute | Fliesen, Spiegellicht | Neonklo | goldenes Klo | Diamantklo, Kronleuchter |
+| Eingang | Brett über der Tür, bröckelnder Putz | Schild mit Lampen, saubere Ziegel | Lauflicht | Neonfassade | goldene Säulen, Brunnen | Kristall, Lichtstrahl in den Himmel |
+
+Wann welche Generation kommt:
+
+| Raum | Verbesserung | Schwellen für 1 bis 6 | Warum |
+|---|---|---|---|
+| Automaten, Crash, Blackjack, Roulette, Poker | Höhere Einsätze | 0, 10, 25, 50, 75, 100 | ab 25 fällt es mit „doppelter Einsatz“ zusammen. In der Simulation bei den Automaten nach 14–29, 17–36, 22–48, 27–57 und 40–72 Minuten |
+| Bar | Bessere Getränke | 0, 2, 6, 15, 30, 60 | die Bar wird langsamer ausgebaut |
+| Toiletten | Ausstattung | 0, 1, 3, 6, 10, 15 | geht nur bis 15 |
+| Eingang | Grösse | 1 bis 6 | Türen, Glas und Drehtüren je Grösse bleiben genau wie heute, neu sind Fassade, Schild und Drumherum. Der VIP-Eingang bleibt |
+
+## Sechs Stile für Wände, Boden und Licht
+
+Über „Zimmer vergrössern“. Jedes Zimmer behält seine eigene Farbe (Blackjack grün, Roulette blau, Crash violett ...), damit man es erkennt.
+
+1. Hinterzimmer: Beton mit Rissen, fleckiger Putz, nackte Glühbirne, Eimer unter dem Tropfen
+2. Spielhalle: bunter Teppich, billige Paneele, Leuchtröhren
+3. Casino: Holz und Gold wie heute
+4. Neonclub: schwarze Wände, Lichtstreifen in Wand und Boden
+5. Goldsaal: Marmor, Säulen, Samtvorhänge, Kronleuchter
+6. Palast: weisser Marmor und Kristall, Sternenhimmel, leuchtender Boden
+
+Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 6. 4 Grössen (Toiletten, Blackjack, Roulette) 1, 3, 5, 6. 3 Grössen (Bar, Poker) 1, 3, 6. Der Eingang hat keinen, dort gilt die Fassade.
+
+## Werbung, Getränke, Personal
+
+| Verbesserung | am Anfang | ab | ab | ab | ab | ab |
+|---|---|---|---|---|---|---|
+| Werbung | Pappschild mit Klebeband | 1 Leuchtkasten | 3 Lauflicht ums Schild | 6 Laufband über den Geräten | 10 Glücksrad aus Batverse | 15 LED-Wand mit Scheinwerfern |
+| Gratis-Getränke | – | 1 Getränkewagen | 3 Becher an jedem Platz | 6 Sektkübel | 10 Kellner läuft mit Tablett | 15 Champagner-Pyramide |
+| Snacks (Bar) | – | 1 Snackschalen | 3 Brezelständer | 6 Popcornmaschine | 10 Vitrine | 15 Schokoladenbrunnen |
+| Personal, Barkeeper | – | 1 Aushilfe im T-Shirt | 3 Weste und Fliege | 6 Aufsichtspult | 9 Wachmann, Kamerakuppeln | 12 Direktor im Smoking |
+| Reinigung (Toiletten) | Pfützen, Papier am Boden | 1 Putzwagen | 3 Putzkraft wischt | 6 Blumen, Duft | 9 warme Handtücher | 12 WC-Butler im Frack |
+
+VIP-Betreuung und Security am Eingang bleiben wie heute. Was es an Deko schon gibt (Wandleuchten, Bilder, Kronleuchter, Zierleiste, Lauflicht, Wagen, Sekt, Popcorn), geht in diesen Tabellen auf, die alten Schwellen fallen weg. Wie viele Leute vom Personal dastehen, bleibt wie heute.
+
+## Der Moment, in dem etwas Neues kommt
+
+- Kommt eine neue Generation, erscheinen die neuen Geräte nacheinander mit Lichtring und Funken, zusammen höchstens 1.5 Sekunden, dazu der Klang vom Freischalten und eine Meldung wie „Neue Automaten: Neon“. Kleinere Neuerungen erscheinen kurz mit Funken, ohne Meldung.
+- Wer mehrere Stufen auf einmal kauft, sieht nur das Ergebnis. Bei „weniger Bewegung“ wechselt es ohne Effekt. Passiert es in einem Zimmer, das man gerade nicht sieht, kommt nur die Meldung.
+- Im Fenster „Ausbauen“ steht bei jeder Verbesserung, wann das nächste Neue kommt, zum Beispiel „Stufe 12, doppelt und neue Automaten ab 25“. Es steht in der bestehenden Zeile neben der Stufe, das Fenster wird nicht höher.
+
+## Anzeigen
+
+- Automaten: „7 7 7 zahlt …“ mit dem Betrag beim jetzigen Einsatz (Einsatz mal 200).
+- Andere Räume: höchster Gewinn eines Gastes bisher (`statistik.gaeste.hoechster`).
+- Walzen, Gewinnblitz und die Bilanz des Gastes bleiben an jedem Automaten zu sehen wie heute.
+
+## Vorgaben für den Bau
+
+- Modelle entstehen im Code wie bisher, ohne Dateien von aussen. Automat und Glücksrad kommen aus Batverse (`js/gotham/spielautomat-modell.js`, `geraete-bau.js`, `js/fahrzeuge/modellbau.js`, `buildGluecksrad` in `js/ui/casino-spiele.js`), als Module kopiert, dort nichts ändern.
+- Jedes Gerät gibt es schlank für die Reihen. Nur der eigene Automat „für dich“ und die Nahansicht beim Selbstspielen dürfen fein sein.
+- In der Reihe höchstens 1.3 m breit (Abstand 1.35 m) und 3.2 m hoch, sonst verdecken sie das Schild. Sitzplätze, Wege und Türen bleiben, wo sie sind. Gehwege lesen neue Möbel von selbst ab.
+- Budget im vollsten Raum mit allen Gästen: höchstens 700 Zeichenaufrufe und 600'000 Dreiecke. Bewegte Bilder werden je Raum einmal gezeichnet, höchstens zehnmal pro Sekunde.
+- Metall und Lack brauchen eine Spiegelung, eine kleine gemalte Umgebung genügt für alles.
+- Welches Aussehen gilt, rechnet eine reine Funktion aus den Stufen, mit Tests. Im Spielstand kommt nichts dazu, alte Spielstände zeigen sofort das passende Aussehen.
+
+## Reihenfolge
+
+Jeder Teil wird einzeln gebaut, geprüft, committet und angesehen, bevor der nächste beginnt.
+
+1. Automaten und Crash: sechs Generationen, der Moment beim Wechsel, der Hinweis im Fenster
+2. Sechs Stile für Wände, Boden und Licht in allen Zimmern, dazu Werbung, Getränke und Personal
+3. Tische: Blackjack, Roulette, Poker
+4. Bar, Toiletten, Eingang
+
+## Dem Bauenden überlassen
+
+Genaue Formen, Farben, Klänge, wie Teile zusammengefasst werden und wie viel in ein Modul kommt, solange Budget und Masse stimmen.
