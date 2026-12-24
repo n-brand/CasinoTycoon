@@ -181,44 +181,136 @@ function barTheke() {
   sitze.forEach(([x], i) => { zylinder(g, 0.05, 0.04, 0.16, [0xe8b24a, 0x8a1a2a, 0xf3e8cf, 0xd9694f][i], x, 1.2, 0.18, 10); });
   return { g, sitze, croupier: [-0.4, -0.72] };
 }
-// Eingang von aussen: Rahmen und Vordach. Die Glasflügel gehen auf, wenn ein Gast hineingeht.
-function eingangstuer() {
-  const g = new THREE.Group();
-  for (const s of [-1, 1]) {
-    kiste(g, 0.16, 2.9, 0.2, GOLD, s * 1.05, 1.45, 0);
-  }
-  kiste(g, 2.26, 0.2, 0.24, GOLD, 0, 2.86, 0);
-  kiste(g, 2.7, 0.14, 1.5, 0x8a1a2a, 0, 3.12, 0.72);
-  kiste(g, 2.76, 0.06, 1.56, GOLD, 0, 3.03, 0.72);
-  return { g, sitze: [[0, 3]] };
+// ---- Eingang von aussen: ein Portal, das mit jeder Grösse breiter und höher wird ----
+// Je Grösse von links nach rechts [Art, Breite]: fest = Scheibe, tuer = Schiebetür mit zwei Flügeln, dreh = Drehtür.
+// Neben jeder Schiebetür ist so viel festes Glas, dass ihr offener Flügel ganz davor steht und der Durchgang frei ist.
+const PORTALE = [
+  [['fest', 0.85], ['tuer', 1.7], ['fest', 0.85]],
+  [['fest', 1.15], ['tuer', 2.3], ['fest', 1.15]],
+  [['fest', 0.85], ['tuer', 1.7], ['fest', 1.7], ['tuer', 1.7], ['fest', 0.85]],
+  [['fest', 1.05], ['tuer', 2.1], ['fest', 2.1], ['tuer', 2.1], ['fest', 1.05]],
+  [['fest', 2.6], ['dreh', 3.6], ['fest', 2.6]],
+  [['fest', 1.2], ['dreh', 3.4], ['fest', 1.5], ['dreh', 3.4], ['fest', 1.2]],
+];
+// Plätze der Gäste davor, bis sie hineingehen: [welche Tür, Abstand zu ihrer Mitte]
+const VOR_DER_TUER = [[[0, 0]], [[0, -0.5], [0, 0.5]], [[0, -0.42], [0, 0.42], [1, 0]], [[0, -0.5], [0, 0.5], [1, -0.5], [1, 0.5]], [[0, -1.7], [0, -0.85], [0, 0], [0, 0.85], [0, 1.7]], [[0, -0.9], [0, 0], [0, 0.9], [1, -0.9], [1, 0], [1, 0.9]]];
+export function torMass(n) {
+  let x = -PORTALE[n - 1].reduce((summe, [, b]) => summe + b, 0) / 2;
+  const breite = -2 * x, felder = PORTALE[n - 1].map(([art, b]) => { const f = { art, breite: b, x: x + b / 2 }; x += b; return f; }), tueren = felder.filter((f) => f.art !== 'fest');
+  return {
+    n, breite, hoch: 2.78 + (n - 1) * 0.1, felder, tueren, vorn: tueren[0].art === 'dreh' ? 3.7 : 3,
+    teppich: tueren.at(-1).x + tueren.at(-1).breite / 2, // halbe Breite des roten Teppichs
+    plaetze: VOR_DER_TUER[n - 1].map(([t, dx]) => ({ tuer: t, x: tueren[t].x + dx })),
+  };
+}
+const GLAS = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
+const scheibe = (par, geo, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, GLAS); o.position.set(x, y, z); o.rotation.y = ry; par.add(o); return o; };
+// Goldener Rahmen mit Glas, Mitte unten bei 0
+function glasfeldBauen(b, h, griff = false) {
+  const rahmen = new THREE.Group();
+  for (const s of [-1, 1]) kiste(rahmen, 0.05, h, 0.05, GOLD, s * (b / 2 - 0.025), h / 2, 0);
+  for (const y of [0.05, h - 0.03]) kiste(rahmen, b, 0.06, 0.05, GOLD, 0, y, 0);
+  if (griff) kiste(rahmen, 0.04, 0.6, 0.1, GOLD, b / 2 - 0.13, 1.2, 0);
+  const g = zusammenfassen(rahmen);
+  scheibe(g, new THREE.BoxGeometry(b - 0.08, h - 0.08, 0.02), 0, h / 2, 0);
+  return g;
+}
+// Offen ist die Trommel vorne und hinten um diesen Winkel links und rechts der Mitte. Winkel zählen von aussen (+z) über rechts nach innen.
+const SPALT = 0.74;
+function trommelBauen(R, h) {
+  const g = new THREE.Group(), fest = new THREE.Group();
+  zylinder(fest, R + 0.05, R + 0.05, 0.04, 0x4a3326, 0, 0.0, 0, 40);
+  zylinder(fest, R + 0.16, R + 0.16, 0.16, GOLD, 0, h + 0.1, 0, 48);
+  zylinder(fest, R + 0.08, R + 0.12, 0.1, 0x8a1a2a, 0, h + 0.22, 0, 48);
+  for (const a of [SPALT, Math.PI - SPALT, Math.PI + SPALT, -SPALT]) zylinder(fest, 0.045, 0.045, h, GOLD, Math.sin(a) * R, h / 2, Math.cos(a) * R, 10);
+  g.add(zusammenfassen(fest));
+  for (const ab of [SPALT, Math.PI + SPALT]) scheibe(g, new THREE.CylinderGeometry(R, R, h, 24, 1, true, ab, Math.PI - 2 * SPALT), 0, h / 2, 0);
+  const kreuz = new THREE.Group();
+  zylinder(kreuz, 0.07, 0.07, h, GOLD, 0, h / 2, 0, 14);
+  for (let k = 0; k < 4; k++) { const f = glasfeldBauen(R - 0.14, h - 0.12); f.position.set(Math.sin(k * Math.PI / 2) * (R + 0.06) / 2, 0.04, Math.cos(k * Math.PI / 2) * (R + 0.06) / 2); f.rotation.y = (k - 1) * Math.PI / 2; kreuz.add(f); }
+  return { fest: g, kreuz };
+}
+const torVorlagen = {};
+export function portalBauen(n) {
+  const mass = torMass(n), { breite, hoch, felder } = mass, h = hoch - 0.08;
+  torVorlagen[n] ??= (() => {
+    const g = new THREE.Group(), gold = new THREE.Group(), dreht = mass.tueren[0].art === 'dreh', tief = dreht ? 0.7 : 1.5 + n * 0.08, teile = {};
+    for (const s of [-1, 1]) kiste(gold, 0.16, hoch + 0.18, 0.24, GOLD, s * (breite / 2 + 0.08), (hoch + 0.18) / 2, 0);
+    kiste(gold, breite + 0.5, 0.2, 0.26, GOLD, 0, hoch + 0.1, 0);
+    kiste(gold, breite, 0.03, 0.24, GOLD, 0, 0.0, -0.04); // Schwelle
+    kiste(gold, breite + 0.76, 0.14, tief, 0x8a1a2a, 0, hoch + 0.36, tief / 2 - 0.03);
+    kiste(gold, breite + 0.82, 0.06, tief + 0.06, GOLD, 0, hoch + 0.27, tief / 2 - 0.03);
+    if (n > 1) for (const s of [-1, 1]) leuchtet(gold, new THREE.SphereGeometry(0.15, 14, 10), 0xffefc0, s * (breite / 2 + 0.48), hoch * 0.74, 0.18);
+    if (n > 2 && !dreht) for (const s of [-1, 1]) { // Säulen tragen das breitere Vordach
+      zylinder(gold, 0.11, 0.13, hoch + 0.24, 0xf3e8cf, s * (breite / 2 + 0.24), (hoch + 0.24) / 2, tief - 0.3, 18);
+      for (const y of [0.08, hoch + 0.16]) zylinder(gold, 0.18, 0.18, 0.16, GOLD, s * (breite / 2 + 0.24), y, tief - 0.3, 18);
+    }
+    g.add(zusammenfassen(gold));
+    for (const f of felder) {
+      if (f.art === 'fest') { const w = glasfeldBauen(f.breite, h); w.position.x = f.x; g.add(w); }
+      if (f.art === 'tuer') teile[f.breite] ??= glasfeldBauen(f.breite / 2, h, true);
+      if (f.art === 'dreh') { const t = trommelBauen(f.breite / 2 - 0.04, h); teile.kreuz ??= t.kreuz; t.fest.position.x = f.x; g.add(t.fest); }
+    }
+    return { fest: g, teile };
+  })();
+  const { fest, teile } = torVorlagen[n], g = fest.clone();
+  return { g, tueren: mass.tueren.map((f) => {
+    if (f.art === 'dreh') {
+      const kreuz = teile.kreuz.clone();
+      kreuz.position.x = f.x;
+      g.add(kreuz);
+      return { ...f, radius: f.breite / 2 - 0.04, kreuz, winkel: 0, tempo: 0, schlange: [], viertel: [null, null, null, null] };
+    }
+    const fluegel = [-1, 1].map((s) => { const w = teile[f.breite].clone(); w.position.set(f.x + s * f.breite / 4, 0, 0.08); if (s > 0) w.rotation.y = Math.PI; g.add(w); return w; });
+    return { ...f, fluegel, offen: 0, oeffnen: 0 };
+  }) };
+}
+// Halle hinter dem Portal, zu sehen durch Glas und offene Türen. Sie leuchtet selbst, denn draussen ist Nacht.
+const hallen = {};
+function eingangshalleBauen(n) {
+  hallen[n] ??= (() => {
+    const { breite, hoch, vorn } = torMass(n), B = breite + 3, T = vorn > 3 ? 6.4 : 4.8, H = hoch + 0.6, g = new THREE.Group();
+    const teil = (w, h, d, farbe, x, y, z) => leuchtet(g, new THREE.BoxGeometry(w, h, d), farbe, x, y, z);
+    for (let x = 0; x < Math.ceil(B); x++) for (let z = 0; z < Math.ceil(T); z++) teil(1, 0.04, 1, (x + z) % 2 ? 0x8a5232 : 0xa56a42, -B / 2 + 0.5 + x, -0.03, -0.5 - z);
+    teil(breite - 0.3, 0.02, T - 1.3, 0xa01a2c, 0, 0.0, -(T - 1.3) / 2);
+    for (const s of [-1, 1]) teil(0.09, 0.024, T - 1.3, 0xe8b24a, s * (breite / 2 - 0.2), 0.0, -(T - 1.3) / 2);
+    teil(B, H, 0.05, 0xb87a48, 0, H / 2, -T);
+    teil(B, 1.0, 0.08, 0x6a3420, 0, 0.5, -T + 0.05);
+    teil(B, 0.07, 0.12, 0xe8b24a, 0, 1.03, -T + 0.06);
+    for (const s of [-1, 1]) { teil(0.05, H, T, 0x94603a, s * B / 2, H / 2, -T / 2); teil(0.08, 1.0, T, 0x5a2c18, s * (B / 2 - 0.04), 0.5, -T / 2); }
+    const empfang = Math.min(3.4, breite * 0.55 + 0.6); // Tresen mit zwei Lampen
+    teil(empfang, 1.0, 0.6, 0x5a2c18, 0, 0.5, -T + 0.72);
+    teil(empfang + 0.16, 0.07, 0.76, 0xe8b24a, 0, 1.03, -T + 0.72);
+    for (const s of [-1, 1]) {
+      teil(0.04, 0.34, 0.04, 0xe8b24a, s * (empfang / 2 - 0.25), 1.22, -T + 0.72);
+      leuchtet(g, new THREE.SphereGeometry(0.13, 14, 10), 0xfff3cc, s * (empfang / 2 - 0.25), 1.46, -T + 0.72);
+      leuchtet(g, new THREE.CylinderGeometry(0.24, 0.18, 0.42, 16), 0x9a5232, s * (B / 2 - 0.55), 0.21, -T + 0.6);
+      leuchtet(g, new THREE.SphereGeometry(0.42, 14, 10), 0x2f7a3f, s * (B / 2 - 0.55), 0.78, -T + 0.6);
+    }
+    return zusammenfassen(g);
+  })();
+  return hallen[n].clone();
 }
 // Erscheint mit der Security: Metalldetektor und Röntgengerät
-export function detektorBauen() {
-  const g = new THREE.Group();
+export function detektorBauen(bahn) {
+  const g = new THREE.Group(), a = bahn / 2 - 0.07;
   for (const s of [-1, 1]) {
-    kiste(g, 0.18, 2.2, 0.5, 0xc9ced4, s * 0.6, 1.1, 0);
-    kiste(g, 0.06, 1.9, 0.52, 0x3f6f9a, s * 0.52, 1.1, 0);
+    kiste(g, 0.14, 2.2, 0.5, 0xc9ced4, s * a, 1.1, 0);
+    kiste(g, 0.05, 1.9, 0.52, 0x3f6f9a, s * (a - 0.07), 1.1, 0);
   }
-  kiste(g, 1.38, 0.28, 0.5, 0xc9ced4, 0, 2.32, 0);
+  kiste(g, a * 2 + 0.14, 0.28, 0.5, 0xc9ced4, 0, 2.32, 0);
   kiste(g, 0.5, 0.12, 0.02, 0x8fdc9a, 0, 2.32, 0.26);
   return zusammenfassen(g);
 }
 // Erscheint mit der VIP-Betreuung: roter Teppich mit goldener Absperrung
-export function rotTeppichBauen() {
-  const g = new THREE.Group();
-  kiste(g, 1.5, 0.03, 4.6, 0xa8182a, 0, 0.035, 3.4);
+export function rotTeppichBauen(halb) {
+  const g = new THREE.Group(), rand = halb + 0.1;
+  kiste(g, rand * 2 - 0.4, 0.03, 4.6, 0xa8182a, 0, 0.035, 3.4);
   for (const s of [-1, 1]) {
-    kiste(g, 0.06, 0.035, 4.6, GOLD, s * 0.72, 0.036, 3.4);
-    for (const z of [1.6, 3.2, 4.8]) { zylinder(g, 0.035, 0.035, 0.95, GOLD, s * 0.95, 0.48, z, 10); zylinder(g, 0.14, 0.16, 0.04, GOLD, s * 0.95, 0.02, z, 16); zylinder(g, 0.06, 0.06, 0.06, GOLD, s * 0.95, 0.97, z, 10); }
-    for (const z of [2.4, 4.0]) kiste(g, 0.05, 0.07, 1.5, 0x7d1420, s * 0.95, 0.82, z);
+    kiste(g, 0.06, 0.035, 4.6, GOLD, s * (rand - 0.23), 0.036, 3.4);
+    for (const z of [1.6, 3.2, 4.8]) { zylinder(g, 0.035, 0.035, 0.95, GOLD, s * rand, 0.48, z, 10); zylinder(g, 0.14, 0.16, 0.04, GOLD, s * rand, 0.02, z, 16); zylinder(g, 0.06, 0.06, 0.06, GOLD, s * rand, 0.97, z, 10); }
+    for (const z of [2.4, 4.0]) kiste(g, 0.05, 0.07, 1.5, 0x7d1420, s * rand, 0.82, z);
   }
-  return zusammenfassen(g);
-}
-export function tuerfluegelBauen() {
-  const g = new THREE.Group();
-  kiste(g, 0.92, 2.6, 0.05, 0xa9dcec, 0, 1.35, 0);
-  for (const s of [-1, 1]) kiste(g, 0.05, 2.6, 0.08, GOLD, s * 0.45, 1.35, 0);
-  kiste(g, 0.05, 0.7, 0.1, GOLD, 0.32, 1.2, 0.05);
   return zusammenfassen(g);
 }
 // Stehpult mit Gästeliste, ab Stufe 5 der VIP-Betreuung
@@ -242,8 +334,8 @@ export function buchsbaumBauen() {
 const mauer = (c, w, h) => {
   c.fillStyle = '#4a2a24'; c.fillRect(0, 0, w, h);
   for (let r = 0; r < 16; r++) for (let k = -1; k < 8; k++) {
-    const x = k * 34 + (r % 2) * 17, ton = 52 + ((r * 7 + k * 13) % 5) * 5;
-    c.fillStyle = `rgb(${ton + 58},${ton + 8},${ton})`; c.fillRect(x + 1, r * 16 + 1, 32, 14);
+    const x = k * 32 + (r % 2) * 16, ton = 52 + ((r * 7 + ((k + 8) % 8) * 13) % 5) * 5; // 8 Ziegel je Bild, der geteilte am Rand hat links und rechts dieselbe Farbe
+    c.fillStyle = `rgb(${ton + 58},${ton + 8},${ton})`; c.fillRect(x + 1, r * 16 + 1, 30, 14);
   }
 };
 const platten = (c, w, h) => {
@@ -251,11 +343,16 @@ const platten = (c, w, h) => {
   for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const g = 128 + ((x * 5 + y * 3) % 4) * 7; c.fillStyle = `rgb(${g},${g + 2},${g + 6})`; c.fillRect((x * w) / 4 + 2, (y * h) / 4 + 2, w / 4 - 4, h / 4 - 4); }
 };
 export const GEHWEG = 7.4; // Tiefe des Gehwegs vor der Fassade
-export function aussenBauen({ breite: W, tiefe: D }) {
+export function aussenBauen({ breite: W, tiefe: D, tor: { n, breite: t, hoch } }) {
   const g = new THREE.Group(), B = W + 10, H = 7, hinten = -D / 2, kante = hinten + GEHWEG;
   const flaeche = (b, h, tex, rx, ry) => new THREE.Mesh(new THREE.PlaneGeometry(b, h), M(0xffffff, { map: canvasTex(256, 256, tex, rx, ry), roughness: 0.9 }));
-  const wand = flaeche(B, H, mauer, B / 4, H / 4);
-  wand.position.set(0, H / 2, hinten);
+  // Mauer mit einer Öffnung fürs Portal, dahinter die Halle
+  const umriss = [[-B / 2, 0], [-t / 2, 0], [-t / 2, hoch], [t / 2, hoch], [t / 2, 0], [B / 2, 0], [B / 2, H], [-B / 2, H]].map(([x, y]) => new THREE.Vector2(x, y));
+  const wand = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(umriss)), M(0xffffff, { map: canvasTex(256, 256, mauer, 1 / 4, 1 / 4), roughness: 0.9 }));
+  wand.position.z = hinten;
+  const halle = eingangshalleBauen(n);
+  halle.position.z = hinten - 0.04; // knapp dahinter, sonst scheinen ihre Seitenwände durch die Mauer
+  g.add(halle);
   const weg = flaeche(B, GEHWEG, platten, B / 5, GEHWEG / 5);
   weg.rotation.x = -Math.PI / 2;
   weg.position.set(0, 0, hinten + GEHWEG / 2);
@@ -265,7 +362,7 @@ export function aussenBauen({ breite: W, tiefe: D }) {
   g.add(wand, weg, strasse);
   const fest = new THREE.Group();
   kiste(fest, B, 0.16, 0.2, 0xb9bcc0, 0, -0.07, kante + 0.1);
-  kiste(fest, B, 0.5, 0.12, 0x2a2f36, 0, 0.25, hinten + 0.06);
+  for (const s of [-1, 1]) kiste(fest, (B - t) / 2 - 0.16, 0.5, 0.12, 0x2a2f36, s * ((B + t) / 4 + 0.08), 0.25, hinten + 0.06);
   kiste(fest, B, 0.22, 0.4, GOLD, 0, H, hinten + 0.1);
   kiste(fest, B, 0.12, 0.24, 0xd8c8a0, 0, 5.05, hinten + 0.1);
   for (let x = -B / 2 + 1.5; x < B / 2; x += 2.3) { // beleuchtete Fenster im Obergeschoss
@@ -297,7 +394,7 @@ function parkreihe() {
   kiste(g, 0.07, 0.2, 0.02, 0xffffff, 3.83, 2.37, -1.65);
   return { g, sitze };
 }
-const TISCHE = { eingang: eingangstuer, parkplatz: parkreihe, bar: barTheke, blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
+const TISCHE = { parkplatz: parkreihe, bar: barTheke, blackjack: blackjackTisch, roulette: rouletteTisch, poker: pokerTisch };
 const tischVorlagen = {};
 export function tischBauen(art) {
   if (!tischVorlagen[art]) {
@@ -375,37 +472,115 @@ export function schrankeBauen() {
   return zusammenfassen(g);
 }
 
-// ---- Büro: Schreibtisch, Regale, Tresor, Pflanze. Front nach +z, die Chefin oder der Chef sitzt dahinter. ----
-export function bueroBauen() {
+// ---- Deko, die mit dem Ausbau dazukommt. An der Wand hängt sie bei z = 0 und zeigt nach +z. ----
+const leuchtet = (par, geo, farbe, x, y, z) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: farbe })); o.position.set(x, y, z); par.add(o); return o; };
+const kugel = (par, r, farbe, x, y, z) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), M(farbe)); o.position.set(x, y, z); par.add(o); return o; };
+const gemaelde = (farbe, formen) => () => {
   const g = new THREE.Group();
-  kiste(g, 3.4, 0.1, 1.5, 0x6b3a20, 0, 0.98, 0);
-  for (const s of [-1, 1]) { kiste(g, 0.9, 0.95, 1.3, HOLZ, s * 1.15, 0.475, 0); for (const y of [0.25, 0.55, 0.82]) kiste(g, 0.3, 0.04, 0.03, GOLD, s * 1.15, y, 0.67); }
-  kiste(g, 0.9, 0.56, 0.05, 0x1c2228, 0.75, 1.42, 0.05); kiste(g, 0.08, 0.2, 0.08, 0x1c2228, 0.75, 1.1, 0); kiste(g, 0.4, 0.03, 0.25, 0x1c2228, 0.75, 1.04, 0);
-  for (let k = 0; k < 4; k++) { const p = kiste(g, 0.32, 0.012, 0.44, 0xf6f1e4, -0.9 + k * 0.03, 1.04 + k * 0.012, 0.15); p.rotation.y = k * 0.13; }
-  zylinder(g, 0.14, 0.16, 0.04, GOLD, -0.2, 1.05, -0.3); zylinder(g, 0.02, 0.02, 0.4, GOLD, -0.2, 1.25, -0.3, 8); zylinder(g, 0.1, 0.22, 0.2, 0x2f7a4a, -0.2, 1.5, -0.3);
-  kiste(g, 0.75, 0.12, 0.7, 0x4a1a1a, 0, 0.55, -1.25); kiste(g, 0.75, 1.0, 0.14, 0x4a1a1a, 0, 1.1, -1.6);
+  kiste(g, 1.16, 0.84, 0.06, GOLD, 0, 0, 0.03);
+  kiste(g, 0.96, 0.64, 0.02, farbe, 0, 0, 0.065);
+  for (const [w, h, f, x, y] of formen) kiste(g, w, h, 0.012, f, x, y, 0.08);
   return zusammenfassen(g);
-}
-export function regalBauen() {
-  const g = new THREE.Group();
-  kiste(g, 2.4, 2.6, 0.12, HOLZ, 0, 1.3, -0.2);
-  for (const s of [-1, 1]) kiste(g, 0.1, 2.6, 0.5, HOLZ, s * 1.2, 1.3, 0);
-  for (const y of [0.05, 0.7, 1.35, 2.0, 2.6]) kiste(g, 2.4, 0.07, 0.5, HOLZ, 0, y, 0);
-  for (const y of [0.09, 0.74, 1.39, 2.04]) for (let k = 0; k < 11; k++) {
-    if ((k + y * 7) % 5 < 0.9) continue;
-    const h = 0.38 + ((k * 7) % 5) * 0.03;
-    kiste(g, 0.15, h, 0.32, [0x8a1a2a, 0x2f6fae, 0x3d7a4a, 0xe8b24a, 0x7a4fa0, 0xc9c2ae][(k + Math.round(y * 3)) % 6], -1.0 + k * 0.2, y + h / 2, 0.02);
-  }
+};
+// Lampen rund ums Schild, zwei Hälften leuchten abwechselnd
+const lauflicht = (haelfte) => () => {
+  const g = new THREE.Group(), B = 3.06, H = 0.6, punkte = [];
+  for (let x = -B; x <= B + 0.01; x += 0.34) punkte.push([x, H], [x, -H]);
+  for (let y = -H + 0.3; y < H; y += 0.3) punkte.push([B, y], [-B, y]);
+  punkte.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
+  punkte.forEach(([x, y], n) => { if (n % 2 === haelfte) leuchtet(g, new THREE.SphereGeometry(0.06, 10, 8), 0xffe2a0, x, y, 0.05); });
   return zusammenfassen(g);
+};
+const DEKOTEILE = {
+  wandleuchte() {
+    const g = new THREE.Group();
+    kiste(g, 0.13, 0.36, 0.05, GOLD, 0, 0, 0.03);
+    kiste(g, 0.05, 0.05, 0.2, GOLD, 0, -0.08, 0.14);
+    zylinder(g, 0.05, 0.07, 0.05, GOLD, 0, -0.05, 0.23, 12);
+    leuchtet(g, new THREE.CylinderGeometry(0.13, 0.08, 0.22, 16), 0xffe2a0, 0, 0.09, 0.23);
+    return zusammenfassen(g);
+  },
+  bild0: gemaelde(0x23404a, [[0.96, 0.2, 0x3d7a4a, 0, -0.22], [0.2, 0.2, 0xffd98a, 0.24, 0.14], [0.3, 0.24, 0x5a2c18, -0.2, -0.06]]),
+  bild1: gemaelde(0x7a1a2a, [[0.24, 0.36, 0xf3e8cf, -0.12, 0.02], [0.24, 0.36, 0xf3e8cf, 0.14, -0.03], [0.08, 0.1, 0xc13a2e, -0.12, 0.02], [0.08, 0.1, 0x141416, 0.14, -0.03]]),
+  bild2: gemaelde(0x1b2036, [[0.5, 0.05, 0xd4a640, 0, 0.12], [0.36, 0.05, 0xd4a640, 0, 0.0], [0.22, 0.05, 0xd4a640, 0, -0.12], [0.1, 0.1, 0xf3e8cf, -0.32, 0.2]]),
+  leuchter: () => kronleuchterBauen(),
+  pflanze: () => pflanzeBauen(),
+  // Ein Meter Zierleiste, wird auf die Länge der Wand gezogen
+  leiste() {
+    const g = new THREE.Group();
+    kiste(g, 1, 0.12, 0.07, GOLD, 0, 0, 0.035);
+    kiste(g, 1, 0.04, 0.11, 0xf0cf7a, 0, 0.05, 0.055);
+    return zusammenfassen(g);
+  },
+  lauflichtA: lauflicht(0),
+  lauflichtB: lauflicht(1),
+  // Gratis-Getränke: Wagen mit Flaschen und Gläsern, ab Stufe 5 mit Sekt im Kühler
+  getraenkewagen() {
+    const g = new THREE.Group();
+    for (const y of [0.32, 0.86]) kiste(g, 1.0, 0.04, 0.55, 0x6b3a20, 0, y, 0);
+    for (const x of [-0.47, 0.47]) for (const z of [-0.24, 0.24]) {
+      zylinder(g, 0.02, 0.02, 0.86, GOLD, x, 0.5, z, 8);
+      zylinder(g, 0.06, 0.06, 0.04, 0x17181c, x, 0.06, z, 14).rotation.x = Math.PI / 2;
+    }
+    for (const s of [-1, 1]) kiste(g, 0.98, 0.03, 0.03, GOLD, 0, 1.0, s * 0.25);
+    [0x3a7a3a, 0xa05a20, 0x8a1a2a, 0x2f6f9a].forEach((farbe, k) => { zylinder(g, 0.045, 0.045, 0.24, farbe, -0.36 + k * 0.13, 1.0, -0.12, 10); zylinder(g, 0.016, 0.025, 0.1, farbe, -0.36 + k * 0.13, 1.17, -0.12, 8); });
+    for (let k = 0; k < 6; k++) zylinder(g, 0.035, 0.025, 0.12, 0xdff2f6, 0.12 + (k % 3) * 0.13, 0.94, -0.08 + Math.floor(k / 3) * 0.17, 10);
+    for (let k = 0; k < 4; k++) zylinder(g, 0.05, 0.05, 0.14, [0xe8b24a, 0xd9694f, 0xf3e8cf, 0x5b9e6b][k], -0.3 + k * 0.2, 0.41, 0, 12);
+    return zusammenfassen(g);
+  },
+  sekt() {
+    const g = new THREE.Group();
+    zylinder(g, 0.13, 0.1, 0.2, 0xd8dde4, -0.28, 0.98, 0.12, 20);
+    zylinder(g, 0.05, 0.05, 0.26, 0x1f5a32, -0.28, 1.14, 0.12, 12).rotation.z = 0.25;
+    zylinder(g, 0.02, 0.03, 0.12, GOLD, -0.33, 1.32, 0.12, 10).rotation.z = 0.25;
+    for (const x of [0.02, 0.12]) { zylinder(g, 0.03, 0.01, 0.12, 0xfff3c4, x, 0.96, 0.18, 10); zylinder(g, 0.004, 0.004, 0.08, 0xdff2f6, x, 0.9, 0.18, 6); }
+    return zusammenfassen(g);
+  },
+  snackschale() {
+    const g = new THREE.Group();
+    zylinder(g, 0.16, 0.1, 0.09, 0xc13a2e, 0, 0.045, 0, 20);
+    for (let k = 0; k < 9; k++) kugel(g, 0.035, k % 3 ? 0xf0c860 : 0xd89a3a, Math.cos(k * 2.4) * 0.09 * (k % 3 ? 1 : 0.3), 0.1 + (k % 2) * 0.02, Math.sin(k * 2.4) * 0.09 * (k % 3 ? 1 : 0.3));
+    return zusammenfassen(g);
+  },
+  popcornmaschine() {
+    const g = new THREE.Group();
+    kiste(g, 0.8, 0.75, 0.6, 0xb3261e, 0, 0.375, 0);
+    for (const s of [-1, 1]) kiste(g, 0.12, 0.7, 0.02, 0xf3e8cf, s * 0.2, 0.375, 0.31);
+    kiste(g, 0.86, 0.05, 0.66, GOLD, 0, 0.78, 0);
+    for (const x of [-0.39, 0.39]) for (const z of [-0.29, 0.29]) kiste(g, 0.04, 0.75, 0.04, GOLD, x, 1.17, z);
+    for (let k = 0; k < 34; k++) kugel(g, 0.045, k % 4 ? 0xfff0b8 : 0xf6dc8a, ((k * 7) % 11 - 5) * 0.062, 0.84 + Math.floor(k / 12) * 0.06, ((k * 5) % 7 - 3) * 0.07);
+    kiste(g, 0.9, 0.1, 0.7, 0xb3261e, 0, 1.58, 0);
+    leuchtet(g, new THREE.BoxGeometry(0.6, 0.18, 0.02), 0xffe2a0, 0, 1.72, 0.34);
+    kiste(g, 0.7, 0.26, 0.02, 0x7d1420, 0, 1.72, 0.33);
+    return zusammenfassen(g);
+  },
+  // Toiletten: Spiegel aus der Ausstattung, Wagen mit Eimer und Mopp von der Reinigung
+  spiegel() {
+    const g = new THREE.Group();
+    kiste(g, 2.4, 1.1, 0.05, GOLD, 0, 0, 0.025);
+    kiste(g, 2.24, 0.94, 0.02, 0xd6ebf0, 0, 0, 0.055);
+    for (const x of [-0.8, 0, 0.8]) leuchtet(g, new THREE.SphereGeometry(0.07, 12, 8), 0xfff3d8, x, 0.66, 0.08);
+    return zusammenfassen(g);
+  },
+  putzwagen() {
+    const g = new THREE.Group();
+    kiste(g, 0.7, 0.06, 0.45, 0x3f6f9a, 0, 0.18, 0);
+    for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.18]) zylinder(g, 0.05, 0.05, 0.04, 0x17181c, x, 0.07, z, 12).rotation.x = Math.PI / 2;
+    zylinder(g, 0.2, 0.16, 0.36, 0xe8b24a, -0.12, 0.38, 0, 18);
+    zylinder(g, 0.19, 0.19, 0.02, 0x9fd3e4, -0.12, 0.54, 0, 18);
+    kiste(g, 0.04, 0.7, 0.4, 0xc9ced4, 0.33, 0.55, 0);
+    zylinder(g, 0.022, 0.022, 1.5, 0xb07a45, -0.05, 1.05, 0.05, 10).rotation.z = 0.14;
+    zylinder(g, 0.13, 0.17, 0.16, 0xf3e8cf, 0.05, 0.36, 0.05, 14);
+    return zusammenfassen(g);
+  },
+};
+const dekoVorlagen = {};
+export function dekoHolen(name) {
+  dekoVorlagen[name] ??= DEKOTEILE[name]();
+  return dekoVorlagen[name].clone();
 }
-export function tresorBauen() {
-  const g = new THREE.Group();
-  kiste(g, 1.2, 1.4, 1.0, 0x4a525b, 0, 0.75, 0); kiste(g, 1.0, 1.2, 0.05, 0x6a747f, 0, 0.75, 0.52);
-  const rad = zylinder(g, 0.18, 0.18, 0.06, GOLD, 0.1, 0.85, 0.57, 20); rad.rotation.x = Math.PI / 2;
-  kiste(g, 0.06, 0.3, 0.06, GOLD, -0.3, 0.85, 0.57);
-  return zusammenfassen(g);
-}
-export function pflanzeBauen() {
+
+function pflanzeBauen() {
   const g = new THREE.Group();
   zylinder(g, 0.32, 0.24, 0.5, 0xb5623c, 0, 0.25, 0);
   for (let k = 0; k < 14; k++) { const b = kiste(g, 0.12, 1.1, 0.03, k % 2 ? 0x3d8a4a : 0x2f6f3c, Math.sin(k * 1.9) * 0.28, 1.0, Math.cos(k * 1.9) * 0.28); b.rotation.set(Math.cos(k * 1.9) * 0.5, k, -Math.sin(k * 1.9) * 0.5); }

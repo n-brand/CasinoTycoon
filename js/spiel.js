@@ -1,9 +1,10 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN,
+  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG,
 } from './balance.js';
 import { SPIELE } from './spiele.js';
+import { ERFOLGE } from './erfolge.js';
 
 export const VERSION = 4;
 export const STUFEN = ['einsatz', 'werbung', 'getraenke', 'personal'];
@@ -18,8 +19,11 @@ export const neuesZimmer = (einheiten = 1) => ({
   gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz, vip }
   naechsterGast: 1,
   einnahmen: [], // letzte 60 Sekunden, für die Anzeige pro Minute
+  heute: 0, // Einnahmen am laufenden Spieltag
+  gestern: 0, // und am letzten ganzen Spieltag
 });
 
+const keinGestern = () => ({ nummer: 0, einnahmen: 0, gaeste: 0, ausgegeben: 0, vorher: 0 }); // nummer: welcher Spieltag, 0 = noch keiner. vorher: Einnahmen am Tag davor, 0 = unbekannt
 const keineAktionen = () => Object.fromEntries(AKTIONEN.map((a) => [a.id, 0]));
 
 export function neuerSpielstand() {
@@ -35,12 +39,21 @@ export function neuerSpielstand() {
     aktionen: keineAktionen(), // restliche Sekunden je Aktion aus dem Büro
     stimmung: 0,
     offen: { betrag: 0, zimmer: 0, vorteil: 0 }, // eigener Einsatz einer laufenden Runde
+    tag: { ab: 0, gaeste: 0, ausgegeben: 0, gestern: keinGestern() }, // laufender Spieltag, gezählt ab dieser Spielzeit
+    erfolge: Object.fromEntries(ERFOLGE.map((e) => [e.id, 0])), // Spieltag, an dem er erreicht wurde, 0 = noch nicht
     statistik: {
       verdient: 0, offline: 0, cheats: 0, getraenke: 0, trinkgeld: 0, autos: 0, vips: 0, besucher: 0, siegZeit: null,
       gegangen: { genug: 0, voll: 0 },
       gaeste: leereQuote(), selbst: leereQuote(),
     },
   };
+}
+
+// ---- Spieluhr ----
+export const spieltag = (s) => Math.floor(s.zeit / TAG.sekunden) + 1;
+export function uhrzeit(s) {
+  const minuten = Math.floor(((s.zeit % TAG.sekunden) / TAG.sekunden) * 24 * 60);
+  return { stunde: Math.floor(minuten / 60), minute: minuten % 60 };
 }
 
 // ---- abgeleitete Werte, i = Nummer des Zimmers ----
@@ -77,8 +90,9 @@ export const gaesteImHaus = (s) => s.zimmer.reduce((n, z, i) => n + (i === EINGA
 
 export const plaetze = (s, i) => ZIMMER[i].plaetze[s.zimmer[i].groesse];
 export const sitze = (s, i) => s.zimmer[i].einheiten * ZIMMER[i].sitze;
-// Einsatz im Spielzimmer, Getränkepreis an der Bar, bei den Toiletten 0
-export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => Math.round((ZIMMER[i].einsatz ?? 0) * wirkung('einsatz', stufe)
+// Einsatz im Spielzimmer in ganzen Dollar, Getränkepreis an der Bar auf den Cent (sonst brächten die ersten Stufen nichts), bei den Toiletten 0
+const genau = (i, n) => (ZIMMER[i].einsatz < 10 ? Math.round(n * 100) / 100 : Math.round(n));
+export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => genau(i, (ZIMMER[i].einsatz ?? 0) * wirkung('einsatz', stufe)
   * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung) * (istSpiel(i) ? (1 + zufriedenheit(s)) * (1 + ausAktionen(s, 'einsatz')) : 1));
 export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
 export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
@@ -141,10 +155,15 @@ export function angebot(s, i, id, menge = 1) {
   return { anzahl, preis: summe };
 }
 
+function ausgeben(s, betrag) {
+  s.kasse -= betrag;
+  s.tag.ausgegeben += betrag;
+}
+
 export function kaufen(s, i, id, menge = 1) {
   const a = angebot(s, i, id, menge);
   if (!a || s.kasse < a.preis) return false;
-  s.kasse -= a.preis;
+  ausgeben(s, a.preis);
   if (id === 'einheit') s.zimmer[i].einheiten += 1;
   else if (id === 'vergroessern') s.zimmer[i].groesse += 1;
   else s.zimmer[i].stufen[id] += a.anzahl;
@@ -166,7 +185,7 @@ export const aktionPreis = (s, id) => Math.max(aktion(id).mindestens, runden2(er
 export function aktionStarten(s, id) {
   const preisJetzt = aktionPreis(s, id);
   if (s.aktionen[id] > 0 || s.kasse < preisJetzt) return false;
-  s.kasse -= preisJetzt;
+  ausgeben(s, preisJetzt);
   s.aktionen[id] = aktion(id).dauer;
   return true;
 }
@@ -177,7 +196,7 @@ export const bringtZimmer = (s) => (ZIMMER[s.zimmer.length] ? unterschied(s, (n)
 export function zimmerKaufen(s) {
   const naechstes = ZIMMER[s.zimmer.length];
   if (!naechstes || s.kasse < naechstes.preis) return false;
-  s.kasse -= naechstes.preis;
+  ausgeben(s, naechstes.preis);
   s.zimmer.push(neuesZimmer());
   s.aktuell = s.zimmer.length - 1;
   return true;
@@ -220,14 +239,14 @@ export function naechstesZiel(s) {
 export function rateZahlen(s) {
   const r = RATEN[s.raten];
   if (!r || s.kasse < r.betrag) return false;
-  s.kasse -= r.betrag;
+  ausgeben(s, r.betrag);
   s.raten += 1;
   return true;
 }
 
 export function freispieleStarten(s) {
   if (!rivaleAktiv(s) || s.freispiele > 0 || s.kasse < freispielePreis(s)) return false;
-  s.kasse -= freispielePreis(s);
+  ausgeben(s, freispielePreis(s));
   s.freispiele = FREISPIELE.dauer;
   return true;
 }
@@ -290,6 +309,7 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
       if (vip) s.statistik.vips += 1;
       z.gaeste.push({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip });
       s.statistik.besucher += 1;
+      if (art !== 'service') s.tag.gaeste += 1; // am Eingang und auf der Toilette sind es dieselben Gäste
     } else s.statistik.gegangen.voll += 1;
   }
   const belegt = new Set(z.gaeste.map((g) => g.platz)), frei = [];
@@ -326,6 +346,7 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
     s.kasse += einnahme;
     s.statistik.verdient += einnahme;
     z.einnahmen[z.einnahmen.length - 1] += einnahme;
+    z.heute += einnahme;
     ereignisse.push({ art: 'runde', zimmer: i, gast: g, ergebnis, gewinn, einsatz: betrag, einnahme });
     if (rng() >= ende) return true;
     s.statistik.gegangen.genug += 1;
@@ -333,9 +354,30 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
   });
 }
 
+// Um Mitternacht: „heute“ wird „gestern“. Ein Tag, der erst mittendrin gezählt wurde (alter Spielstand), wird nicht gezeigt.
+function tagAbschliessen(s, nummer) {
+  const { ab, gaeste, ausgegeben, gestern } = s.tag, ganz = ab <= (nummer - 1) * TAG.sekunden + 1;
+  s.tag = {
+    ab: s.zeit, gaeste: 0, ausgegeben: 0,
+    gestern: ganz ? { nummer, einnahmen: s.zimmer.reduce((summe, z) => summe + z.heute, 0), gaeste, ausgegeben, vorher: gestern.nummer === nummer - 1 ? gestern.einnahmen : 0 } : keinGestern(),
+  };
+  for (const z of s.zimmer) { z.gestern = ganz ? z.heute : 0; z.heute = 0; }
+}
+
+// Neu erreichte Erfolge. Trägt sie mit dem Spieltag ein, jeder kommt darum nur einmal zurück.
+export function erfolgePruefen(s) {
+  const w = { gaeste: gaesteImHaus(s), proMinute: einnahmenProMinute(s), tag: spieltag(s) }, neu = ERFOLGE.filter((e) => !s.erfolge[e.id] && e.da(s, w));
+  for (const e of neu) s.erfolge[e.id] = w.tag;
+  return neu;
+}
+
 export function schritt(s, dt, rng = Math.random) {
-  const ereignisse = [], vorher = Math.floor(s.zeit);
+  const ereignisse = [], vorher = Math.floor(s.zeit), tag = spieltag(s);
   s.zeit += dt;
+  if (spieltag(s) > tag) {
+    tagAbschliessen(s, tag);
+    ereignisse.push({ art: 'tag', nummer: tag });
+  }
   for (const z of s.zimmer) {
     if (Math.floor(s.zeit) === vorher && z.einnahmen.length) continue;
     z.einnahmen.push(0);

@@ -1,31 +1,40 @@
 // Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
-import { OrbitControls } from '../lib/OrbitControls.js';
 import { SYMBOLE, ZIMMER, AUSBAU, RATEN } from './balance.js';
-import { zahl, geld } from './zahlen.js';
+import { zahl } from './zahlen.js';
 import { canvasTex, zusammenfassen } from './teile/helfer.js';
 import { buildSpielautomat, slotSymDraw } from './teile/spielautomat.js';
 import { buildFigur, FIG_PERSONAL } from './teile/figur.js';
-import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, tuerfluegelBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG, bueroBauen, regalBauen, tresorBauen, pflanzeBauen } from './teile/einrichtung.js';
+import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG, dekoHolen } from './teile/einrichtung.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
 const ZEICHEN = { sieben: '7', diamant: 'D', glocke: 'G', stern: 'S', zitrone: 'L', kirsche: 'C' };
 const FARBEN = [0x6a1ab0, 0xb01028, 0x1a4ab0, 0x0f7a4a, 0x8a6a10];
 const GOLDEN = 0xd4a640;
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
+const OBEN = new THREE.Vector3(0, 1, 0);
+
+// Was im Zimmer dazukommt, wenn man es ausbaut: [Verbesserung, ab Stufe, Deko]. Nicht jede Stufe ändert etwas, dafür fällt jede Neuerung auf.
+const EDEL = [['einsatz', 5, 'wandleuchten'], ['einsatz', 25, 'bilder'], ['einsatz', 50, 'leuchter'], ['einsatz', 100, 'zierleiste'], ['werbung', 5, 'lauflicht']];
+const DEKO = {
+  spiel: [...EDEL, ['getraenke', 1, 'getraenkewagen'], ['getraenke', 5, 'sekt']],
+  bar: [['einsatz', 3, 'wandleuchten'], ['einsatz', 10, 'bilder'], ['einsatz', 25, 'leuchter'], ['einsatz', 50, 'zierleiste'], ['werbung', 5, 'lauflicht'], ['getraenke', 1, 'snacks'], ['getraenke', 5, 'popcorn']],
+  toiletten: [['getraenke', 1, 'wandleuchten'], ['getraenke', 3, 'pflanze'], ['getraenke', 6, 'spiegel'], ['getraenke', 10, 'zierleiste'], ['personal', 1, 'putzwagen']],
+};
 
 // Grundriss eines Zimmers. stellplaetze: [x, z, Blickrichtung x, z], bei Tischen sitzen die Gäste in Blickrichtung.
-const ABSTAND = { eingang: 3, parkplatz: 7.7, bar: 4.6, blackjack: 4.2, roulette: 5.4, poker: 5.4 };
-function grundriss(nr, groesse) {
+const ABSTAND = { parkplatz: 7.7, bar: 4.6, blackjack: 4.2, roulette: 5.4, poker: 5.4 };
+function grundriss(nr, { groesse, einheiten }) {
   const { spiel, plaetze, id } = ZIMMER[nr];
+  if (spiel === 'eingang') { // ein Portal in der Fassade, das mit jedem Kauf grösser wird
+    const tor = torMass(einheiten), tiefe = 11;
+    return { id, spiel, tor, breite: Math.max(11, tor.breite + 7), tiefe, stellplaetze: [[0, -tiefe / 2 + 0.12, 0, 1]] };
+  }
   if (ABSTAND[spiel]) {
     if (spiel === 'parkplatz') { // rechts bleibt eine Fahrspur frei
       const reihen = plaetze[groesse] / 2, breite = 2 * ABSTAND.parkplatz + 4.2, tiefe = reihen * 6.2 + 4.5;
       return { id, spiel, breite, tiefe, stellplaetze: Array.from({ length: plaetze[groesse] }, (_, k) => [(k % 2 - 0.5) * ABSTAND.parkplatz - 1.7, -tiefe / 2 + 2.2 + Math.floor(k / 2) * 6.2, 0, 1]) };
-    }
-    if (spiel === 'eingang') { // Türen nebeneinander in der Rückwand
-      const n = plaetze[groesse], breite = Math.max(11, n * ABSTAND.eingang + 3), tiefe = 11;
-      return { id, spiel, breite, tiefe, stellplaetze: Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ABSTAND.eingang).sort((a, b) => Math.abs(a) - Math.abs(b)).map((x) => [x, -tiefe / 2 + 0.12, 0, 1]) };
     }
     const n = plaetze[groesse], spalten = Math.ceil(Math.sqrt(n)), reihen = Math.ceil(n / spalten);
     const breite = Math.max(11, spalten * ABSTAND[spiel] + 2.4), tiefe = reihen * 3.7 + 5.4 + (spiel === 'bar' ? 0.4 : 0);
@@ -139,22 +148,34 @@ function spieltischBauen([x, z], spiel, nr, spur) {
     g.add(c);
   }
   const gang = ABSTAND[spiel] / 2 + 0.1;
-  let detektor, teppich, fluegel;
-  if (spiel === 'eingang') {
-    detektor = detektorBauen();
-    detektor.position.z = 1.9;
-    teppich = rotTeppichBauen();
-    fluegel = [-1, 1].map((s) => { const f = tuerfluegelBauen(); f.position.set(s * 0.47, 0, 0.02); if (s > 0) f.rotation.y = Math.PI; g.add(f); return f; });
-    g.add(detektor, teppich);
-  }
   return {
-    detektor, teppich, fluegel, offen: 0, g, dreht, hoehe: 2.1, zug: 0, malen() {},
+    g, dreht, hoehe: 2.1, zug: 0, malen() {},
     sitze: sitze.map(([sx, sz]) => {
       const ort = new THREE.Vector3(x + sx, 0, z + sz);
       if (spiel === 'parkplatz') return { ort, blick: 0, weg: [new THREE.Vector3(spur, 0, z + 3.3), new THREE.Vector3(x + sx, 0, z + 3.3)], ruhig: true };
-      if (spiel === 'eingang') return { ort, blick: 0, weg: [new THREE.Vector3(x, 0, z + 5.6)], ende: [new THREE.Vector3(x, 0, z - 0.6)], ruhig: true };
       const seite = x + (sx < 0 ? -gang : gang);
       return { ort, blick: Math.atan2(sx * 0.6, sz), weg: [new THREE.Vector3(seite, 0, z + 2.05)], gang: true };
+    }),
+  };
+}
+
+// Das Portal mit seinen Türen. Gäste kommen davor auf dem Gehweg an und gehen dann durch ihre Tür in die Halle dahinter.
+function eingangBauen([, z], tor) {
+  const { g, tueren } = portalBauen(tor.n), detektor = new THREE.Group(), teppich = rotTeppichBauen(tor.teppich);
+  g.position.z = z;
+  for (const t of tueren) {
+    const dreht = t.art === 'dreh', d = detektorBauen(dreht ? 1.3 : t.breite - 0.04);
+    d.position.set(t.x, 0, dreht ? t.radius + 0.95 : 1.9);
+    detektor.add(d);
+    t.z = z;
+  }
+  g.add(detektor, teppich);
+  const punkt = (x, dz) => new THREE.Vector3(x, 0, z + dz);
+  return {
+    g, detektor, teppich, tueren, hoehe: 2.1, zug: 0, malen() {},
+    sitze: tor.plaetze.map(({ tuer, x }) => {
+      const t = tueren[tuer];
+      return { ort: punkt(x, tor.vorn), blick: 0, weg: [punkt(x, tor.vorn + 2.6)], ende: t.art === 'dreh' ? [punkt(t.x, t.radius + 0.5)] : [punkt(x, -3.1)], ruhig: true, tuer: t };
     }),
   };
 }
@@ -249,19 +270,17 @@ export function halleBauen(behaelter) {
   // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
   let bau = null, gebaut = '';
   let empfang, buesche, eintreiber = [], schild, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
+  let deko, dekoDa = '', lauflichter = [], blinkzeit = 0;
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
   let nahAnsicht;
-  kamera.position.copy(ANSICHT.ort);
-  const steuerung = new OrbitControls(kamera, leinwand);
-  steuerung.target.copy(ANSICHT.ziel);
-  Object.assign(steuerung, { enablePan: false, enableDamping: true, minDistance: 6, maxDistance: 15, minPolarAngle: 0.35, maxPolarAngle: 1.35, minAzimuthAngle: -0.85, maxAzimuthAngle: 0.85 });
-  leinwand.style.touchAction = 'pan-y'; // senkrecht wischen scrollt die Seite, waagrecht dreht die Ansicht
+  const blick = ANSICHT.ziel.clone(); // dahin schaut die Kamera
+  let pendelzeit = 0, versatz = 0; // versatz: Pixel, um die die Mitte nach links rückt, wenn rechts ein Fenster steht
 
   const figuren = new Map(); // Gast-ID -> Figur
   const personal = [];
   const texteInLuft = [];
-  let flug = null, gemerkt = null, eigeneRunde = null, nah = false, nachbau = false;
+  let flug = null, eigeneRunde = null, nah = false, nachbau = false;
 
   // sitz: Nummer des Gästeplatzes im Zimmer -> Automat oder Tisch und Stuhl
   const sitzFinden = (platz) => { const je = automaten[0].sitze.length; const a = automaten[Math.floor(platz / je)]; return a && { a, sitz: a.sitze[platz % je] }; };
@@ -283,69 +302,23 @@ export function halleBauen(behaelter) {
     eigeneRunde = null;
     personal.length = 0;
     eintreiber = [];
+    dekoDa = '';
+    lauflichter = [];
   }
 
   function ansichtSetzen(W, D) {
-    const k = Math.max(W / 13, D / 11.5);
+    const k = Math.max(W / 13, D / 11.5) * 1.32; // so weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben
     ANSICHT.ort.set(0, 7.6 * k, 12.2 * k);
-    steuerung.minDistance = 5;
-    steuerung.maxDistance = 16 * k;
     flug = null;
+    pendelzeit = 0;
     const da = nah ? nahAnsicht : ANSICHT;
-    if (nah) gemerkt = { ort: ANSICHT.ort.clone(), ziel: ANSICHT.ziel.clone() };
     kamera.position.copy(da.ort);
-    steuerung.target.copy(da.ziel);
-    kamera.lookAt(da.ziel);
-    steuerung.enabled = !nah;
-  }
-
-  // Büro: keine Gäste, dafür ein Wandbildschirm mit den Einnahmen je Zimmer.
-  let bildschirm;
-  function bueroEinrichten() {
-    neuerBau();
-    szene.background.setHex(0x0b1512);
-    const W = 11, D = 9;
-    const raum = raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: D / 2 - 2.4, id: 'buero' });
-    schild = schildBauen('BÜRO');
-    bildschirm = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({ map: canvasTex(1024, 512, () => {}) }));
-    for (const o of [...raum.children, schild, bildschirm]) if (o.isMesh) o.userData.eigen = true;
-    schild.position.set(0, 3.85, -D / 2 + 0.06);
-    bildschirm.position.set(0, 2.2, -D / 2 + 0.1);
-    schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
-    schildlicht.intensity = 22;
-    schild.material.color.setScalar(0.9);
-    const stellen = (o, x, z, ry = 0) => { o.position.set(x, 0, z); o.rotation.y = ry; bau.add(o); return o; };
-    bau.add(raum, schild, bildschirm);
-    stellen(bueroBauen(), 0, -0.3);
-    stellen(regalBauen(), -W / 2 + 0.35, -1.2, Math.PI / 2);
-    stellen(regalBauen(), -W / 2 + 0.35, 1.4, Math.PI / 2);
-    stellen(tresorBauen(), W / 2 - 0.8, -D / 2 + 1, -Math.PI / 4);
-    stellen(pflanzeBauen(), -W / 2 + 0.8, -D / 2 + 0.8);
-    stellen(pflanzeBauen(), W / 2 - 0.7, 0.2);
-    const chef = stellen(figurVorlage({ haut: 0xd8a880, haar: 0x3a2414, oberteil: 0x22324a, hose: 0x17181c, frisur: 0, schulter: 1.06 }), 0, -1.35, Math.PI);
-    personal[0] = { gelenke: gelenkeVon(chef), phase: 0 };
-    ansichtSetzen(W, D);
-  }
-  let gemalt = null;
-  function bueroZeichnen(zahlen) {
-    if (gebaut !== 'buero') { gebaut = 'buero'; gemalt = null; bueroEinrichten(); }
-    if (gemalt === zahlen) return;
-    gemalt = zahlen;
-    const tex = bildschirm.material.map, c = tex.image.getContext('2d'), liste = zahlen.filter((z) => z.geld > 0), hoch = Math.max(1, ...liste.map((z) => z.geld));
-    c.fillStyle = '#0d1a22'; c.fillRect(0, 0, 1024, 512);
-    c.fillStyle = '#f3e8cf'; c.font = 'bold 40px "Trebuchet MS", sans-serif'; c.textAlign = 'left'; c.fillText('Einnahmen pro Minute', 36, 60);
-    const zeile = Math.min(64, 420 / Math.max(1, liste.length));
-    liste.forEach((z, k) => {
-      const y = 100 + k * zeile;
-      c.fillStyle = '#a9c0b4'; c.font = `${Math.min(30, zeile * 0.55)}px "Trebuchet MS", sans-serif`; c.textAlign = 'left'; c.fillText(z.name, 36, y + zeile * 0.55);
-      c.fillStyle = '#e8b24a'; c.fillRect(270, y + zeile * 0.12, Math.max(4, (z.geld / hoch) * 460), zeile * 0.6);
-      c.fillStyle = '#f3e8cf'; c.textAlign = 'right'; c.fillText(geld(z.geld), 990, y + zeile * 0.55);
-    });
-    tex.needsUpdate = true;
+    blick.copy(da.ziel);
+    kamera.lookAt(blick);
   }
 
   function umbauen(s) {
-    const plan = grundriss(s.aktuell, s.zimmer[s.aktuell].groesse), { breite: W, tiefe: D, spiel } = plan;
+    const plan = grundriss(s.aktuell, s.zimmer[s.aktuell]), { breite: W, tiefe: D, spiel } = plan;
     neuerBau();
     tuer = new THREE.Vector3(W / 2 - 0.4, 0, D / 2 - 2.4);
     treffpunkt = new THREE.Vector3(W / 2 - 3.2, 0, D / 2 - 2.9);
@@ -366,9 +339,9 @@ export function halleBauen(behaelter) {
       dame.rotation.y = Math.PI;
       empfang.add(dame);
       buesche = new THREE.Group();
-      plan.stellplaetze.forEach(([x]) => { for (const s of [-1, 1]) { const b = buchsbaumBauen(); b.position.set(x + s * 1.42, 0, -D / 2 + 0.75); buesche.add(b); } });
+      for (const s of [-1, 1]) { const b = buchsbaumBauen(); b.position.set(s * (plan.tor.breite / 2 + 1), 0, -D / 2 + 0.75); buesche.add(b); }
     }
-    personalplaetze = spiel === 'eingang' ? plan.stellplaetze.slice(0, 5).map(([x, z]) => [x + ABSTAND.eingang / 2, z + 2.2, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
+    personalplaetze = spiel === 'eingang' ? [[1, 0.95, 2], [-1, 0.95, 2], [1, 1.9, 2.6], [1, 1, 3.5], [-1, 1, 3.5]].map(([s, dx, dz]) => [s * (plan.tor.breite / 2 + dx), -D / 2 + dz, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
     const aussen = spiel === 'eingang', raum = aussen ? aussenBauen(plan) : raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: tuer.z, id: plan.id });
     szene.background.setHex(aussen ? 0x141d33 : 0x0b1512);
     schild = schildBauen(aussen ? 'CASINO' : ZIMMER[s.aktuell].name.toUpperCase());
@@ -386,7 +359,8 @@ export function halleBauen(behaelter) {
     leuchter = kronleuchterBauen();
     leuchter.position.set(0, 3.7, -1);
     team = new THREE.Group();
-    bau.add(raum, schild, leuchter, team);
+    deko = new THREE.Group();
+    bau.add(raum, schild, leuchter, team, deko);
     if (extra) bau.add(extra);
     if (empfang) bau.add(empfang, buesche);
     if (spiel === 'automat' || spiel === 'crash') {
@@ -394,10 +368,10 @@ export function halleBauen(behaelter) {
       eigener = automatBauen([x, z, -Math.SQRT1_2, Math.SQRT1_2], GOLDEN, spiel);
       eigener.malen({ zeile: 'für dich' });
       bau.add(eigener.g);
-      nahAnsicht = { ort: new THREE.Vector3(x - 2.1, 2.35, z + 2.2), ziel: new THREE.Vector3(x, 1.6, z) };
+      nahAnsicht = { ort: new THREE.Vector3(x - 3.3, 2.75, z + 3.4), ziel: new THREE.Vector3(x, 1.45, z) };
     } else {
       const [x, z] = plan.stellplaetze[0];
-      nahAnsicht = { ort: new THREE.Vector3(x, 3.3, z + 3.6), ziel: new THREE.Vector3(x, 0.9, z - 0.1) };
+      nahAnsicht = { ort: new THREE.Vector3(x, 4.2, z + 4.9), ziel: new THREE.Vector3(x, 0.9, z - 0.1) };
     }
     ansichtSetzen(W, D);
     return plan;
@@ -419,7 +393,7 @@ export function halleBauen(behaelter) {
       da.add(gast.id);
       const platz = gast.platz < 0 ? `w${warteplatz}` : `a${gast.platz}`;
       let f = figuren.get(gast.id);
-      if (f?.geht) { f.geht = false; f.platz = null; } // nach dem Zurücksetzen beginnen die Nummern neu
+      if (f?.geht) { f.geht = false; f.platz = f.tuergang = null; } // nach dem Zurücksetzen beginnen die Nummern neu
       if (!f) {
         const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.vip ? vipBauen(gast.id) : gastBauen(gast.id);
         g.position.copy(tuer);
@@ -444,7 +418,12 @@ export function halleBauen(behaelter) {
     for (const [id, f] of figuren) {
       if (da.has(id) || f.geht) continue;
       f.geht = true;
-      if (f.sitz?.ende && f.automat) f.automat.oeffnen = 1.4; // die Tür geht auf
+      if (f.sitz?.tuer?.art === 'dreh' && !ruhig.matches) { // wartet am Platz, bis die Drehtür frei ist, siehe drehtuerenBewegen
+        f.automat = null;
+        f.tuergang = 'bereit';
+        f.sitz.tuer.schlange.push(f);
+        continue;
+      }
       f.automat = null;
       figurSchicken(f, ...(f.sitz?.ende ?? [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
     }
@@ -456,18 +435,52 @@ export function halleBauen(behaelter) {
     for (let i = 0; i < n; i++) gruppe.add(bauen(i));
   }
 
-  function zeichnen(s, buero) {
-    if (buero) return bueroZeichnen(buero);
-    const z = s.zimmer[s.aktuell], schluessel = `${s.aktuell}/${z.groesse}`;
+  // Deko nach Ausbau aufstellen. Neu gebaut wird nur, wenn etwas dazukommt oder wegfällt.
+  function dekoAufstellen(z) {
+    const { breite: W, tiefe: D, spiel, id } = plan, liste = DEKO[id] ?? (ZIMMER.find((x) => x.id === id).art === 'spiel' ? DEKO.spiel : []);
+    const da = liste.filter(([stufe, ab]) => z.stufen[stufe] >= ab).map(([, , was]) => was), schluessel = `${da}/${spiel === 'bar' ? z.einheiten : ''}`;
+    if (schluessel === dekoDa) return;
+    dekoDa = schluessel;
+    deko.clear();
+    lauflichter = [];
+    const stellen = (name, x, y, zz, ry = 0) => { const o = dekoHolen(name); o.position.set(x, y, zz); o.rotation.y = ry; deko.add(o); return o; };
+    // An den Seitenwänden, rechts mit Abstand zur Tür
+    const ander = (name, y, von, abstand) => {
+      for (let zz = -D / 2 + von; zz < D / 2 - 0.9; zz += abstand) {
+        stellen(typeof name === 'function' ? name(zz) : name, -W / 2 + 0.02, y, zz, Math.PI / 2);
+        if (Math.abs(zz - tuer.z) > 1.3) stellen(typeof name === 'function' ? name(zz + 1) : name, W / 2 - 0.02, y, zz, -Math.PI / 2);
+      }
+    };
+    let bildnr = 0;
+    for (const was of da) {
+      if (was === 'wandleuchten') ander('wandleuchte', 3.35, 1.5, 2.4);
+      if (was === 'bilder') ander(() => `bild${bildnr++ % 3}`, 3.35, 2.7, 2.4);
+      if (was === 'leuchter') for (const s of [-1, 1]) stellen('leuchter', s * Math.max(2.4, W / 4), 3.85, -1);
+      if (was === 'zierleiste') {
+        stellen('leiste', 0, 4.28, -D / 2 + 0.02).scale.x = W;
+        for (const s of [-1, 1]) stellen('leiste', s * (W / 2 - 0.02), 4.28, 0, -s * Math.PI / 2).scale.x = D;
+      }
+      if (was === 'lauflicht') lauflichter = ['lauflichtA', 'lauflichtB'].map((name) => stellen(name, schild.position.x, schild.position.y, schild.position.z));
+      if (was === 'getraenkewagen' || was === 'sekt') stellen(was, -W / 2 + 1.75, 0, D / 2 - 1.3, 0.35);
+      if (was === 'snacks') plan.stellplaetze.slice(0, z.einheiten).forEach(([x, zz]) => { for (const dx of [-0.9, 0, 0.9]) stellen('snackschale', x + dx, 1.12, zz + 0.08); });
+      if (was === 'popcorn') stellen('popcornmaschine', -W / 2 + 1.75, 0, D / 2 - 1.3, 0.5);
+      if (was === 'pflanze') stellen('pflanze', W / 2 - 0.65, 0, -D / 2 + 0.65);
+      if (was === 'spiegel') stellen('spiegel', -W / 2 + 0.02, 1.85, D / 2 - 1.85, Math.PI / 2);
+      if (was === 'putzwagen') stellen('putzwagen', W / 2 - 1.9, 0, D / 2 - 0.75, -0.4);
+    }
+  }
+
+  function zeichnen(s) {
+    const z = s.zimmer[s.aktuell], eingang = ZIMMER[s.aktuell].spiel === 'eingang', schluessel = `${s.aktuell}/${eingang ? z.einheiten : z.groesse}`;
     if (gebaut !== schluessel) {
       gebaut = schluessel;
       plan = umbauen(s);
       nachbau = true;
     }
-    const n = z.einheiten;
+    const n = eingang ? 1 : z.einheiten;
     while (automaten.length < n) {
       const i = automaten.length, ort = plan.stellplaetze[i];
-      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel) : plan.spiel === 'wc' ? kabineAufstellen(ort) : spieltischBauen(ort, plan.spiel, i, plan.breite / 2 - 1.7);
+      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan.tor) : spieltischBauen(ort, plan.spiel, i, plan.breite / 2 - 1.7);
       automaten.push(a);
       bau.add(a.g);
     }
@@ -493,6 +506,7 @@ export function halleBauen(behaelter) {
     schild.material.color.setScalar(0.35 + 0.65 * licht);
     schildlicht.intensity = 34 * licht;
     leuchter.visible = s.raten >= 3 && plan.spiel !== 'parkplatz' && plan.spiel !== 'eingang';
+    dekoAufstellen(z);
     if (empfang) { // Security und VIP-Bereich gibt es erst mit dem Ausbau
       for (const a of automaten) { a.detektor.visible = z.stufen.personal >= 3; a.teppich.visible = z.stufen.getraenke >= 1; }
       empfang.visible = z.stufen.getraenke >= 5;
@@ -540,14 +554,12 @@ export function halleBauen(behaelter) {
     texteInLuft.push({ t, alter: 0 });
   }
 
-  function eigenerAutomat(neu) {
+  // Kamera zum eigenen Automaten oder zurück. rechts: so viele Pixel rückt die Mitte nach links, weil rechts ein Fenster steht.
+  function eigenerAutomat(neu, rechts = 0) {
     if (neu === nah) return;
     nah = neu;
-    if (nah) gemerkt = { ort: kamera.position.clone(), ziel: steuerung.target.clone() };
-    const ende = nah ? nahAnsicht : gemerkt;
-    if (!nah) gemerkt = null;
-    steuerung.enabled = false;
-    flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: steuerung.target.clone(), ort: ende.ort, ziel: ende.ziel, frei: !nah };
+    const ende = nah ? nahAnsicht : ANSICHT;
+    flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz, ort: ende.ort, ziel: ende.ziel, versatz: nah ? rechts : 0 };
   }
 
   // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis.
@@ -574,7 +586,12 @@ export function halleBauen(behaelter) {
     const soll = laeuft ? f.richtung : f.blick ?? 0;
     const unterschied = Math.atan2(Math.sin(soll - g.rotation.y), Math.cos(soll - g.rotation.y));
     g.rotation.y += unterschied * Math.min(1, dt * 10);
-    if (!G) return; // Autos haben keine Beine
+    if (G) gehbild(f, laeuft); // Autos haben keine Beine
+  }
+
+  // Nur die Haltung: Beine, Arme und Körper beim Gehen, Stehen oder Spielen
+  function gehbild(f, laeuft) {
+    const G = f.gelenke;
     const schwung = laeuft ? Math.sin(f.phase * 11) * 0.65 : 0;
     G.beinL.rotation.x = schwung;
     G.beinR.rotation.x = -schwung;
@@ -585,10 +602,51 @@ export function halleBauen(behaelter) {
     G.rumpf.position.y = 0.95 + (laeuft ? Math.abs(schwung) * 0.04 : Math.sin(f.phase * 2) * 0.01);
   }
 
+  // Drehtür: Einer nach dem anderen tritt vor, wartet auf ein freies Viertel und geht dann mit den Flügeln im Halbkreis nach innen.
+  // Winkel zählen von aussen über rechts nach innen, die Flügel stehen bei t.winkel plus Vielfachen von 90 Grad.
+  const VIERTEL = Math.PI / 2;
+  function drehtuerenBewegen(dt) {
+    for (const t of automaten.flatMap((a) => a.tueren ?? [])) {
+      if (t.art !== 'dreh') continue;
+      t.schlange = t.schlange.filter((f) => f.tuergang);
+      t.viertel = t.viertel.map((f) => (f?.tuergang ? f : null));
+      const [dran] = t.schlange;
+      t.tempo += ((dran || t.viertel.some(Boolean) ? 1.9 : 0.35) - t.tempo) * Math.min(1, dt * 4);
+      t.winkel += t.tempo * dt;
+      t.kreuz.rotation.y = t.winkel;
+      if (dran?.tuergang === 'bereit') { dran.tuergang = 'hin'; figurSchicken(dran, ...dran.sitz.ende); }
+      else if (dran?.tuergang === 'hin' && !dran.weg.length) { dran.tuergang = 'warten'; dran.blick = 0; }
+      else if (dran?.tuergang === 'warten') {
+        const mitte = (k) => (((t.winkel + VIERTEL * (k + 0.5)) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2); // Mitte des Viertels k
+        const k = [0, 1, 2, 3].find((n) => !t.viertel[n] && mitte(n) < 0.3);
+        if (k !== undefined) {
+          t.schlange.shift();
+          t.viertel[k] = dran;
+          dran.tuergang = 'drin';
+          dran.drehAb = t.winkel - mitte(k);
+          dran.drehRadius = Math.hypot(dran.g.position.x - t.x, dran.g.position.z - t.z);
+        }
+      }
+      t.viertel.forEach((f, k) => {
+        if (!f) return;
+        const a = t.winkel - f.drehAb, raus = a > 2.45;
+        f.drehRadius += ((raus ? t.radius + 0.6 : t.radius * 0.56) - f.drehRadius) * Math.min(1, dt * 7);
+        f.g.position.set(t.x + Math.sin(a) * f.drehRadius, 0, t.z + Math.cos(a) * f.drehRadius);
+        const soll = Math.atan2(-Math.cos(a), Math.sin(a)), unterschied = Math.atan2(Math.sin(soll - f.g.rotation.y), Math.cos(soll - f.g.rotation.y));
+        f.g.rotation.y += unterschied * Math.min(1, dt * 10);
+        if (a < 3) return;
+        t.viertel[k] = f.tuergang = null;
+        figurSchicken(f, new THREE.Vector3(f.g.position.x, 0, t.z - t.radius - 2.2));
+      });
+    }
+  }
+
   function bewegen(dt) {
+    drehtuerenBewegen(dt);
     for (const [id, f] of figuren) {
-      figurBewegen(f, dt);
-      if (f.geht && !f.weg.length) { szene.remove(f.g); figuren.delete(id); }
+      if (f.tuergang === 'drin') { f.phase += dt; gehbild(f, true); } else figurBewegen(f, dt);
+      if (f.geht && f.weg.length && f.sitz?.tuer?.fluegel) f.sitz.tuer.oeffnen = 0.3; // offen, solange jemand hindurchgeht
+      if (f.geht && !f.weg.length && !f.tuergang) { szene.remove(f.g); figuren.delete(id); }
     }
     for (const p of [...personal, ...eintreiber]) {
       p.phase += dt;
@@ -598,10 +656,10 @@ export function halleBauen(behaelter) {
     for (const a of eigener ? [...automaten, eigener] : automaten) {
       a.zug = Math.max(0, a.zug - dt * 2.4);
       if (a.dreht) a.dreht.rotation.y += dt * (0.6 + a.zug * 5);
-      if (a.fluegel) {
-        a.oeffnen = Math.max(0, (a.oeffnen ?? 0) - dt);
-        a.offen += ((a.oeffnen > 0 ? 1 : 0) - a.offen) * Math.min(1, dt * 7);
-        a.fluegel.forEach((f, k) => { f.position.x = (k ? 1 : -1) * (0.47 + a.offen * 0.72); });
+      for (const t of a.tueren ?? []) if (t.fluegel) { // Schiebetür: offen steht jeder Flügel ganz vor der festen Scheibe daneben
+        t.oeffnen = Math.max(0, t.oeffnen - dt);
+        t.offen += ((t.oeffnen > 0 ? 1 : 0) - t.offen) * Math.min(1, dt * 7);
+        t.fluegel.forEach((f, k) => { f.position.x = t.x + (k ? 1 : -1) * t.breite * (0.25 + t.offen * 0.5); });
       }
       if (a.hebel) a.hebel.rotation.x = -Math.sin(a.zug * Math.PI) * 0.9;
     }
@@ -623,14 +681,32 @@ export function halleBauen(behaelter) {
         if (fertig) eigeneRunde = null;
       }
     }
+    if (lauflichter.length) {
+      blinkzeit += dt;
+      const an = ruhig.matches ? -1 : Math.floor(blinkzeit / 0.5) % 2;
+      lauflichter.forEach((l, n) => { l.visible = an < 0 || an === n; });
+    }
     if (flug) {
       flug.t = Math.min(1, flug.t + dt * 1.6);
       const u = flug.t * flug.t * (3 - 2 * flug.t);
       kamera.position.lerpVectors(flug.vonOrt, flug.ort, u);
-      steuerung.target.lerpVectors(flug.vonZiel, flug.ziel, u);
-      kamera.lookAt(steuerung.target);
-      if (flug.t >= 1) { steuerung.enabled = flug.frei; flug = null; }
-    } else if (steuerung.enabled) steuerung.update();
+      blick.lerpVectors(flug.vonZiel, flug.ziel, u);
+      kamera.lookAt(blick);
+      versatz = flug.vonVersatz + (flug.versatz - flug.vonVersatz) * u;
+      ausschnittSetzen();
+      if (flug.t >= 1) { flug = null; pendelzeit = 0; }
+    } else if (!nah && !ruhig.matches) { // langsam pendeln, immer von der Mitte aus beginnend
+      pendelzeit += dt;
+      const winkel = PENDEL.winkel * Math.sin((pendelzeit / PENDEL.sekunden) * Math.PI * 2);
+      kamera.position.copy(ANSICHT.ort).sub(ANSICHT.ziel).applyAxisAngle(OBEN, winkel).add(ANSICHT.ziel);
+      blick.copy(ANSICHT.ziel);
+      kamera.lookAt(blick);
+    }
+  }
+
+  function ausschnittSetzen() {
+    const b = behaelter.clientWidth, h = behaelter.clientHeight;
+    if (Math.abs(versatz) > 0.5) kamera.setViewOffset(b, h, versatz, 0, b, h); else if (kamera.view?.enabled) kamera.clearViewOffset();
   }
 
   function anpassen() {
@@ -641,6 +717,7 @@ export function halleBauen(behaelter) {
     kamera.aspect = b / h;
     kamera.fov = Math.min(62, Math.max(42, 62 - (kamera.aspect - 1) * 40));
     kamera.updateProjectionMatrix();
+    ausschnittSetzen();
   }
   new ResizeObserver(anpassen).observe(behaelter);
   anpassen();

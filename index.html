@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#12302b">
+  <meta name="theme-color" content="#0c221f">
   <meta name="description" content="Baue ein pleitegegangenes Hinterzimmer zum eigenen Casino aus. Nur Spielgeld.">
   <title>CasinoTycoon</title>
   <script type="importmap">{ "imports": { "three": "./lib/three.module.min.js" } }</script>
@@ -13,87 +13,117 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="kopf">
+  <!-- Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein Fenster, die Seite selbst scrollt nie. -->
+  <main class="halle" id="halle"></main>
+
+  <header class="geldbox">
     <div class="kasse"><span>Kasse</span><b id="kasse">0 $</b></div>
     <div class="wert"><span>pro Minute</span><b id="proMinute">0 $</b></div>
-    <div class="wert gaeste"><span>Gäste</span><b id="gaesteZahl">0 / 3</b></div>
-    <div class="kopfknoepfe">
-      <button id="ton" class="klein" type="button"></button>
-      <button id="einstellungenKnopf" class="klein" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg></button>
-    </div>
+    <div class="wert gaeste"><span>Gäste</span><b id="gaesteZahl">0</b></div>
   </header>
 
+  <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div></div>
+
+  <div class="kopfknoepfe">
+    <button id="meldungenKnopf" class="klein linie" type="button" aria-label="Meldungen" title="Meldungen" aria-expanded="false"><span class="zaehler" id="meldungenZahl" hidden></span></button>
+    <button id="erfolgeKnopf" class="klein linie" type="button" aria-label="Erfolge" title="Erfolge" aria-expanded="false"></button>
+    <button id="ton" class="klein linie" type="button"></button>
+    <button id="einstellungenKnopf" class="klein linie" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg></button>
+  </div>
+
+  <!-- Eingeklappt sieht man nur Ziel, Fortschritt und Knopf, damit die Halle frei bleibt -->
   <section class="ziel" aria-label="Nächstes Ziel">
-    <div class="zielText"><span id="zielNummer"></span><b id="zielName"></b><p id="zielInfo"></p></div>
+    <button id="zielKlappe" class="linie" type="button" aria-controls="zielMehr" aria-expanded="false"><b id="zielName"></b></button>
     <button id="zielKnopf" class="haupt" type="button"></button>
     <div class="balken" id="zielBalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt"><i></i></div>
-    <div id="rivale" hidden>
-      <p><span>Deine Stärke <b id="staerkeDu"></b></span><span>Spielhalle gegenüber <b id="staerkeRivale"></b></span></p>
-      <p id="rivaleLage"></p>
+    <div id="zielMehr" hidden>
+      <span id="zielNummer"></span>
+      <p id="zielInfo"></p>
+      <div id="rivale" hidden>
+        <p><span>Deine Stärke <b id="staerkeDu"></b></span><span>Spielhalle gegenüber <b id="staerkeRivale"></b></span></p>
+        <p id="rivaleLage"></p>
+      </div>
     </div>
   </section>
 
-  <nav class="zimmer" id="zimmer" aria-label="Zimmer"></nav>
-
-  <main>
-    <div class="links">
-      <section class="raum" aria-label="Zimmer">
-        <div class="halle" id="halle"></div>
-        <div class="schlange"><span id="schlangeText"></span><span class="hinweis3d">Ziehen zum Drehen</span></div>
-      </section>
-
-      <section class="karte vorteil" id="vorteilKarte">
-        <label for="hausvorteil"><h2>Hausvorteil <small id="vorteilZimmer"></small></h2><output id="vorteilWert" for="hausvorteil"></output></label>
-        <input id="hausvorteil" type="range" min="2" max="15" step="1">
-        <dl>
-          <div><dt>Du verdienst je Runde</dt><dd id="vorteilRunde"></dd></div>
-          <div><dt>Ein Gast bleibt etwa</dt><dd id="vorteilBleibt"></dd></div>
-          <div><dt>Zusammen in diesem Zimmer</dt><dd id="vorteilGeld"></dd></div>
-        </dl>
-        <p id="vorteilRat"></p>
-      </section>
-
-      <section class="karte" id="uebersichtKarte" hidden>
-        <h2>Alle Zimmer</h2>
-        <table class="uebersicht"><thead><tr><th>Zimmer</th><th>Geld pro Minute</th><th>Gäste</th></tr></thead><tbody id="uebersicht"></tbody></table>
-      </section>
-
-      <section class="karte" id="zufriedenKarte" hidden>
-        <h2 id="infoTitel"></h2>
-        <div class="zufrieden"><div class="balken" id="zufriedenBalken"><i></i></div><b id="zufriedenWert"></b></div>
-        <dl>
-          <div><dt id="infoName1"></dt><dd id="infoWert1"></dd></div>
-          <div><dt id="infoName2"></dt><dd id="infoWert2"></dd></div>
-        </dl>
-        <p id="zufriedenRat"></p>
-      </section>
+  <section class="gestern" aria-label="Auswertung von gestern">
+    <button id="gesternKnopf" class="linie" type="button" aria-controls="gesternInhalt" aria-expanded="true"><b id="gesternTitel">Gestern</b></button>
+    <div id="gesternInhalt">
+      <p id="gesternLeer"></p>
+      <dl id="gesternZahlen"></dl>
+      <p id="gesternVergleich" hidden></p>
+      <div class="anteile" id="gesternAnteile"></div>
     </div>
+  </section>
 
-    <div class="rechts">
-      <section class="karte" id="feld-aktionen" hidden>
-        <h2>Aktionen für das ganze Haus</h2>
-        <div id="aktionen"></div>
-      </section>
+  <nav class="untenLinks" aria-label="Räume und Büro">
+    <button id="raeumeKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="raeumeBild"></span><span><b>Räume</b><span id="raeumeName"></span></span></button>
+    <button id="bueroKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="bueroBild"></span><span><b>Büro</b><span>Alles verwalten</span></span></button>
+  </nav>
 
-      <section class="karte" id="feld-statistik" hidden>
-        <h2>Statistik</h2>
+  <p class="belegung" id="schlangeText"></p>
+
+  <div class="untenRechts" role="group" aria-label="Dieses Zimmer">
+    <button id="infoKnopf" class="klein" type="button" aria-expanded="false"></button>
+    <button id="spielenKnopf" class="klein" type="button" aria-expanded="false">Selbst spielen</button>
+    <button id="ausbauenKnopf" class="haupt" type="button" aria-expanded="false">Ausbauen</button>
+  </div>
+
+  <footer><span class="lang">Nur Spielgeld, keine Zahlungen, keine echten Gewinne, keine Werbung.</span> <a href="https://n-brand.github.io/portfolio/" target="_blank" rel="noopener">Erstellt von Nicolas Brand</a></footer>
+
+  <div class="abdunkeln" id="abdunkeln" hidden></div>
+
+  <section class="fenster" id="fenster-raeume" role="dialog" aria-labelledby="raeumeTitel" tabindex="-1" hidden>
+    <header><h2 id="raeumeTitel">Räume</h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
+    <div class="raumkacheln" id="raumkacheln"></div>
+  </section>
+
+  <section class="fenster" id="fenster-verwalten" role="dialog" aria-labelledby="verwaltenTitel" tabindex="-1" hidden>
+    <header><h2 id="verwaltenTitel"></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
+    <div class="reiter" role="tablist" id="reiter">
+      <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" type="button">Räume verwalten</button>
+      <button role="tab" id="reiter-aktionen" aria-controls="feld-aktionen" type="button">Aktionen</button>
+      <button role="tab" id="reiter-statistik" aria-controls="feld-statistik" type="button">Statistik</button>
+    </div>
+    <div class="verwaltung" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau">
+      <nav class="zimmerliste" id="zimmerliste" aria-label="Zimmer verwalten"></nav>
+      <div class="ausbau">
+        <div class="ausbauKopf"><h3 id="ausbauTitel"></h3><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div>
+        <div id="ausbauKarte"></div>
+        <div id="verbesserungen"></div>
+      </div>
+    </div>
+    <div role="tabpanel" id="feld-aktionen" aria-labelledby="reiter-aktionen">
+      <h3>Aktionen für das ganze Haus</h3>
+      <div id="aktionen"></div>
+    </div>
+    <div class="statistik" role="tabpanel" id="feld-statistik" aria-labelledby="reiter-statistik">
+      <div>
+        <h3>Alle Zimmer</h3>
+        <table class="uebersicht"><thead><tr><th>Zimmer</th><th>Geld pro Minute</th><th>Gäste</th></tr></thead><tbody id="uebersicht"></tbody></table>
+      </div>
+      <div>
+        <h3>Auszahlung</h3>
         <table class="quoten"><thead><tr><th></th><th>Gäste</th><th>Du</th></tr></thead><tbody id="quoten"></tbody></table>
         <p class="hinweis">Oben steht, wie viel von einem Einsatz im Schnitt zurückkommen soll, darunter, was wirklich zurückkam. Jede Runde zählt gleich viel. Nach wenigen Runden weicht das stark ab, nach vielen Tausend kaum noch.</p>
-        <dl id="zahlen"></dl>
-      </section>
-
-      <div class="reiter" role="tablist" id="reiter">
-        <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" aria-selected="true" type="button">Ausbauen</button>
-        <button role="tab" id="reiter-spielen" aria-controls="feld-spielen" aria-selected="false" type="button">Selbst spielen</button>
-        <button role="tab" id="reiter-cheats" aria-controls="feld-cheats" aria-selected="false" type="button">Cheats</button>
       </div>
+      <div>
+        <h3>Bisher</h3>
+        <dl id="zahlen"></dl>
+      </div>
+    </div>
+  </section>
 
-      <section class="karte" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau"><div class="ausbauKopf"><h2 id="ausbauTitel"></h2><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div><div id="verbesserungen"></div></section>
+  <section class="fenster" id="fenster-erfolge" role="dialog" aria-labelledby="erfolgeTitel" tabindex="-1" hidden>
+    <header><h2 id="erfolgeTitel">Erfolge <small id="erfolgeZahl"></small></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
+    <div class="balken" id="erfolgeBalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Erreichte Erfolge"><i></i></div>
+    <ul class="erfolge" id="erfolgeListe"></ul>
+  </section>
 
-      <section class="karte" role="tabpanel" id="feld-spielen" aria-labelledby="reiter-spielen" hidden>
-        <h2 id="spielTitel"></h2>
-        <p id="keinSpiel" hidden></p>
-        <div id="spielbereich">
+  <section class="fenster" id="fenster-spielen" role="dialog" aria-labelledby="spielTitel" tabindex="-1" hidden>
+    <header><h2 id="spielTitel"></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
+    <div class="spielspalten">
+      <div>
         <div id="spielfeld"></div>
         <p class="ergebnis" id="ergebnis" aria-live="polite"></p>
         <div class="einsatzfeld" role="group" aria-label="Dein Einsatz">
@@ -103,23 +133,23 @@
         </div>
         <div class="einsaetze" id="einsaetze" role="group" aria-label="Anteil der Kasse"></div>
         <div class="spielknoepfe" id="spielknoepfe"></div>
+      </div>
+      <div>
         <div class="stimmung"><span>Stimmung: Einsätze aller Gäste</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
         <p class="hinweis">Jede eigene Runde hebt die Einsätze aller Gäste um 2.5 %, höchstens um 50 %. Von ganz oben sinkt die Stimmung in 20 Minuten auf null. Du spielst mit derselben Quote wie die Gäste, und der Hausvorteil fließt in deine Kasse zurück. Darum spielst du im Schnitt null auf null.</p>
         <h3>Gewinne und echte Chancen</h3>
         <p class="hinweis" id="spielHinweis"></p>
         <table id="gewinntabelle"><thead><tr><th></th><th>Gewinn</th><th>Chance</th></tr></thead><tbody></tbody></table>
-        </div>
-      </section>
-
-      <section class="karte" role="tabpanel" id="feld-cheats" aria-labelledby="reiter-cheats" hidden>
-        <h2>Geld zum Testen</h2>
-        <div class="cheats" id="cheats"></div>
-        <p class="hinweis">Das Geld kommt sofort in die Kasse. Die Statistik führt es getrennt, deine Einnahmen und Quoten bleiben echt.</p>
-      </section>
+      </div>
     </div>
-  </main>
+  </section>
 
-  <footer>Nur Spielgeld. Keine Zahlungen, keine echten Gewinne, keine Werbung.<br><a href="https://n-brand.github.io/portfolio/" target="_blank" rel="noopener">Erstellt von Nicolas Brand</a></footer>
+  <section class="klappe" id="fenster-info" role="dialog" aria-label="Dieses Zimmer" tabindex="-1" hidden></section>
+
+  <section class="klappe" id="fenster-meldungen" role="dialog" aria-labelledby="meldungenTitel" tabindex="-1" hidden>
+    <h2 id="meldungenTitel">Meldungen</h2>
+    <ul class="meldungsliste" id="meldungsliste"></ul>
+  </section>
 
   <div id="meldungen" aria-live="polite"></div>
 
@@ -132,6 +162,9 @@
     <h3>Spielstand</h3>
     <p id="speicherInfo"></p>
     <button id="zuruecksetzen" class="klein" type="button">Spiel zurücksetzen</button>
+    <h3>Cheats: Geld zum Testen</h3>
+    <div class="cheats" id="cheats"></div>
+    <p class="hinweis">Das Geld kommt sofort in die Kasse. Die Statistik führt es getrennt, deine Einnahmen und Quoten bleiben echt.</p>
     <div class="knoepfe"><button id="einstellungenZu" class="haupt" type="button">Fertig</button></div>
   </dialog>
 

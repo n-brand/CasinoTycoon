@@ -10,7 +10,13 @@ export function zahl(n, stellen = 0) {
   const w = b / 10 ** (3 * stufe), st = w < 10 ? 2 : w < 100 ? 1 : 0, p = 10 ** st;
   return `${n < 0 ? '-' : ''}${roh(Math.floor(w * p + 1e-9) / p, st)} ${name}`; // abgerundet, damit nie mehr dasteht, als da ist
 }
-export const geld = (n) => `${n < 100 && n % 1 ? zahl(Math.floor(n * 10) / 10, 1) : zahl(Math.floor(n))} $`;
+// Unter 10 $ mit Cent, unter 100 $ mit einer Stelle, nie aufgerundet. Der kleine Zuschlag fängt Rechenfehler wie 1.1399999 ab.
+export const geld = (n) => {
+  const stellen = n >= 100 || n % 1 === 0 ? 0 : n < 10 ? 2 : 1, p = 10 ** stellen;
+  return `${zahl(Math.floor(n * p + 1e-9) / p, stellen)} $`;
+};
+// Spieltag 1 ist ein Montag, der 1. Januar. 2029 beginnt an einem Montag, das Jahr wird nicht gezeigt.
+export const datum = (tag) => new Date(Date.UTC(2029, 0, tag)).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
 export const kosten = (n) => `${zahl(Math.ceil(n))} $`;
 export const faktorText = (f) => `${f >= 100 ? roh(f, 0) : roh(f, 2)}×`;
 export const prozent = (n, stellen = 1) => `${roh(n * 100, stellen)} %`;

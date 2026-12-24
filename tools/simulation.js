@@ -15,7 +15,7 @@ export function zufall(seed) { // mulberry32
   };
 }
 
-const kopie = (s) => ({ ...s, rivale: { ...s.rivale }, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) });
+const kopie = (s) => ({ ...s, rivale: { ...s.rivale }, tag: { ...s.tag }, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) });
 function besterVorteil(s, i, bewerten = (x) => sp.erwarteteEinnahmen(x, i)) {
   if (!sp.istSpiel(i)) return;
   let best = s.zimmer[i].hausvorteil, wert = -Infinity;
@@ -44,15 +44,17 @@ function moeglich(s) {
 
 // Bewertet jeden möglichen Kauf: Zeit zum Ansparen plus Zeit, bis er sich lohnt.
 function bewerten(s, reglerNutzen) {
-  const jetzt = sp.erwarteteEinnahmen(s);
+  const basis = kopie(s); // mit bestem Hausvorteil verglichen, sonst wirkt jeder Kauf besser, als er ist
+  if (reglerNutzen) basis.zimmer.forEach((_, i) => besterVorteil(basis, i));
+  const jetzt = sp.erwarteteEinnahmen(basis);
   return moeglich(s).map((k) => {
-    const n = kopie(s);
+    const n = kopie(basis);
     n.kasse = k.preis;
     k.tun(n);
     if (k.id === 'vergroessern') { n.kasse = Infinity; sp.kaufen(n, k.i, 'einheit'); }
     if (reglerNutzen && k.i !== undefined) besterVorteil(n, k.i);
     const plus = sp.erwarteteEinnahmen(n) - jetzt, kosten = k.id === 'vergroessern' ? k.preis * 1.67 : k.preis;
-    return { ...k, wert: k.art === 'rate' && plus <= 0 ? (kosten / jetzt) * 3 : kosten / jetzt + kosten / Math.max(1e-9, plus) };
+    return { ...k, wert: k.art === 'rate' ? Math.min((kosten / jetzt) * 3, kosten / jetzt + kosten / Math.max(1e-9, plus)) : kosten / jetzt + kosten / Math.max(1e-9, plus) };
   }).sort((a, b) => a.wert - b.wert);
 }
 

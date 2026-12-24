@@ -56,6 +56,7 @@ export function lesen(text) {
       z.groesse = Math.max(ganz(z.groesse, plaetze.length - 1), plaetze.findIndex((p) => p >= z.einheiten));
       return z;
     });
+    if (!alt.tag) stand.tag.ab = stand.zeit; // vor der Tagesbilanz gespeichert: der angefangene Tag zählt nicht als ganzer
     stand.raten = ganz(stand.raten, RATEN.length);
     stand.aktuell = ganz(stand.aktuell, stand.zimmer.length - 1);
     stand.zimmer.forEach((z, i) => setzeHausvorteil(stand, i, z.hausvorteil));

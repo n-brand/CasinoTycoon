@@ -7,34 +7,39 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/balance.js`: alle Zahlen. Nach Änderungen `npm test` und `npm run simulation`.
 - `js/automat.js`: Gewinntabelle und Ziehung des Spielautomaten. `js/spiele.js`: alle fünf Spiele mit gleicher Schnittstelle (`tabelle`, `ziehen`), jedes zahlt genau 1 - Hausvorteil aus.
 - `js/selbstspielen.js`: Spielfelder zum Selbstspielen. Erst `einsetzen`, dann `abrechnen`, dazwischen liegt der Einsatz in `stand.offen`.
-- `js/zahlen.js`: Beträge lesbar machen (Mio., Mrd., Bio. ...).
+- `js/zahlen.js`: Beträge lesbar machen (Mio., Mrd., Bio. ...) und das Datum im Spiel.
+- `js/erfolge.js`: Liste der Erfolge, Meilensteine ohne Belohnung. Geprüft und gespeichert werden sie in `spiel.js`.
 - `js/spiel.js`: Spiellogik, kein DOM, Zufall wird übergeben. `stand.zimmer[i]` gehört zu `ZIMMER[i]` in `balance.js`, jedes Zimmer hat eigenen Ausbau, Hausvorteil und Gäste. Stimmung, Raten und Rivale gelten fürs ganze Haus.
 - `js/speicher.js`: localStorage. Ändert sich die Form des Spielstands unverträglich, `VERSION` in `spiel.js` erhöhen und alte Stände umwandeln.
-- `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. `js/main.js` verbindet alles und wählt die Raumansicht.
-- `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`.
-- Der Eingang ist die einzige Ansicht von aussen (`aussenBauen`): Fassade, Gehweg, Strasse. Je offene Schuldenrate steht dort ein Geldeintreiber. Security und VIP-Bereich erscheinen erst mit dem Ausbau.
+- `js/anzeige.js`: zeichnet den Stand, ändert ihn nie. Anzeigen liegen in den Ecken über der Halle, dazu höchstens ein offenes Fenster (`fenster-...` in `index.html`). `js/main.js` verbindet alles und wählt die Raumansicht.
+- `js/halle.js`: der Raum in 3D (normal). `js/raum2d.js`: der Raum in 2D (`/?2d` und ohne WebGL). Gleiche Schnittstelle: `zeichnen`, `ereignis`, `eigenerAutomat`, `eigeneRunde`, `atmosphaere`. In 3D pendelt die Kamera von allein (`PENDEL`), drehen kann man sie nicht. Welche Deko ab welcher Stufe dazukommt, steht in `DEKO`, die Modelle in `DEKOTEILE` (`js/teile/einrichtung.js`).
+- Der Eingang ist die einzige Ansicht von aussen (`aussenBauen`): Fassade, Gehweg, Strasse, durch die Türen sieht man die Eingangshalle. Es gibt nur einen Eingang, `einheiten` ist seine Grösse. Den Aufbau je Grösse bestimmt `PORTALE` in `js/teile/einrichtung.js`: Schiebetüren, neben denen festes Glas so breit wie ein Flügel steht, ab Grösse 5 Drehtüren (`drehtuerenBewegen` in `halle.js`). Je offene Schuldenrate steht dort ein Geldeintreiber. Security und VIP-Bereich erscheinen erst mit dem Ausbau.
 - `js/teile/`: Modelle aus oder nach Batverse als Module. `helfer.js` fasst einfarbige Teile zu einem Netz zusammen, das hält die Zeichenaufrufe klein.
 - `js/ton.js`: alle Klänge und Lautstärken. Per Web Audio erzeugt, keine Dateien. Start erst nach dem ersten Klick, im Hintergrund-Tab still.
 - `js/musik.js`: ruhige Hintergrundmusik. `STUECKE` enthält eigene Akkordfolgen, `stueckSchreiben` macht daraus jedes Mal eine etwas andere Fassung. Keine fremden Melodien nachbauen. `js/klavier.js`: Klavierton, Kopie aus SoundtracksCreatedwithAI.
 - `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
 - `3D/index.html`: leitet nur die alte Adresse weiter.
 - `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/` und `lib/`).
-- Das Büro ist kein Eintrag in `ZIMMER`, sondern nur eine Ansicht (`bueroOffen` in `anzeige.js`): Aktionen fürs ganze Haus (`AKTIONEN` in `balance.js`), Übersicht aller Zimmer und Statistik, keine Einnahmen, von Anfang an offen.
+- Das Büro ist kein Eintrag in `ZIMMER`, sondern ein Fenster (`fenster-verwalten`): alle Zimmer verwalten, Aktionen fürs ganze Haus (`AKTIONEN` in `balance.js`) und Statistik. „Ausbauen“ öffnet dasselbe Fenster nur für das gezeigte Zimmer.
 
 ## Regeln
 
+- Die Seite scrollt nie. Nur Erfolge und Meldungen dürfen in ihrem Fenster scrollen, alle anderen Fenster müssen ab 1366 × 730 auch bei vollem Ausbau ganz hineinpassen. Auf dem Handy scrollen Fenster.
 - Geld wird überall pro Minute angezeigt, nie pro Sekunde, und nur alle paar Sekunden neu gerechnet (`ruhigerWert`).
 - Nur Spielgeld: keine Zahlungen, echten Gewinne oder Werbung.
 - Keine Tricks: keine gestellten Beinahe-Gewinne, versteckten Quoten, künstlicher Zeitdruck oder Strafen fürs Aufhören. Angezeigte Chancen müssen zu `automat.js` passen.
 - Verluste klingen nie wie Gewinne, auch nicht, wenn höchstens der Einsatz zurückkommt.
-- Man kann nie festhängen. Das nächste Ziel ist immer sichtbar.
+- Man kann nie festhängen. Das nächste Ziel ist immer sichtbar, aber eingeklappt, damit die Halle frei bleibt.
 - Schlichte Namen, die sagen, was etwas ist.
 - Ausbau: Anzeige „Stufe n“, am Ende „Max.“, nie „n von m“. Jede Verbesserung hat zwei Zeilen: was sie tut und eine klare Wirkung in Prozent oder Geld, auch bei „Max.“. Wirkungen fürs ganze Haus zählen einfach zusammen (`beitrag`), keine versteckten Bedingungen. Jede Stufe bringt mehr als die vorige.
 - Zimmer heissen nach dem, was drin ist. `art` in `ZIMMER`: `spiel`, `verkauf` (Bar) oder `service` (Eingang, Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 - Neue Zimmer dürfen überall in `ZIMMER` dazwischen: Spielstände ordnen nach `id`, wer schon weiter war, bekommt das Zimmer geschenkt.
 - Eigener Einsatz ist ein Anteil der Kasse, höchstens 25 % (`EIGENER_EINSATZ`).
-- Zimmer ohne Einnahmen (Eingang, Toiletten, Büro) sind von Anfang an offen. Von den gesperrten wird nur das nächste gezeigt.
-- Zielzeiten für gutes Spiel: Blackjack ungefähr 6, Bar 12, Roulette 18, Crash 27 und Poker 34 Minuten, gemütlich etwa doppelt bis dreimal so lange (`npm run simulation`, ein Test prüft es).
+- Von Anfang an offen sind Automaten, Bar und alle Zimmer ohne Einnahmen. Die Bar soll das Haus beleben und bringt anfangs nur wenig, darum ist ihr Ausbau vergleichsweise teuer (`wert`). Von den gesperrten wird nur das nächste gezeigt.
+- Zielzeiten für gutes Spiel: Blackjack ungefähr 6, Roulette 16, Crash 26 und Poker 33 Minuten, gemütlich etwa doppelt bis dreimal so lange (`npm run simulation`, ein Test prüft es).
+- Einsätze rechnen in ganzen Dollar, nur Zimmer mit Grundpreis unter 10 $ (Bar) auf den Cent. Die Rundung bestimmt das Tempo mit, nie ohne Simulation ändern.
+- Ein Spieltag dauert 10 gespielte Minuten (`TAG`). Die Uhr ist nur Anzeige und schliesst um Mitternacht die Tagesbilanz für „Gestern“ ab, sie verändert nichts am Spiel.
+- Ausbau soll man in 3D sehen, aber nicht jede Stufe. Bestehende Bilder aus `js/symbole.js` bleiben, neue Knopfbilder sind einfache Striche (`LINIE` in `anzeige.js`).
 - Das Spiel soll vorerst simpel bleiben. Der Parkplatz ist abgeschaltet (`aus: true` in `balance.js`), der Code liegt noch da.
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.
 - 3D-Teile dürfen aus Batverse kopiert werden. In Batverse selbst nichts ändern.

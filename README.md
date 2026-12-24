@@ -1,6 +1,8 @@
 # CasinoTycoon
 
-Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Von Anfang an offen sind Büro, Eingang, Toiletten und Spielautomaten. Freischalten kann man Blackjack, Bar, Roulette, Crash und Poker, danach endlos.
+**Live:** [https://n-brand.github.io/CasinoTycoon/](https://n-brand.github.io/CasinoTycoon/)
+
+Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Von Anfang an offen sind Spielautomaten, Bar, Eingang und Toiletten. Freischalten kann man Blackjack, Roulette, Crash und Poker, danach endlos.
 
 Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 
@@ -15,6 +17,13 @@ Dann http://localhost:4195 öffnen. Die Halle ist in 3D. Eine 2D-Ansicht mit dem
 Alles liegt im Projekt, auch Three.js. Spielstand und Lautstärken speichert der Browser.
 
 Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
+
+## Bedienung
+
+- Die Halle füllt den Bildschirm, die Kamera pendelt langsam. Mit dem Ausbau kommt Deko dazu.
+- „Räume“ unten links wechselt das Zimmer, im „Büro“ lässt sich jedes Zimmer verwalten.
+- Unten rechts geht es um das gezeigte Zimmer: Hausvorteil, Selbst spielen und Ausbauen.
+- Oben stehen Kasse, Uhr und Datum im Spiel. Ein Spieltag dauert 10 gespielte Minuten, danach zeigt „Gestern“, wie er lief. Unter der Glocke stehen die Meldungen, unter dem Pokal die Erfolge.
 
 ## Prüfen
 
@@ -34,4 +43,6 @@ Die Simulation spielt das ganze Spiel mit zwei Spielweisen durch und zeigt, wann
 - Mehr Hausvorteil bringt mehr pro Runde, aber Gäste gehen früher. Bei leeren Plätzen lohnt sich weniger, bei vollem Haus mehr.
 - Jedes Spiel zahlt im Schnitt genau 100 % minus Hausvorteil aus. Alle Chancen stehen im Spiel, die Statistik zeigt daneben die gemessene Quote.
 - Während du weg bist, zählen höchstens 60 Minuten zu 5 % der normalen Einnahmen.
-- Der Reiter „Cheats“ gibt Geld zum Testen. Die Statistik führt es getrennt.
+- Die Cheats in den Einstellungen geben Geld zum Testen. Die Statistik führt es getrennt.
+
+Erstellt von [Nicolas Brand](https://n-brand.github.io/portfolio/).

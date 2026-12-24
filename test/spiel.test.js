@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import * as sp from '../js/spiel.js';
 import { runde, gewinntabelle, auszahlungsquote, auswerten } from '../js/automat.js';
-import { SYMBOLE, ZIMMER, START_ZIMMER, AUSBAU, STIMMUNG, OFFLINE } from '../js/balance.js';
+import { SYMBOLE, ZIMMER, START_ZIMMER, AUSBAU, STIMMUNG, OFFLINE, RATEN, TAG } from '../js/balance.js';
 import { SPIELE, pokerBlatt } from '../js/spiele.js';
-import { geld, zahl } from '../js/zahlen.js';
+import { geld, zahl, datum } from '../js/zahlen.js';
+import { ERFOLGE } from '../js/erfolge.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import { gewinnKlang, lautstaerkenLesen } from '../js/ton.js';
 import { STUECKE, PAUSE, stueckSchreiben } from '../js/musik.js';
@@ -75,6 +76,7 @@ test('Mehr Hausvorteil bringt mehr pro Runde, aber Gäste bleiben kürzer', () =
   const messen = (h) => {
     const s = sp.neuerSpielstand(), rng = zufall(3);
     s.zimmer[0].einheiten = 14;
+    s.zimmer[sp.nummer('bar')].einheiten = 0; // nur die Automaten zählen hier
     s.zimmer[0].hausvorteil = h;
     laufen(s, 10_000, rng);
     const q = s.statistik.gaeste;
@@ -127,9 +129,11 @@ test('Eigener Einsatz: Anteil der Kasse, höchstens 25 %, nie doppelt, nach Abbr
 
 test('Zimmer: nur der Reihe nach, mit genau einem Automaten oder Tisch, der sofort verdient', () => {
   const s = sp.neuerSpielstand();
-  assert.deepEqual(ZIMMER.slice(0, START_ZIMMER).map((z) => z.id), ['automaten', 'eingang', 'toiletten'], 'ohne Einnahmen heisst von Anfang an offen');
+  assert.deepEqual(ZIMMER.slice(0, START_ZIMMER).map((z) => z.id), ['automaten', 'bar', 'eingang', 'toiletten'], 'von Anfang an offen: Automaten, Bar und alle Zimmer ohne Einnahmen');
   assert.ok(ZIMMER.slice(START_ZIMMER).every((z) => z.preis > 0 && z.art !== 'service'));
-  assert.deepEqual(s.zimmer.map((z) => z.einheiten), [3, 1, 1]);
+  assert.deepEqual(s.zimmer.map((z) => z.einheiten), [3, 1, 1, 1]);
+  const bar = sp.erwarteteEinnahmen(s, sp.nummer('bar')) / sp.erwarteteEinnahmen(s, 0);
+  assert.ok(bar > 0.1 && bar < 0.5, `die Bar bringt am Anfang etwas, aber wenig: ${bar}`);
   s.kasse = 0;
   assert.equal(sp.zimmerKaufen(s), false);
   s.kasse = 1e30;
@@ -160,6 +164,11 @@ test('Ausbau: Platz, Vergrössern, Preise und Max.', () => {
   const plus = (n) => sp.wirkung('einsatz', n + 1) - sp.wirkung('einsatz', n);
   for (let n = 1; n < 200; n++) if (n % 25) assert.ok(plus(n) > plus(n - 1), `Stufe ${n}`);
   for (const id of ['werbung', 'getraenke', 'personal']) assert.ok(sp.wirkung(id, 3) - sp.wirkung(id, 2) > sp.wirkung(id, 2) - sp.wirkung(id, 1));
+});
+
+test('Bar: jede Stufe zeigt einen neuen Preis, obwohl Getränke anfangs fast nichts kosten', () => {
+  const s = sp.neuerSpielstand(), texte = Array.from({ length: 80 }, (_, n) => geld(sp.einsatz(s, sp.nummer('bar'), n)));
+  assert.equal(new Set(texte).size, 80, texte.join(', '));
 });
 
 test('Mehrfachkauf kostet so viel wie einzelne Käufe und Max. gibt nie zu viel aus', () => {
@@ -193,7 +202,7 @@ test('Ziele: immer das nächste, am Ende endlos', () => {
     if (z.art === 'rivale') s.rivale.besiegt = true;
     if (z.art === 'endlos') break;
   }
-  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'zimmer', 'rate', 'rivale', ...Array(3).fill('zimmer'), 'endlos']);
+  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'rate', 'rivale', ...Array(3).fill('zimmer'), 'endlos']);
   s.statistik.verdient = 5e13;
   assert.equal(sp.naechstesZiel(s).betrag, 1e15);
 });
@@ -302,11 +311,11 @@ test('Aktionen aus dem Büro: Preis, Wirkung, Ablauf, Speichern', () => {
   s.kasse = 0;
   assert.equal(sp.aktionStarten(s, 'gutscheine'), false);
   s.kasse = 1e9;
-  const vorher = sp.erwarteteEinnahmen(s), z = sp.zufriedenheit(s), g = sp.gaesteProSekunde(s, 0), preis = sp.aktionPreis(s, 'freilose');
+  const vorher = sp.erwarteteEinnahmen(s), automaten = sp.erwarteteEinnahmen(s, 0), z = sp.zufriedenheit(s), g = sp.gaesteProSekunde(s, 0), preis = sp.aktionPreis(s, 'freilose');
   const plus = sp.bringtAktion(s, 'gutscheine');
   assert.ok(sp.aktionStarten(s, 'gutscheine'));
   assert.equal(sp.aktionStarten(s, 'gutscheine'), false, 'nicht doppelt');
-  nah(sp.erwarteteEinnahmen(s) / vorher, 1.5, 0.05, 'Einsätze');
+  nah(sp.erwarteteEinnahmen(s, 0) / automaten, 1.5, 0.05, 'Einsätze in Spielzimmern');
   nah((sp.erwarteteEinnahmen(s) - vorher) * 180, plus, 1e-6, 'angezeigter Gewinn');
   assert.equal(sp.aktionPreis(s, 'freilose'), preis, 'laufende Aktionen verteuern die anderen nicht');
   assert.ok(sp.aktionStarten(s, 'freilose') && sp.aktionStarten(s, 'kampagne'));
@@ -340,7 +349,7 @@ test('Abgeschaltete Zimmer verschwinden sauber, auch aus alten Spielständen', (
   const alt = (ids, aktuell) => lesen(JSON.stringify({ stand: { version: 4, kasse: 5, aktuell, zimmer: ids.map((id, n) => ({ id, einheiten: n + 1 })) } })).stand;
   const reihe = ['automaten', 'blackjack', 'bar', 'roulette', 'eingang', 'toiletten', 'crash', 'parkplatz', 'poker'];
   const voll = alt(reihe, 8), ohne = alt(reihe.slice(0, 8), 7);
-  assert.deepEqual(voll.zimmer.map((z) => z.einheiten), [1, 5, 6, 2, 3, 4, 7, 6]);
+  assert.deepEqual(voll.zimmer.map((z) => z.einheiten), [1, 3, 5, 6, 2, 4, 7, 6]);
   assert.equal(ZIMMER[voll.aktuell].id, 'poker');
   assert.equal(ohne.zimmer.length, 7);
   assert.equal(ohne.aktuell, 0);
@@ -361,6 +370,18 @@ test('Eingang bringt VIPs', () => {
   assert.ok(sp.einnahmeJeRunde(s, 0) > jeRunde * 1.3);
 });
 
+test('Eingang: jeder Kauf vergrössert den einen Eingang, ein zweites Vergrössern gibt es nicht', () => {
+  const s = sp.neuerSpielstand(), ein = sp.nummer('eingang');
+  s.kasse = 1e30;
+  assert.equal(sp.sperre(s, ein, 'vergroessern'), 'max');
+  let kaeufe = 0;
+  for (let vip = sp.vipAnteil(s); sp.kaufen(s, ein, 'einheit'); vip = sp.vipAnteil(s)) { kaeufe++; assert.ok(sp.vipAnteil(s) > vip, 'grösser heisst mehr VIPs'); }
+  assert.equal(kaeufe, 5);
+  assert.equal(sp.sperre(s, ein, 'einheit'), 'max');
+  const alt = lesen('{"stand":{"version":4,"zimmer":[{"id":"eingang","einheiten":4,"groesse":1}]}}').stand.zimmer[ein];
+  assert.deepEqual([alt.einheiten, alt.groesse], [4, 0], 'aus vier Türen wird ein Eingang der Grösse vier');
+});
+
 test('Einnahmen mit VIPs entsprechen der Erwartung', () => {
   const s = sp.neuerSpielstand(), ein = sp.nummer('eingang');
   s.kasse = 1e30;
@@ -373,11 +394,11 @@ test('Einnahmen mit VIPs entsprechen der Erwartung', () => {
   nah(ist / runden / soll, 1, 0.1, 'Verhältnis');
 });
 
-test('Spielstand ohne Bar und Toiletten bekommt sie dazu, wenn er schon weiter war', () => {
+test('Spielstand ohne Bar und Toiletten bekommt sie dazu', () => {
   const { stand } = lesen('{"stand":{"version":2,"kasse":5,"aktuell":3,"raten":3,"zimmer":[{"einheiten":5},{"einheiten":4},{"einheiten":3},{"einheiten":2}]}}');
-  assert.deepEqual(stand.zimmer.map((z) => z.einheiten), [5, 1, 1, 4, 1, 3, 2]);
+  assert.deepEqual(stand.zimmer.map((z) => z.einheiten), [5, 1, 1, 1, 4, 3, 2]);
   assert.equal(ZIMMER[stand.aktuell].id, 'crash');
-  assert.equal(lesen('{"stand":{"version":2,"zimmer":[{"einheiten":5},{"einheiten":4}]}}').stand.zimmer.length, 4, 'Eingang und Toiletten sind immer dabei');
+  assert.equal(lesen('{"stand":{"version":2,"zimmer":[{"einheiten":5},{"einheiten":4}]}}').stand.zimmer.length, 5, 'Bar, Eingang und Toiletten sind immer dabei');
 });
 
 test('Alter Spielstand mit einem Zimmer wird übernommen', () => {
@@ -393,7 +414,7 @@ test('Alter Spielstand mit einem Zimmer wird übernommen', () => {
 
 test('Tempo: Zimmer gehen nach und nach auf', () => {
   const m = durchspielen('geplant', 1.2).marken, g = durchspielen('gemuetlich', 0.8).marken;
-  const zeiten = { blackjack: [4, 10], bar: [8, 18], roulette: [12, 24], crash: [20, 36], poker: [28, 50] };
+  const zeiten = { blackjack: [4, 10], roulette: [12, 24], crash: [20, 36], poker: [28, 50] };
   for (const [id, [von, bis]] of Object.entries(zeiten)) {
     const n = sp.nummer(id) + 1, min = m[`zimmer${n}`] / 60;
     assert.ok(min > von && min < bis, `${id}: ${min} min`);
@@ -402,8 +423,110 @@ test('Tempo: Zimmer gehen nach und nach auf', () => {
   assert.ok(g[`zimmer${START_ZIMMER + 1}`] < 20 * 60);
 });
 
+test('Spieluhr: ein Tag beginnt um Mitternacht, mit Wochentag und Datum', () => {
+  const s = sp.neuerSpielstand(), zeigen = (zeit) => { s.zeit = zeit; const { stunde, minute } = sp.uhrzeit(s); return [sp.spieltag(s), stunde, minute]; };
+  assert.deepEqual(zeigen(0), [1, 0, 0]);
+  assert.deepEqual(zeigen(TAG.sekunden / 2), [1, 12, 0]);
+  assert.deepEqual(zeigen(TAG.sekunden * 0.99), [1, 23, 45]);
+  assert.deepEqual(zeigen(TAG.sekunden), [2, 0, 0]);
+  assert.deepEqual([1, 32, 366].map(datum), ['Montag, 1. Januar', 'Donnerstag, 1. Februar', 'Dienstag, 1. Januar']);
+});
+
+// Spielt bis Mitternacht. summe: Einnahmen bis dahin, rest: was im selben Schritt schon zum neuen Tag gehört.
+function tagSpielen(s, rng, summe = 0) {
+  const geldVon = (ereignisse) => ereignisse.reduce((n, e) => n + (e.einnahme ?? 0), 0);
+  for (let k = 0; k < TAG.sekunden * 10 + 5; k++) {
+    const ereignisse = sp.schritt(s, 0.1, rng), um = ereignisse.findIndex((e) => e.art === 'tag');
+    if (um >= 0) return { summe: summe + geldVon(ereignisse.slice(0, um)), rest: geldVon(ereignisse.slice(um)) };
+    summe += geldVon(ereignisse);
+  }
+  assert.fail('der Tag geht nie zu Ende');
+}
+
+test('Gestern: Einnahmen, Gäste und Ausgaben des letzten ganzen Tages', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(11);
+  s.kasse = 1000;
+  sp.kaufen(s, 0, 'einsatz', 3);
+  const ausgegeben = 1000 - s.kasse;
+  assert.equal(s.tag.gestern.nummer, 0, 'am ersten Tag gibt es noch kein Gestern');
+  const { summe: tag1, rest } = tagSpielen(s, rng), g = s.tag.gestern;
+  assert.deepEqual([g.nummer, g.vorher], [1, 0]);
+  nah(g.einnahmen, tag1, 1e-6, 'Einnahmen');
+  nah(s.zimmer.reduce((n, z) => n + z.gestern, 0), tag1, 1e-6, 'Summe der Zimmer');
+  assert.ok(s.zimmer[0].gestern > 0 && s.zimmer[sp.nummer('bar')].gestern > 0 && s.zimmer[sp.nummer('eingang')].gestern === 0);
+  nah(g.ausgegeben, ausgegeben, 1e-9, 'Ausgaben');
+  assert.ok(g.gaeste > 0 && g.gaeste < s.statistik.besucher, 'wer durch Eingang oder Toiletten geht, zählt nicht doppelt');
+  const { summe: tag2 } = tagSpielen(s, rng, rest);
+  assert.equal(s.tag.gestern.nummer, 2);
+  nah(s.tag.gestern.einnahmen, tag2, 1e-6, 'zweiter Tag');
+  nah(s.tag.gestern.vorher, tag1, 1e-6, 'Vergleich mit dem Tag davor');
+  assert.equal(s.tag.gestern.ausgegeben, 0);
+});
+
+test('Ausgaben des Tages: jeder Kauf zählt, eigene Einsätze nicht', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 1e9;
+  sp.kaufen(s, 0, 'werbung', 2);
+  sp.zimmerKaufen(s);
+  sp.rateZahlen(s);
+  sp.aktionStarten(s, 'kampagne');
+  s.raten = RATEN.length;
+  sp.freispieleStarten(s);
+  nah(s.tag.ausgegeben, 1e9 - s.kasse, 1e-3, 'Ausgaben');
+  const vorher = s.tag.ausgegeben;
+  sp.einsetzen(s, 0, 10);
+  assert.equal(s.tag.ausgegeben, vorher);
+});
+
+test('Gestern übersteht das Speichern, ein angefangener Tag aus alten Ständen zählt nicht als ganzer', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(12);
+  laufen(s, 300, rng);
+  const geladen = lesen(schreiben(s, 0)).stand;
+  assert.equal(geladen.zimmer[0].heute, s.zimmer[0].heute);
+  const { summe } = tagSpielen(geladen, rng, s.zimmer.reduce((n, z) => n + z.heute, 0));
+  nah(geladen.tag.gestern.einnahmen, summe, 1e-6, 'ganzer Tag trotz Speichern');
+  const alt = lesen('{"stand":{"version":4,"zeit":900,"zimmer":[{"id":"automaten","einheiten":3}]}}').stand;
+  tagSpielen(alt, rng);
+  assert.equal(alt.tag.gestern.nummer, 0, 'der angefangene Tag fehlt');
+  tagSpielen(alt, rng);
+  assert.deepEqual([alt.tag.gestern.nummer, alt.tag.gestern.vorher], [3, 0]);
+});
+
+test('Erfolge: am Anfang keiner, jeder nur einmal, mit Spieltag', () => {
+  const s = sp.neuerSpielstand();
+  assert.deepEqual(sp.erfolgePruefen(s), []);
+  s.kasse = RATEN[0].betrag;
+  sp.rateZahlen(s);
+  s.zeit = 2 * TAG.sekunden;
+  assert.deepEqual(sp.erfolgePruefen(s).map((e) => e.id), ['rate1']);
+  assert.equal(s.erfolge.rate1, 3);
+  assert.deepEqual(sp.erfolgePruefen(s), []);
+  assert.equal(lesen(schreiben(s, 0)).stand.erfolge.rate1, 3);
+  assert.equal(lesen('{"stand":{"version":4,"raten":1}}').stand.erfolge.rate1, 0, 'alte Stände holen sie beim ersten Prüfen nach');
+});
+
+test('Erfolge: jeder ist erreichbar und eindeutig benannt', () => {
+  const s = sp.neuerSpielstand();
+  s.kasse = 1e40;
+  while (sp.zimmerKaufen(s)) { /* alle */ }
+  while (sp.rateZahlen(s)) { /* alle */ }
+  s.zimmer[0].einheiten = 5;
+  s.zimmer[0].groesse = 1;
+  s.zimmer[0].stufen.einsatz = AUSBAU.einsatz.sprungAlle;
+  s.zimmer[0].einnahmen = [1000];
+  s.zimmer[0].gaeste = Array.from({ length: 40 }, (_, id) => ({ id, platz: -1, uhr: 0, bilanz: 0, vip: false }));
+  Object.assign(s.rivale, { besiegt: true });
+  Object.assign(s.statistik, { vips: 1, getraenke: 100, verdient: 1e9 });
+  s.statistik.selbst.runden = 1;
+  s.stimmung = 1;
+  s.aktionen.kampagne = 5;
+  s.zeit = 7 * TAG.sekunden;
+  assert.deepEqual(sp.erfolgePruefen(s).map((e) => e.id).sort(), ERFOLGE.map((e) => e.id).sort());
+  for (const feld of ['id', 'name', 'wie']) assert.equal(new Set(ERFOLGE.map((e) => e[feld])).size, ERFOLGE.length, feld);
+});
+
 test('Zahlen bleiben lesbar und werden nie aufgerundet', () => {
-  assert.equal(geld(12.39), '12.3 $');
+  assert.deepEqual([12.39, 1.0799, 1.14, 5, 0.999].map(geld), ['12.3 $', '1.07 $', '1.14 $', '5 $', '0.99 $']);
   assert.equal(geld(1999999), '1.99 Mio. $');
   assert.equal(geld(123.4e9), '123 Mrd. $');
   assert.equal(geld(2.66e44), '266 Septi. $');

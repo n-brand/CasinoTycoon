@@ -5,10 +5,12 @@ import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
 import { RATEN, RIVALE, OFFLINE, ZIMMER } from './balance.js';
 import { raum2dBauen } from './raum2d.js';
+import { zahl } from './zahlen.js';
 
 const SCHRITT = 0.1;
 const geladen = laden();
 let stand = geladen?.stand ?? sp.neuerSpielstand();
+sp.erfolgePruefen(stand); // was ein älterer Spielstand schon erreicht hat, ohne Meldung
 let letzteZeit = Date.now();
 
 // 3D ist die normale Ansicht. 2D gibt es unter /?2d und überall, wo 3D nicht läuft.
@@ -39,8 +41,8 @@ function zimmerFreischalten() {
 
 anzeige.aufbauen({
   neuZeichnen: zeichnen,
-  kaufen(id, menge) {
-    if (!sp.kaufen(stand, stand.aktuell, id, menge)) return;
+  kaufen(i, id, menge) {
+    if (!sp.kaufen(stand, i, id, menge)) return;
     ton('kauf');
     sichern();
     zeichnen();
@@ -49,8 +51,8 @@ anzeige.aufbauen({
     if (i < stand.zimmer.length) stand.aktuell = i; else if (i === stand.zimmer.length) zimmerFreischalten();
     zeichnen();
   },
-  hausvorteil(wert) {
-    sp.setzeHausvorteil(stand, stand.aktuell, wert);
+  hausvorteil(i, wert) {
+    sp.setzeHausvorteil(stand, i, wert);
     zeichnen();
   },
   zielKnopf() {
@@ -62,11 +64,14 @@ anzeige.aufbauen({
     } else if (ziel.art === 'rate' && sp.rateZahlen(stand)) {
       ton('schulden');
       if (stand.raten < RATEN.length) anzeige.melden(`Rate ${stand.raten} bezahlt. ${ziel.belohnung}.`);
-      else anzeige.fragen({
-        titel: 'Schuldenfrei',
-        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald ${ZIMMER.find((z) => z.id === RIVALE.abZimmer).name} offen ist, beginnt der Kampf um sie.`,
-        ja: 'Los geht’s',
-      });
+      else {
+        anzeige.notieren(`Schuldenfrei. ${ziel.belohnung}.`);
+        anzeige.fragen({
+          titel: 'Schuldenfrei',
+          text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald ${ZIMMER.find((z) => z.id === RIVALE.abZimmer).name} offen ist, beginnt der Kampf um sie.`,
+          ja: 'Los geht’s',
+        });
+      }
     }
     sichern();
     zeichnen();
@@ -93,6 +98,7 @@ anzeige.aufbauen({
     });
     if (!ja) return;
     stand = sp.neuerSpielstand();
+    anzeige.meldungenLeeren();
     sichern();
     zeichnen();
   },
@@ -125,6 +131,17 @@ function offline(sekunden) {
   if (betrag > 0) anzeige.melden(`Willkommen zurück. Während du weg warst, kamen ${anzeige.geld(betrag)} in die Kasse (höchstens ${OFFLINE.maxSekunden / 60} Minuten zählen).`);
 }
 
+// Meilensteine höchstens einmal pro Sekunde prüfen
+let geprueft = -1;
+function erfolgeMelden() {
+  if (Math.floor(stand.zeit) === geprueft) return;
+  geprueft = Math.floor(stand.zeit);
+  for (const e of sp.erfolgePruefen(stand)) {
+    ton('schulden');
+    anzeige.melden(`Erfolg erreicht: ${e.name}`);
+  }
+}
+
 function takt() {
   const jetzt = Date.now();
   const vergangen = Math.max(0, (jetzt - letzteZeit) / 1000);
@@ -139,9 +156,14 @@ function takt() {
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
         if (e.art === 'runde' && e.einsatz && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
+        if (e.art === 'tag' && stand.tag.gestern.nummer === e.nummer) {
+          const { einnahmen, gaeste } = stand.tag.gestern;
+          anzeige.melden(`Tag ${e.nummer} ist vorbei: ${anzeige.geld(einnahmen)} eingenommen, ${zahl(gaeste)} Gäste.`);
+        }
         if (e.art === 'sieg') {
           ton('sieg');
           sichern();
+          anzeige.notieren(`${RIVALE.name} besiegt. Gäste setzen in allen Zimmern doppelt so viel.`);
           anzeige.fragen({
             titel: 'Spielhalle besiegt',
             text: `Alle Kunden kommen jetzt zu dir und die ${RIVALE.name} schließt. Ab sofort setzen Gäste in allen Zimmern doppelt so viel.`,
@@ -151,6 +173,7 @@ function takt() {
       }
     }
   }
+  erfolgeMelden();
   if (anzeige.hatAtmosphaere()) atmosphaere(stand.zimmer[stand.aktuell].gaeste.length);
   if (!document.hidden) zeichnen();
 }
@@ -159,7 +182,7 @@ anzeige.tonZeigen(tonAn(), lautstaerken());
 if (geladen) offline((Date.now() - geladen.gespeichert) / 1000);
 else anzeige.fragen({
   titel: 'Dein Casino',
-  text: 'Du hast ein pleitegegangenes Casino geerbt: einen Raum mit drei Automaten und ein Berg Schulden. Gäste kommen von allein. Baue aus, stelle den Hausvorteil ein und zahle die Schulden ab. Dein nächstes Ziel steht immer oben. Alles ist Spielgeld.',
+  text: 'Du hast ein pleitegegangenes Casino geerbt: einen Raum mit drei Automaten und ein Berg Schulden. Gäste kommen von allein. Baue aus, stelle den Hausvorteil ein und zahle die Schulden ab. Dein nächstes Ziel steht immer oben links. Alles ist Spielgeld.',
   ja: 'Aufschließen',
 });
 zeichnen();

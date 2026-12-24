@@ -2,7 +2,9 @@
 
 ## Fertig: acht Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Automaten, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+
+Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -16,6 +18,8 @@ Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, 
 - Selbst spielen ist bei Blackjack und Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: Poker mit Karten tauschen, Blackjack mit Verdoppeln und Teilen
 - Ziel für das späte Spiel, wenn die Räume voll sind
 - Tempo selbst testen, auf einem echten Handy testen
+- Einleitung beim ersten Start: bisher nur ein Fenster mit Text, noch zu entwerfen
+- Automaten, höhere Einsätze: Stufe 3 bringt nichts, weil auf ganze Dollar gerundet wird (13 $ bleibt 13 $)
 
 ## Ideen
 
@@ -44,4 +48,4 @@ Weitere:
 
 ## Vor einer Veröffentlichung entscheiden
 
-- Bleibt der Reiter „Cheats“ sichtbar?
+- Bleiben die Cheats in den Einstellungen sichtbar?

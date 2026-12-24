@@ -18,19 +18,21 @@ export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 // einsatz: Einsatz oder Getränkepreis am Anfang. dauer: Sekunden je Runde. sitze: Gäste je Automat, Tisch, Theke oder Kabine.
 // selbst: false = hier kann man vorerst nicht selbst spielen (Spielfeld ist fertig, zum Einschalten Zeile löschen).
 // aus: true = das Zimmer gibt es vorerst nicht, samt seiner Wirkung. Zum Einschalten Zeile löschen und Preise neu einpassen.
-// plaetze: so viele davon passen je Zimmergrösse hinein. stufen: welche Verbesserungen es gibt und wie sie heissen.
+// plaetze: so viele davon passen je Zimmergrösse hinein, bei nur einer Zahl lässt sich das Zimmer nicht vergrössern. stufen: welche Verbesserungen es gibt und wie sie heissen.
+// kauf: so heisst der Kauf, wenn nichts dazugestellt wird. Den Eingang gibt es nur einmal, einheiten ist seine Grösse.
 const SPIELSTUFEN = { einsatz: 'Höhere Einsätze', werbung: 'Werbung', getraenke: 'Gratis-Getränke', personal: 'Personal' };
 const ALLE_ZIMMER = [
   { id: 'automaten', name: 'Spielautomaten', art: 'spiel', spiel: 'automat', einheit: 'Automat', mehrzahl: 'Automaten', artikel: 'einen',
     preis: 0, einsatz: 10, dauer: 2, sitze: 1, plaetze: [4, 6, 8, 10, 12, 14], stufen: SPIELSTUFEN },
-  { id: 'eingang', name: 'Eingang', art: 'service', spiel: 'eingang', einheit: 'Eingangstür', mehrzahl: 'Eingangstüren', artikel: 'eine',
-    preis: 0, wert: 60, dauer: 3, sitze: 1, plaetze: [2, 4, 6], stufen: { getraenke: 'VIP-Betreuung', personal: 'Security' } },
+  // Von Anfang an offen, damit das Haus belebt wirkt. Bringt am Anfang nur wenig. wert: Der Ausbau kostet mehr, als die Bar anfangs hergibt, sonst lenkt er vom nächsten Ziel ab.
+  { id: 'bar', name: 'Bar', art: 'verkauf', spiel: 'bar', einheit: 'Theke', mehrzahl: 'Theken', artikel: 'eine', trinkgeld: true,
+    preis: 0, wert: 4, einsatz: 1, dauer: 6, runden: 2, angebot: ['Bier', 'Wein', 'Cola', 'Kaffee', 'Cocktail', 'Wasser'], sitze: 4, plaetze: [2, 4, 6], stufen: { einsatz: 'Bessere Getränke', werbung: 'Werbung', getraenke: 'Snacks', personal: 'Barkeeper' } },
+  { id: 'eingang', name: 'Eingang', art: 'service', spiel: 'eingang', einheit: 'Eingang', mehrzahl: 'Eingänge', artikel: 'einen', kauf: 'Eingang vergrössern',
+    preis: 0, wert: 60, dauer: 3, sitze: 1, plaetze: [6], stufen: { getraenke: 'VIP-Betreuung', personal: 'Security' } },
   { id: 'toiletten', name: 'Toiletten', art: 'service', spiel: 'wc', einheit: 'Kabine', mehrzahl: 'Kabinen', artikel: 'eine',
     preis: 0, wert: 100, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Reinigung' } },
   { id: 'blackjack', name: 'Blackjack', art: 'spiel', spiel: 'blackjack', selbst: false, einheit: 'Blackjack-Tisch', mehrzahl: 'Blackjack-Tische', artikel: 'einen',
-    preis: 1000, einsatz: 30, dauer: 5, sitze: 3, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
-  { id: 'bar', name: 'Bar', art: 'verkauf', spiel: 'bar', einheit: 'Theke', mehrzahl: 'Theken', artikel: 'eine', trinkgeld: true,
-    preis: 1500, einsatz: 11, dauer: 6, runden: 5, angebot: ['Bier', 'Wein', 'Cola', 'Kaffee', 'Cocktail', 'Wasser'], sitze: 4, plaetze: [2, 4, 6], stufen: { einsatz: 'Bessere Getränke', werbung: 'Werbung', getraenke: 'Snacks', personal: 'Barkeeper' } },
+    preis: 1000, einsatz: 40, dauer: 5, sitze: 3, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
   { id: 'roulette', name: 'Roulette', art: 'spiel', spiel: 'roulette', einheit: 'Roulette-Tisch', mehrzahl: 'Roulette-Tische', artikel: 'einen',
     preis: 12e3, einsatz: 600, dauer: 4, sitze: 4, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
   { id: 'crash', name: 'Crash', art: 'spiel', spiel: 'crash', einheit: 'Crash-Automat', mehrzahl: 'Crash-Automaten', artikel: 'einen',
@@ -47,7 +49,7 @@ export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele si
 // Wirkungen fürs ganze Haus. Jeder Ausbau zählt einfach dazu: Anzahl * einheit, dazu je Verbesserung plus * n + mehr * n² (n = Stufe).
 // Toiletten: Kundenzufriedenheit. So viel mehr setzen Gäste in den Spielzimmern, das Trinkgeld an der Bar ist trinkgeld-mal so viel.
 export const ZUFRIEDENHEIT = { einheit: 0.1, getraenke: { plus: 0.04, mehr: 0.004 }, personal: { plus: 0.03, mehr: 0.003 }, trinkgeld: 2, sekundenBisBesuch: 90 };
-// Eingang: Anteil der VIPs unter den Gästen. VIPs setzen in den Spielzimmern einsatzMal so viel.
+// Eingang: Anteil der VIPs unter den Gästen, einheit = je Grösse des Eingangs. VIPs setzen in den Spielzimmern einsatzMal so viel.
 export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, sekundenBisBesuch: 60 };
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };
@@ -67,6 +69,9 @@ export const HAUSVORTEIL = {
   rundenBeiNull: 40,
   empfindlichkeit: 0.08,
 };
+
+// Ein Tag im Spiel dauert so viele gespielte Sekunden. Die Uhr zeigt nur an und schliesst um Mitternacht den Tag für „Gestern“ ab, sonst bewirkt sie nichts.
+export const TAG = { sekunden: 600 };
 
 export const GAESTE = { proSekunde: 0.14, maxWartend: 5, geduld: 12 };
 
