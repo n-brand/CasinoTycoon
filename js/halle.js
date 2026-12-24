@@ -250,7 +250,8 @@ export function halleBauen(behaelter) {
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
   let nahAnsicht;
   const blick = ANSICHT.ziel.clone(); // dahin schaut die Kamera
-  let pendelzeit = 0, versatz = 0; // versatz: Pixel, um die die Mitte nach links rückt, wenn rechts ein Fenster steht
+  let pendelzeit = 0;
+  const versatz = new THREE.Vector2(), verdeckt = new THREE.Vector2(); // versatz: Pixel, um die die Mitte nach links und nach oben rückt. verdeckt: so viele Pixel verdeckt „Ausbauen“ rechts oder unten
 
   const figuren = new Map(); // Gast-ID -> Figur
   let leute = null, umgebung = -1, gastgeberin = null; // wer wo geht (gehen.js), wie viele Dinge beim letzten Ablesen im Raum standen, Dame am Empfang
@@ -291,7 +292,7 @@ export function halleBauen(behaelter) {
   // So weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben. Auf breiten Bildschirmen darf ein breites Zimmer mehr vom Bild füllen.
   let masse = [13, 11.5, false, 0];
   function abstandSetzen() {
-    const [W, D, aussen, x] = masse, breite = 13 * Math.min(1.25, Math.max(1, kamera.aspect / 1.35));
+    const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? 13 * aspekt / 1.5 : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
     const k = aussen ? Math.max(1.2, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * 1.32;
     ANSICHT.ort.set(x, 7.6 * k, 12.2 * k);
     ANSICHT.ziel.x = x;
@@ -545,7 +546,7 @@ export function halleBauen(behaelter) {
     for (const l of a.leute) if (!l.los && t >= (a.ab ? 0 : ZEIT.losgehen) + l.spaet) { l.los = true; if (a.ab) l.raus(); else hineingehen(a, l); }
     // Solange er vorfährt und aussteigt, schaut die Kamera genau dorthin.
     if (!a.ab && t > ZEIT.vor - 0.4 && t < ZEIT.losgehen + 0.9 && !ruhig.matches) fokus = { ort: new THREE.Vector3(a.x - 5, 4.7, a.rand + 4.7), ziel: new THREE.Vector3(a.x + Math.min(6, a.wagen.visible ? a.wagen.position.x - a.x : 6), 0.9, a.rand - 1.3) }; // schräg von vorne oben, damit der Wagen niemanden verdeckt
-    else if (fokus) { fokus = null; flug = { t: 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz, ort: ANSICHT.ort, ziel: ANSICHT.ziel, versatz: 0 }; }
+    else if (fokus) { fokus = null; fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 5); }
     if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; }
   }
 
@@ -787,8 +788,17 @@ export function halleBauen(behaelter) {
   function eigenerAutomat(neu, rechts = 0) {
     if (neu === nah) return;
     nah = neu;
-    const ende = nah ? nahAnsicht : ANSICHT;
-    flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz, ort: ende.ort, ziel: ende.ziel, versatz: nah ? rechts : 0 };
+    fliegen(nah ? nahAnsicht : ANSICHT, nah ? rechts : verdeckt.x / 2, nah ? 0 : verdeckt.y / 5);
+  }
+  function fliegen({ ort, ziel }, links, hoch) {
+    flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz.clone(), ort, ziel, versatz: new THREE.Vector2(links, hoch) };
+  }
+  // Neben oder über einem Fenster bleibt der ganze Raum zu sehen: Die Mitte rückt zur Seite, die Kamera geht etwas weiter weg.
+  function platzMachen(rechts, unten) {
+    if (verdeckt.x === rechts && verdeckt.y === unten) return;
+    verdeckt.set(rechts, unten);
+    abstandSetzen();
+    if (!nah) fliegen(ANSICHT, rechts / 2, unten / 5);
   }
 
   // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis.
@@ -1003,7 +1013,7 @@ export function halleBauen(behaelter) {
       kamera.position.lerpVectors(flug.vonOrt, flug.ort, u);
       blick.lerpVectors(flug.vonZiel, flug.ziel, u);
       kamera.lookAt(blick);
-      versatz = flug.vonVersatz + (flug.versatz - flug.vonVersatz) * u;
+      versatz.lerpVectors(flug.vonVersatz, flug.versatz, u);
       ausschnittSetzen();
       if (flug.t >= 1) { flug = null; pendelzeit = 0; }
     } else if (fokus) {
@@ -1021,7 +1031,7 @@ export function halleBauen(behaelter) {
 
   function ausschnittSetzen() {
     const b = behaelter.clientWidth, h = behaelter.clientHeight;
-    if (Math.abs(versatz) > 0.5) kamera.setViewOffset(b, h, versatz, 0, b, h); else if (kamera.view?.enabled) kamera.clearViewOffset();
+    if (versatz.length() > 0.5) kamera.setViewOffset(b, h, versatz.x, versatz.y, b, h); else if (kamera.view?.enabled) kamera.clearViewOffset();
   }
 
   function anpassen() {
@@ -1058,6 +1068,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, personImBild, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, personImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
   return schnittstelle;
 }

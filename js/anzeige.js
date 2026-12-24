@@ -91,6 +91,7 @@ function fensterSchliessen(zurueck = true) {
   delete document.body.dataset.fenster;
   oeffner?.setAttribute('aria-expanded', 'false');
   if (offen === 'spielen') raum.eigenerAutomat(false);
+  raum.platzMachen(0, 0);
   if (zurueck) oeffner?.focus({ preventScroll: true });
   offen = oeffner = null;
 }
@@ -101,10 +102,12 @@ function fensterOeffnen(id, knopf) {
   oeffner = knopf;
   const el = $(`fenster-${id}`);
   el.hidden = false;
-  $('abdunkeln').hidden = !UEBER_ALLEM.includes(id);
-  document.body.dataset.fenster = id;
+  const daneben = id === 'verwalten' && nurZimmer; // „Ausbauen“ steht neben dem Raum, damit man sieht, was sich verändert
+  $('abdunkeln').hidden = daneben || !UEBER_ALLEM.includes(id);
+  document.body.dataset.fenster = daneben ? 'ausbauen' : id;
   knopf.setAttribute('aria-expanded', 'true');
   aktion.neuZeichnen();
+  if (daneben) raum.platzMachen(innerWidth > 820 ? el.offsetWidth + 14 : 0, innerWidth > 820 ? 0 : el.offsetHeight);
   if (id === 'spielen') raum.eigenerAutomat(true, innerWidth > 820 ? Math.max(0, el.offsetWidth - 340) / 2 : 0); // Mitte zwischen Ziel links und Fenster rechts
   if (id === 'meldungen') { ungelesen = 0; meldungenZeichnen(); }
   el.focus({ preventScroll: true });
@@ -488,7 +491,7 @@ function listeZeichnen(s) {
 
 function verwaltenZeichnen(s) {
   $('fenster-verwalten').classList.toggle('nurZimmer', nurZimmer);
-  setzen($('verwaltenTitel'), nurZimmer ? 'Ausbauen' : 'Büro');
+  setzen($('verwaltenTitel'), nurZimmer ? ZIMMER[s.aktuell].name : 'Büro');
   for (const r of REITER) {
     $(`reiter-${r}`).setAttribute('aria-selected', r === reiter);
     $(`feld-${r}`).hidden = r !== reiter;
@@ -496,7 +499,7 @@ function verwaltenZeichnen(s) {
   if (reiter === 'aktionen') return aktionenZeichnen(s);
   if (reiter === 'statistik') { uebersichtZeichnen(s); return statistikZeichnen(s); }
   if (!nurZimmer) listeZeichnen(s);
-  karteAusbau(s, verwaltet);
+  if (!nurZimmer) karteAusbau(s, verwaltet); // neben dem Raum steht der Hausvorteil schon auf seinem eigenen Knopf
   ausbauZeichnen(s, verwaltet);
 }
 
@@ -549,7 +552,7 @@ function ausbauZeichnen(s, i) {
     if (sperre === 'max') stufe = ''; // „Max.“ steht schon auf dem Knopf
     else if (sperre === 'platz') stufe += ', erst vergrössern';
     else if (d.id === 'eingang' && id === 'getraenke' && sp.vipRang(s) < VIP.raenge) stufe += `, VIP-Eingang ${sp.vipRang(s) ? 'wächst' : 'kommt'} ab ${(sp.vipRang(s) + 1) * VIP.rangAlle}`;
-    else if (id === 'einsatz') stufe += `, doppelt ab ${(Math.floor(z.stufen.einsatz / AUSBAU.einsatz.sprungAlle) + 1) * AUSBAU.einsatz.sprungAlle}`;
+    else if (id === 'einsatz') stufe += `, ×2 ab ${(Math.floor(z.stufen.einsatz / AUSBAU.einsatz.sprungAlle) + 1) * AUSBAU.einsatz.sprungAlle}`;
     setzen(zeile.stufe, stufe);
     setzen(zeile.knopf, sperre === 'max' ? 'Max.' : sperre ? 'Voll' : `${stufen && a.anzahl > 1 ? `${a.anzahl}× ` : ''}${geld(a.preis)}`);
     zeile.knopf.disabled = !a || s.kasse < a.preis;

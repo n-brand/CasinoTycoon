@@ -32,6 +32,7 @@ export function raum2dBauen(behaelter) {
     eigenerAutomat() {},
     eigeneRunde() {},
     anhalten() {},
+    platzMachen() {}, // macht hier das Stylesheet
     personImBild: () => false, // hier läuft niemand hinaus
     zeichnen(s) {
       const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);

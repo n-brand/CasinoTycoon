@@ -108,7 +108,12 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 .reiter button { min-height: 44px; padding: 6px 20px; border: 1px solid var(--linie); border-bottom: 0; border-radius: 10px 10px 0 0; background: none; color: var(--leise); font-weight: 700; }
 .reiter [aria-selected=true] { background: var(--flaeche); color: var(--papier); box-shadow: inset 0 3px 0 var(--messing); }
 .verwaltung { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 22px; }
-.nurZimmer .reiter, .nurZimmer .zimmerliste { display: none; } .nurZimmer .verwaltung { grid-template-columns: minmax(0, 1fr); } #fenster-verwalten.nurZimmer { width: min(1000px, calc(100vw - 2 * var(--rand))); }
+.nurZimmer .reiter, .nurZimmer .zimmerliste, .nurZimmer #ausbauKarte, .nurZimmer #ausbauTitel { display: none; } .nurZimmer .verwaltung { grid-template-columns: minmax(0, 1fr); }
+/* „Ausbauen“ steht rechts neben dem Raum: Beim Kaufen soll man sehen, was sich verändert */
+#fenster-verwalten.nurZimmer { top: calc(var(--oben) + 56px); left: auto; right: var(--rand); transform: none; width: 462px; max-height: calc(100dvh - var(--oben) - 56px - var(--unten) - 64px); padding: 10px 14px 8px; }
+.nurZimmer > header { margin-bottom: 4px; } .nurZimmer .ausbauKopf { margin: 0; } .nurZimmer .menge { position: absolute; top: 11px; right: 66px; }
+.nurZimmer #verbesserungen { grid-template-columns: minmax(0, 1fr); } .nurZimmer .kauf { gap: 11px; padding: 4px 0; } .nurZimmer .kauf p { font-size: .85rem; line-height: 1.25; } .nurZimmer .kauf:last-child { border: 0; }
+[data-fenster=ausbauen] .gestern { display: none; }
 .zimmerliste { display: grid; align-content: start; gap: 5px; }
 .zimmerliste button { padding: 7px 13px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; line-height: 1.3; }
 .zimmerliste button:hover { background: var(--wand2); } .zimmerliste .kaufbar:hover { background: var(--messing); }
@@ -206,7 +211,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:hover, .schildchen:focus { z-index: 2; } .schildchen:hover p, .schildchen:focus p { display: block; }
 
 /* ---- 2D-Raum (js/raum2d.js) ---- */
-.halle.flach { inset: calc(var(--oben) + 74px) 350px calc(var(--unten) + 76px); overflow: auto; border-radius: 10px; border: 1px solid var(--linie); background: var(--teppich); }
+.halle.flach { transition: right .3s ease; inset: calc(var(--oben) + 74px) 350px calc(var(--unten) + 76px); overflow: auto; border-radius: 10px; border: 1px solid var(--linie); background: var(--teppich); }
 .wand { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; height: 78px; padding: 0 16px; background: repeating-linear-gradient(90deg, #1d463f 0 22px, #1a4039 22px 44px); border-bottom: 8px solid #4b2d1b; }
 .schild { align-self: center; padding: 4px 12px; border: 2px solid; border-radius: 6px; font-weight: 700; white-space: nowrap; color: color-mix(in srgb, #ffd87a calc(var(--licht, 0) * 100%), #7d8f83); box-shadow: 0 0 calc(var(--licht, 0) * 26px) #ffb93c; }
 .regal { display: flex; align-items: flex-end; gap: 4px; min-width: 40px; height: 34px; margin-bottom: 14px; padding: 0 5px; border-bottom: 4px solid #7b4c2c; }
@@ -240,8 +245,11 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .fusszeile { grid-template-columns: auto auto; justify-content: space-between; } .mitte { order: -1; grid-column: 1 / -1; justify-self: center; }
   footer { position: fixed; top: auto; bottom: 1px; } footer .lang { display: none; }
   .halle.flach { inset-inline: 330px 300px; bottom: calc(var(--unten) + 130px); }
+  [data-fenster=ausbauen] .mitte { justify-self: start; } [data-fenster=ausbauen] #raumleiste small { display: none; } [data-fenster=ausbauen] #raumleiste .bild { grid-row: auto; } /* macht dem Fenster rechts Platz */
 }
+@media (min-width: 821px) { [data-fenster=ausbauen] .halle.flach { right: 484px; } }
 @media (max-width: 1100px) {
+  #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 64px); max-height: calc(100dvh - var(--oben) - 64px - var(--unten) - 116px); }
   #fenster-spielen { width: min(440px, calc(100vw - 2 * var(--rand))); } .spielspalten { grid-template-columns: minmax(0, 1fr); }
   .statistik { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -260,7 +268,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #raumleiste { padding: 5px 0; } #raumleiste > div { flex: 1; grid-template-columns: 1fr; justify-items: center; gap: 2px; min-height: 0; padding: 0 2px; } #raumleiste .bild { width: 20px; height: 20px; } #raumleiste b { font-size: .72rem; }
   footer { bottom: 4px; }
   .fenster { top: calc(var(--oben) + 54px); left: var(--rand); transform: none; width: auto; right: var(--rand); max-height: calc(100dvh - var(--oben) - 54px - 8px); padding: 12px 13px 14px; }
-  #fenster-verwalten.nurZimmer, #fenster-erfolge { width: auto; }
+  #fenster-erfolge { width: auto; } #fenster-verwalten.nurZimmer { top: auto; left: var(--rand); right: var(--rand); bottom: 8px; width: auto; max-height: 47dvh; } .nurZimmer h2 { font-size: 1.12rem; } .nurZimmer .menge { top: 12px; right: 60px; } .nurZimmer .menge button { min-width: 42px; }
   .raumkacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .raumkachel { min-height: 170px; padding: 10px 12px; } .raumkachel svg { width: 64px; height: 64px; }
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }
   .verwaltung, #verbesserungen, .statistik, .ausbau .karte { grid-template-columns: minmax(0, 1fr); gap: 12px; } #verbesserungen { gap: 0; } .ausbau .karte { gap: 0; } .ausbau .karte dl { grid-area: auto; }
