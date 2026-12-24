@@ -17,9 +17,9 @@
   <main class="halle" id="halle"></main>
 
   <header class="geldbox">
-    <div class="kasse"><span>Kasse</span><b id="kasse">0 $</b></div>
-    <div class="wert"><span>pro Minute</span><b id="proMinute">0 $</b></div>
-    <div class="wert gaeste"><span>Gäste</span><b id="gaesteZahl">0</b></div>
+    <div class="kasse" title="Kasse" aria-label="Kasse"><span class="bild" id="geldBild"></span><b id="kasse">0 $</b></div>
+    <div class="wert" title="Einnahmen im ganzen Haus"><b><span id="proMinute">0 $</span>/min</b></div>
+    <div class="wert gaeste" title="Gäste im Haus" aria-label="Gäste im Haus"><span class="bild" id="gaesteBild"></span><b id="gaesteZahl">0</b></div>
   </header>
 
   <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div></div>
@@ -31,20 +31,31 @@
     <button id="einstellungenKnopf" class="klein linie" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg></button>
   </div>
 
-  <!-- Eingeklappt sieht man nur Ziel, Fortschritt und Knopf, damit die Halle frei bleibt -->
-  <section class="ziel" aria-label="Nächstes Ziel">
-    <button id="zielKlappe" class="linie" type="button" aria-controls="zielMehr" aria-expanded="false"><b id="zielName"></b></button>
-    <button id="zielKnopf" class="haupt" type="button"></button>
-    <div class="balken" id="zielBalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt"><i></i></div>
-    <div id="zielMehr" hidden>
-      <span id="zielNummer"></span>
-      <p id="zielInfo"></p>
-      <div id="rivale" hidden>
-        <p><span>Deine Stärke <b id="staerkeDu"></b></span><span>Spielhalle gegenüber <b id="staerkeRivale"></b></span></p>
-        <p id="rivaleLage"></p>
+  <div class="links">
+    <!-- Eingeklappt sieht man nur Ziel, Fortschritt und Knopf, damit die Halle frei bleibt -->
+    <section class="ziel" aria-label="Nächstes Ziel">
+      <button id="zielKlappe" class="linie" type="button" aria-controls="zielMehr" aria-expanded="false"><b id="zielName"></b></button>
+      <button id="zielKnopf" class="haupt" type="button"></button>
+      <div class="balken" id="zielBalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt"><i></i></div>
+      <div id="zielMehr" hidden>
+        <span id="zielNummer"></span>
+        <p id="zielInfo"></p>
+        <div id="rivale" hidden>
+          <p><span>Deine Stärke <b id="staerkeDu"></b></span><span>Spielhalle gegenüber <b id="staerkeRivale"></b></span></p>
+          <p id="rivaleLage"></p>
+        </div>
       </div>
-    </div>
-  </section>
+    </section>
+    <!-- Wem man folgt, erscheint nach einem Klick auf eine Person in der Halle -->
+    <section class="folgen" id="folgen" aria-label="Du folgst dieser Person" hidden>
+      <span class="bild" id="folgenBild"></span>
+      <div><b id="folgenName"></b><span id="folgenWo"></span></div>
+      <button id="folgenZu" class="klein linie" type="button" aria-label="Nicht mehr folgen" title="Nicht mehr folgen"></button>
+      <small id="folgenInfo"></small>
+      <label><input id="folgenMit" type="checkbox" checked> Zimmer mitwechseln</label>
+      <button id="folgenHin" class="klein" type="button">Hingehen</button>
+    </section>
+  </div>
 
   <section class="gestern" aria-label="Auswertung von gestern">
     <button id="gesternKnopf" class="linie" type="button" aria-controls="gesternInhalt" aria-expanded="true"><b id="gesternTitel">Gestern</b></button>
@@ -56,20 +67,22 @@
     </div>
   </section>
 
-  <nav class="untenLinks" aria-label="Räume und Büro">
-    <button id="raeumeKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="raeumeBild"></span><span><b>Räume</b><span id="raeumeName"></span></span></button>
-    <button id="bueroKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="bueroBild"></span><span><b>Büro</b><span>Alles verwalten</span></span></button>
-  </nav>
-
-  <p class="belegung" id="schlangeText"></p>
-
-  <div class="untenRechts" role="group" aria-label="Dieses Zimmer">
-    <button id="infoKnopf" class="klein" type="button" aria-expanded="false"></button>
-    <button id="spielenKnopf" class="klein" type="button" aria-expanded="false">Selbst spielen</button>
-    <button id="ausbauenKnopf" class="haupt" type="button" aria-expanded="false">Ausbauen</button>
+  <div class="fusszeile">
+    <nav class="untenLinks" aria-label="Räume und Büro">
+      <button id="raeumeKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="raeumeBild"></span><span><b>Räume</b><span id="raeumeName"></span></span></button>
+      <button id="bueroKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="bueroBild"></span><span><b>Büro</b><span>Alles verwalten</span></span></button>
+    </nav>
+    <!-- Immer da: die Werte des gezeigten Zimmers -->
+    <div class="mitte">
+      <div id="raumleiste" role="group" aria-label="Werte dieses Zimmers"></div>
+      <footer><span class="lang">Nur Spielgeld, keine echten Gewinne.</span> <a href="https://n-brand.github.io/portfolio/" target="_blank" rel="noopener">Erstellt von Nicolas Brand</a></footer>
+    </div>
+    <div class="untenRechts" role="group" aria-label="Dieses Zimmer">
+      <button id="infoKnopf" class="klein" type="button" aria-expanded="false"></button>
+      <button id="spielenKnopf" class="klein" type="button" aria-expanded="false">Selbst spielen</button>
+      <button id="ausbauenKnopf" class="haupt" type="button" aria-expanded="false">Ausbauen</button>
+    </div>
   </div>
-
-  <footer><span class="lang">Nur Spielgeld, keine Zahlungen, keine echten Gewinne, keine Werbung.</span> <a href="https://n-brand.github.io/portfolio/" target="_blank" rel="noopener">Erstellt von Nicolas Brand</a></footer>
 
   <div class="abdunkeln" id="abdunkeln" hidden></div>
 
@@ -100,7 +113,7 @@
     <div class="statistik" role="tabpanel" id="feld-statistik" aria-labelledby="reiter-statistik">
       <div>
         <h3>Alle Zimmer</h3>
-        <table class="uebersicht"><thead><tr><th>Zimmer</th><th>Geld pro Minute</th><th>Gäste</th></tr></thead><tbody id="uebersicht"></tbody></table>
+        <table class="uebersicht"><thead><tr><th>Zimmer</th><th>Geld/min</th><th>Gäste</th></tr></thead><tbody id="uebersicht"></tbody></table>
       </div>
       <div>
         <h3>Auszahlung</h3>

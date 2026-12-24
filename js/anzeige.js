@@ -1,11 +1,11 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Räume, Büro oder Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, RATEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, TAG, EIGENER_EINSATZ } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, TAG, EIGENER_EINSATZ } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
-import { VERBESSERUNGSBILD } from './symbole.js';
+import { VERBESSERUNGSBILD, gastBild } from './symbole.js';
 import { zahl, geld, kosten, prozent, dauer, faktorText, datum } from './zahlen.js';
 
 export { geld } from './zahlen.js';
@@ -27,7 +27,7 @@ function ruhigerWert(name, stand, rechnen) {
   return wert;
 }
 const ausbauStand = (s) => JSON.stringify([Object.values(s.aktionen).map((rest) => rest > 0), s.raten, s.rivale.besiegt, s.zimmer.map((z) => [z.einheiten, z.hausvorteil, ...Object.values(z.stufen)])]);
-const proMinute = (n) => `${geld(n * 60)} pro Minute`;
+const proMinute = (n) => `${geld(n * 60)}/min`;
 const einnahmen = (s, i) => geld(ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)));
 const pz = (n) => `+${zahl(n * 100)} %`;
 
@@ -186,6 +186,12 @@ export function aufbauen(aktionen, raumBauen) {
   $('uhrBild').innerHTML = linie('uhr');
   $('gesternKnopf').insertAdjacentHTML('beforeend', linie('pfeil'));
   bildSetzen($('bueroBild'), 'buero');
+  bildSetzen($('geldBild'), 'geld');
+  bildSetzen($('gaesteBild'), 'gaeste');
+  $('folgenZu').innerHTML = linie('kreuz');
+  $('folgenZu').addEventListener('click', () => aktionen.folgen(0));
+  $('folgenHin').addEventListener('click', () => { if (hin >= 0) aktionen.zimmer(hin); });
+  raum.beiKlick = (person) => { gefolgt = person; aktionen.folgen(person.id); };
   for (const [id, name] of [['raeumeKnopf', 'raeume'], ['erfolgeKnopf', 'erfolge'], ['meldungenKnopf', 'meldungen'], ['infoKnopf', 'info'], ['spielenKnopf', 'spielen']]) {
     $(id).addEventListener('click', () => fensterOeffnen(name, $(id)));
   }
@@ -375,14 +381,79 @@ function gesternZeichnen(s) {
 }
 
 function leisteZeichnen(s) {
-  const i = s.aktuell, art = ZIMMER[i].id, { gaeste } = s.zimmer[i], wartend = gaeste.filter((g) => g.platz < 0).length, eintreiber = art === 'eingang' ? RATEN.length - s.raten : 0;
+  const i = s.aktuell, art = ZIMMER[i].id;
   bildSetzen($('raeumeBild'), zimmerbild(i));
   setzen($('raeumeName'), `Hier: ${ZIMMER[i].name}`);
-  setzen($('schlangeText'), eintreiber > 0 ? `${eintreiber} Geldeintreiber vor der Tür`
-    : `${gaeste.length - wartend} von ${sp.sitze(s, i)} besetzt${wartend ? `, ${wartend} ${wartend === 1 ? 'wartet' : 'warten'}` : ''}`);
   setzen($('infoKnopf'), sp.istSpiel(i) ? `Hausvorteil ${Math.round(s.zimmer[i].hausvorteil * 100)} %`
     : art === 'eingang' ? `VIP-Gäste ${pz(sp.vipAnteil(s))}` : art === 'bar' ? `Trinkgeld ${pz(sp.trinkgeld(s))}` : `Zufriedenheit ${pz(sp.zufriedenheit(s))}`);
   $('spielenKnopf').hidden = !sp.selbstMoeglich(i);
+  raumwerteZeichnen(s, i);
+}
+
+// Leiste unten in der Mitte: [Bild, Wert, Name, Erklärung] je Wert des gezeigten Zimmers
+const wertfelder = [];
+function raumwerte(s, i) {
+  const z = s.zimmer[i], d = ZIMMER[i], sitzend = z.gaeste.filter((g) => g.platz >= 0).length, wartend = z.gaeste.length - sitzend, runde = dauer(sp.rundenDauer(s, i));
+  const gaeste = (name) => ['gaeste', `${sitzend} von ${sp.sitze(s, i)}`, wartend ? `${wartend} ${wartend === 1 ? 'wartet' : 'warten'}` : name, 'Besetzte Plätze'];
+  const anzahl = [zimmerbild(i), `${z.einheiten} von ${d.plaetze[z.groesse]}`, z.einheiten === 1 && d.id !== 'eingang' ? d.einheit : d.mehrzahl, 'So viele stehen hier, und so viele haben Platz'];
+  if (d.id === 'eingang') return [['vip', pz(sp.vipAnteil(s)), 'VIP-Gäste', 'So viele Gäste in den Spielzimmern sind VIPs'], ['einsatz', `${sp.vipFaktor(s)}-mal`, 'setzt ein VIP', 'So viel mehr als andere setzt ein VIP'], ['tuer', `Stufe ${z.einheiten}`, 'Eingang', 'Grösse des Eingangs'], ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'kommen an', 'Neue Gäste im Haus'], ['gaeste', zahl(z.gaeste.length), 'vor der Tür', 'Gäste, die gerade ankommen']];
+  if (d.id === 'toiletten') return [['seife', pz(sp.zufriedenheit(s)), 'Zufriedenheit', 'So viel mehr setzen Gäste in den Spielzimmern'], ['einsatz', pz(sp.trinkgeld(s)), 'Trinkgeld', 'Trinkgeld an der Bar'], anzahl, ['runde', runde, 'Dauer je Besuch', 'So lange ist eine Kabine besetzt'], gaeste('besetzt')];
+  return [
+    ['geld', `${einnahmen(s, i)}/min`, 'Einnahmen', 'So viel bringt dieses Zimmer gerade in der Minute'],
+    ['einsatz', geld(sp.einsatz(s, i)), d.art === 'spiel' ? 'Preis je Runde' : 'Preis je Getränk', d.art === 'spiel' ? 'So viel setzt ein Gast pro Runde' : 'So viel kostet ein Getränk'],
+    ['runde', runde, d.art === 'spiel' ? 'Dauer je Runde' : 'Dauer je Getränk', d.art === 'spiel' ? 'So lange dauert eine Runde' : 'So lange sitzt jemand an einem Getränk'],
+    anzahl,
+    ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'neue Gäste', 'So viele Gäste wollen hier in der Minute herein'],
+    gaeste(d.art === 'spiel' ? 'spielen' : 'trinken'),
+  ];
+}
+function raumwerteZeichnen(s, i) {
+  const werte = raumwerte(s, i);
+  while (wertfelder.length < werte.length) {
+    const el = document.createElement('div');
+    el.innerHTML = '<span class="bild"></span><b></b><small></small>';
+    $('raumleiste').append(el);
+    wertfelder.push(el);
+  }
+  wertfelder.forEach((el, k) => {
+    el.hidden = !werte[k];
+    if (el.hidden) return;
+    const [bild, wert, name, erklaerung] = werte[k];
+    if (el.className !== bild) el.className = bild;
+    bildSetzen(el.children[0], bild);
+    setzen(el.children[1], wert);
+    setzen(el.children[2], name);
+    if (el.title !== erklaerung) el.title = erklaerung;
+  });
+}
+
+// ---- Einer Person folgen: Sie behält Namen und Aussehen durch das ganze Haus. ----
+const NAMEN = ['Alex', 'Robin', 'Kim', 'Sascha', 'Noa', 'Mika', 'Charlie', 'Toni', 'Jona', 'Luca', 'Sam', 'Eli', 'Dominique', 'Andrea', 'Jamie', 'Kaya', 'Lou', 'Billie', 'Quinn'];
+const nameVon = ({ id }) => `${NAMEN[id % NAMEN.length]} ${String.fromCharCode(65 + (id * 7) % 26)}.`;
+const taetigkeit = (i, wartet) => ({
+    eingang: 'kommt gerade an', toiletten: wartet ? 'wartet vor der Toilette' : 'ist auf der Toilette', bar: wartet ? 'wartet an der Bar' : 'trinkt etwas an der Bar',
+  })[ZIMMER[i].id] ?? (wartet ? `wartet auf einen Platz: ${ZIMMER[i].name}` : `spielt: ${ZIMMER[i].name}`);
+let gefolgt = null, hin = -1; // Person und das Zimmer, in dem sie laut Spielstand ist
+let letzterOrt = null, wechsel = false, wegSeit = null; // wechsel: Sie ist weitergegangen, die Ansicht noch nicht
+// Das Spiel ist oft schneller als die Figuren. Gewechselt wird darum erst, wenn sie aus dem Bild gegangen ist, und nie, solange ein Fenster offen ist.
+function folgenZeichnen(s) {
+  const { folgt } = s.leute;
+  $('folgen').hidden = !folgt || gefolgt?.id !== folgt;
+  if ($('folgen').hidden) { letzterOrt = wegSeit = null; return; }
+  const wo = sp.personFinden(s, folgt), i = wo ? wo.zimmer : -2, eingang = sp.nummer('eingang'), imBild = raum.personImBild(folgt); // -1 = zwischen zwei Zimmern, -2 = auf dem Heimweg
+  if (wo) gefolgt = wo.person;
+  hin = i === -2 ? eingang : i; // hinaus geht es durch den Eingang
+  htmlSetzen($('folgenBild'), gefolgt.vip ? VERBESSERUNGSBILD.vip : gastBild(gefolgt.id));
+  setzen($('folgenName'), nameVon(gefolgt) + (gefolgt.vip ? ' (VIP)' : ''));
+  setzen($('folgenWo'), i === -2 ? (imBild || s.aktuell !== eingang ? 'geht nach Hause' : 'ist nach Hause gegangen')
+    : imBild && i !== s.aktuell ? (s.aktuell === eingang ? 'geht hinein' : 'geht hinaus') : i === -1 ? 'geht durchs Haus' : taetigkeit(i, wo.gast.platz < 0));
+  const bilanz = gefolgt.bilanz + (wo?.gast?.bilanz ?? 0), besucht = gefolgt.besuche + (i >= 0 && i !== eingang ? 1 : 0);
+  setzen($('folgenInfo'), `${dauer(Math.floor((wo ? s.zeit : gefolgt.ab) - gefolgt.seit))} da · ${besucht} Zimmer · ${geld(Math.abs(bilanz))} ${bilanz < 0 ? 'im Minus' : bilanz > 0 ? 'im Plus' : 'ausgegeben'}`);
+  $('folgenHin').hidden = hin < 0 || hin === s.aktuell || imBild;
+  if (letzterOrt !== i) { letzterOrt = i; wechsel = true; }
+  if (hin === s.aktuell) wechsel = false;
+  if (wechsel && hin >= 0 && !imBild && !offen && $('folgenMit').checked) { wechsel = false; setTimeout(() => aktion.zimmer(hin), 0); }
+  if (i !== -2 || imBild) wegSeit = null; else if (Date.now() - (wegSeit ??= Date.now()) > 12_000) setTimeout(() => aktion.folgen(0), 0); // Besuch zu Ende
 }
 
 // ---- Fenster: Räume, Büro und Ausbauen ----
@@ -397,7 +468,7 @@ function raeumeZeichnen(s) {
     el.setAttribute('aria-current', da && i === s.aktuell);
     bildSetzen(bild, zimmerbild(i));
     setzen(name, z.name);
-    setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)} pro Minute` : `Kostet ${geld(z.preis)}`);
+    setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Kostet ${geld(z.preis)}`);
     setzen(gaeste, da ? `${s.zimmer[i].gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)} besetzt` : kaufbar ? 'Freischalten' : `Noch ${kosten(z.preis - s.kasse)}`);
   });
 }
@@ -411,7 +482,7 @@ function listeZeichnen(s) {
     el.disabled = !da && !kaufbar;
     el.setAttribute('aria-current', i === verwaltet);
     setzen(el.firstElementChild, z.name);
-    setzen(el.lastElementChild, da ? wertText(s, i) ?? `${einnahmen(s, i)} / min` : `Freischalten: ${geld(z.preis)}`);
+    setzen(el.lastElementChild, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Freischalten: ${geld(z.preis)}`);
   });
 }
 
@@ -606,6 +677,7 @@ export function zeichnen(s) {
   gesternZeichnen(s);
   leisteZeichnen(s);
   raum.zeichnen(s);
+  folgenZeichnen(s); // nach dem Raum, denn es kommt darauf an, wer zu sehen ist
   if (offen === 'raeume') raeumeZeichnen(s);
   else if (offen === 'verwalten') verwaltenZeichnen(s);
   else if (offen === 'spielen') spielenZeichnen(s);

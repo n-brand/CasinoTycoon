@@ -204,18 +204,18 @@ function eingangBauen([, z], { tor, vip }) {
   g.add(detektor, teppich);
   const punkt = (x, dz) => new THREE.Vector3(x, 0, z + dz);
   let vipSitze;
-  if (vip) { // eigene Tür mit violettem Teppich, davor immer zwei nebeneinander
+  if (vip) { // eigene Tür mit violettem Teppich
     const { g: vg, tuer } = vipEingangBauen(vip.rang), laeufer = rotTeppichBauen(vip.breite / 2, 0x5a2a86);
     vg.position.x = laeufer.position.x = tuer.x = vip.x;
     g.add(vg, laeufer);
     tueren.push(tuer);
-    vipSitze = Array.from({ length: 6 }, (_, k) => ({ ort: punkt(vip.x + (k % 2 - 0.5) * 0.9, 2.5 + Math.floor(k / 2) * 1), blick: 0, weg: [punkt(vip.x, 6)], ende: [punkt(vip.x, 1.1), punkt(vip.x, -2.8)], ruhig: true, tuer }));
+    vipSitze = Array.from({ length: 6 }, (_, k) => ({ ort: punkt(vip.x + 0.38, 2.1 + k * 0.85), blick: 0, weg: [punkt(vip.x + 0.38, 7)], ende: [punkt(vip.x + 0.38, -2.8)], ruhig: true, tuer })); // rechts hinein, links hinaus
   }
   return {
-    g, detektor, teppich, tueren, vipSitze, hoehe: 2.1, zug: 0, malen() {},
-    sitze: tor.plaetze.map(({ tuer, x }) => {
+    g, detektor, teppich, tueren, vipSitze, raus: tor.raus.map(({ tuer, x }) => ({ tuer: tueren[tuer], x })), vipRaus: vip && { tuer: tueren.at(-1), x: vip.x - 0.4 }, hoehe: 2.1, zug: 0, malen() {},
+    sitze: tor.rein.map(({ tuer, x, dz }) => {
       const t = tueren[tuer];
-      return { ort: punkt(x, tor.vorn), blick: 0, weg: [punkt(x, tor.vorn + 2.6)], ende: t.art === 'dreh' ? [punkt(t.x, t.radius + 0.5)] : [punkt(x, -3.1)], ruhig: true, tuer: t };
+      return { ort: punkt(x, tor.vorn + dz), blick: 0, weg: [punkt(x, tor.vorn + 2.6)], ende: t.art === 'dreh' ? [punkt(t.x, t.radius + 0.5)] : [punkt(x, -3.1)], ruhig: true, tuer: t };
     }),
   };
 }
@@ -311,6 +311,7 @@ export function halleBauen(behaelter) {
   let bau = null, gebaut = '';
   let empfang, buesche, eintreiber = [], schild, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   let deko, dekoDa = '', lauflichter = [], blinkzeit = 0;
+  let drinnen = [], rausNr = 0; // Personen, die nach Hause gehen und gleich herauskommen
   let auftritt = null, fokus = null, parkend = null; // Ankunft des Diamant-VIPs, Nahblick darauf, geparkte VIP-Limousine
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
@@ -350,6 +351,7 @@ export function halleBauen(behaelter) {
     dekoDa = '';
     lauflichter = [];
     auftritt = fokus = parkend = null;
+    drinnen = [];
   }
 
   // So weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben. Auf breiten Bildschirmen darf ein breites Zimmer mehr vom Bild füllen.
@@ -384,6 +386,8 @@ export function halleBauen(behaelter) {
     empfang = null;
     buesche = null;
     if (spiel === 'eingang') { // von aussen: Gäste kommen auf dem Gehweg von rechts
+      if (heimweg?.id === verfolgt) drinnen.push(heimweg);
+      heimweg = null;
       const vorne = -D / 2 + GEHWEG;
       tuer.set(W / 2 + 3.5, 0, vorne - 1.1);
       treffpunkt.set(W / 2 - 0.5, 0, vorne - 1.1);
@@ -461,12 +465,12 @@ export function halleBauen(behaelter) {
       let f = figuren.get(gast.id);
       if (f?.geht) { f.geht = false; f.platz = f.tuergang = null; } // nach dem Zurücksetzen beginnen die Nummern neu
       if (!f) {
-        const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.dia ? diaBauen() : gast.vip ? vipBauen(gast.id) : gastBauen(gast.id);
+        const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.dia ? diaBauen() : (gast.person?.vip ?? gast.vip ? vipBauen : gastBauen)(gast.person?.id ?? gast.id);
         g.position.copy(tuer);
-        f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], phase: gast.id, platz: null, automat: null, geht: false };
+        f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], phase: gast.id, platz: null, automat: null, geht: false, person: gast.dia ? null : gast.person };
         figuren.set(gast.id, f);
         szene.add(g);
-        if (gast.dia) for (const n of [0, 1]) begleiterBauen(f, n); // zwei Leibwächter bleiben auch beim Spielen dabei
+        if (gast.dia) for (const n of [0, 1, 2, 3]) begleiterBauen(f, n); // dieselben vier Leibwächter wie am Eingang
       }
       if (f.platz !== platz) {
         const neu = f.platz === null;
@@ -477,8 +481,8 @@ export function halleBauen(behaelter) {
         const ziel = p ? p.sitz.ort : plan.spiel === 'parkplatz' ? new THREE.Vector3(plan.breite / 2 - 5 - warteplatz * 2.3, 0, plan.tiefe / 2 - 0.9)
           : new THREE.Vector3((plan.vip ? plan.tor.breite / 2 + 1.9 : plan.breite / 2 - (plan.spiel === 'eingang' ? 0.5 : 3.6)) - warteplatz * 0.85, 0, plan.spiel === 'eingang' ? -plan.tiefe / 2 + GEHWEG - 0.7 : plan.tiefe / 2 - 0.35); // mit VIP-Eingang links von dessen Teppich
         f.blick = p ? p.sitz.blick : 0;
-        // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie.
-        if (nachbau) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
+        // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie. Wem man folgt, der kommt durch die Tür herein.
+        if (nachbau && !(f.person && f.person.id === mitgegangen)) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [treffpunkt] : []), ...gangWeg(p?.sitz), ziel);
       }
       if (gast.platz < 0) warteplatz++;
     }
@@ -499,7 +503,7 @@ export function halleBauen(behaelter) {
 
   // Leibwächter folgen schräg hinter ihrem Schützling und verschwinden mit ihm durch die Tür.
   function begleiterBauen(folgt, n) {
-    const g = leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], phase: n * 2, platz: null, automat: null, geht: false, bewaffnet: true, folgt, seite: n % 2 ? 0.75 : -0.75 };
+    const g = leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], phase: n * 2, platz: null, automat: null, geht: false, bewaffnet: true, folgt, seite: (n % 2 ? 1 : -1) * (n > 1 ? 1.35 : 0.72), hinten: n > 1 ? 1.75 : 1.05 };
     g.position.copy(folgt.g.position);
     figuren.set(`leib${n}`, f);
     szene.add(g);
@@ -508,7 +512,7 @@ export function halleBauen(behaelter) {
     for (const [id, f] of figuren) {
       if (!f.folgt) continue;
       if (![...figuren.values()].includes(f.folgt)) { szene.remove(f.g); figuren.delete(id); continue; }
-      const { position: p, rotation: { y: r } } = f.folgt.g, hinten = 1.05;
+      const { position: p, rotation: { y: r } } = f.folgt.g, { hinten } = f;
       const ziel = new THREE.Vector3(p.x + f.seite * Math.cos(r) + hinten * Math.sin(r), 0, p.z - f.seite * Math.sin(r) + hinten * Math.cos(r));
       f.blick = r;
       f.weg = f.g.position.distanceTo(ziel) > (f.weg.length ? 0.12 : 0.4) ? [ziel] : [];
@@ -518,6 +522,7 @@ export function halleBauen(behaelter) {
   // ---- Ankunft des Diamant-VIPs: Limousine fährt vor, Leibwächter und VIP steigen aus und gehen hinein, sie fährt wieder ab. ----
   // Zeiten in Sekunden seit dem Ruf. Läuft nach dia.zeit aus dem Spielstand, darum kann man auch mitten drin dazukommen.
   const ZEIT = { vor: DIA.anfahrt, haelt: DIA.anfahrt + 2.8, raus: DIA.anfahrt + 3.5, losgehen: DIA.anfahrt + 5, abfahrt: DIA.anfahrt + 7.5, leer: DIA.anfahrt + 11 };
+  const ABHOLEN = { vor: 0.6, haelt: 3.4, raus: 2.4, abfahrt: DIA.hinaus - 4.2, leer: DIA.hinaus - 0.7 }; // dasselbe rückwärts, Sekunden seit dia.raus
   const glatt = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
   // weit: Meter bis zum Halteplatz x, positiv = noch rechts davon. Gefahren wird auf der zweiten Spur, zum Halten schert das Auto an den Strassenrand ein.
   function autoStellen(o, x, rand, weit) {
@@ -525,11 +530,11 @@ export function halleBauen(behaelter) {
     o.position.set(x + weit, -0.14, rand + spur(weit));
     o.rotation.y = Math.atan2(1, (spur(weit + 0.1) - spur(weit - 0.1)) / 0.2);
   }
-  function auftrittBeginnen(t) {
+  function auftrittBeginnen(t, ab) { // ab: er wird abgeholt
     const tueren = automaten[0].tueren, tuer = plan.vip ? tueren.at(-1) : tueren[Math.floor(tueren.length / 2)], wagen = limousineBauen(true);
     wagen.visible = false;
     bau.add(wagen);
-    auftritt = { t, soll: t, wagen, tuer, x: tuer.x + (plan.vip ? 0.4 : 1.2), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > ZEIT.losgehen, los: t > ZEIT.losgehen, leute: [] };
+    auftritt = { ab, t, soll: t, wagen, tuer, x: tuer.x + (plan.vip ? 0.4 : 1.2), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > (ab ? ABHOLEN.raus + 1 : ZEIT.losgehen), leute: [] };
   }
   function aussteigen(a) {
     for (const [n, dx, spaet] of [[0, -1.1, 0], [1, 1.5, 0], ['dia', 0.2, 0.55], [2, -0.6, 1.05], [3, 1.0, 1.05]]) {
@@ -539,6 +544,17 @@ export function halleBauen(behaelter) {
       figuren.set(dia ? 'dia' : `leib${n}`, f);
       szene.add(g);
       a.leute.push({ f, spaet, neben: dia ? 0 : n % 2 ? 0.42 : -0.42 });
+    }
+  }
+  function abholen(a) { // aus dem Haus zum Wagen, dort steigen alle ein
+    const z = plan.stellplaetze[0][1], p = (x, zz) => new THREE.Vector3(x, 0, zz);
+    for (const [n, neben, spaet, dx] of [[0, -0.42, 0, -1.1], [1, 0.42, 0, 1.5], ['dia', 0, 0.7, 0.2], [2, -0.42, 1.4, -0.6], [3, 0.42, 1.4, 1]]) {
+      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], phase: dx, platz: null, automat: null, bewaffnet: !dia, tempo: 0.45 };
+      a.leute.push({ spaet: ABHOLEN.raus + spaet, los: false, raus() {
+        const x = a.tuer.x + neben;
+        figuren.set(dia ? 'dia' : `leib${n}`, f);
+        hinausSchicken(f, { tuer: a.tuer, x }, [p(x, z + 5.9), p(a.x + dx, a.rand - 1.3)]);
+      } });
     }
   }
   function hineingehen(a, { f, neben }) {
@@ -557,18 +573,61 @@ export function halleBauen(behaelter) {
     if (!a) return;
     a.t += dt;
     if (a.soll > 0 && Math.abs(a.t - a.soll) > 0.7) a.t = a.soll;
-    const { t } = a;
-    if (parkend) autoStellen(parkend, a.x, a.rand, t < ZEIT.leer ? -40 * glatt(t / 7) * (t > 0.2 ? 1 : 0) : 36 * (1 - Math.min(1, (t - ZEIT.leer) / 3)) ** 2.2); // die geparkte Limousine macht so lange Platz
-    if (parkend) parkend.visible = t < 4.5 || t >= ZEIT.leer;
-    a.wagen.visible = t >= ZEIT.vor && t < ZEIT.leer;
-    autoStellen(a.wagen, a.x, a.rand, t < ZEIT.abfahrt ? 34 * (1 - Math.min(1, Math.max(0, (t - ZEIT.vor) / (ZEIT.haelt - ZEIT.vor)))) ** 2.2 : -40 * ((t - ZEIT.abfahrt) / 3.5) ** 2);
-    if (!a.raus && t >= ZEIT.raus) { a.raus = true; aussteigen(a); }
-    for (const l of a.leute) if (!l.los && t >= ZEIT.losgehen + l.spaet) { l.los = true; hineingehen(a, l); }
+    const { t } = a, Z = a.ab ? ABHOLEN : ZEIT;
+    if (parkend) autoStellen(parkend, a.x, a.rand, t < Z.leer ? -40 * glatt(t / 7) * (t > 0.2 ? 1 : 0) : 36 * (1 - Math.min(1, (t - Z.leer) / 3)) ** 2.2); // die geparkte Limousine macht so lange Platz
+    if (parkend) parkend.visible = t < 4.5 || t >= Z.leer;
+    a.wagen.visible = t >= Z.vor && t < Z.leer;
+    autoStellen(a.wagen, a.x, a.rand, t < Z.abfahrt ? 34 * (1 - Math.min(1, Math.max(0, (t - Z.vor) / (Z.haelt - Z.vor)))) ** 2.2 : -40 * ((t - Z.abfahrt) / 3.5) ** 2);
+    if (!a.raus && t >= Z.raus) { a.raus = true; if (a.ab) abholen(a); else aussteigen(a); }
+    for (const l of a.leute) if (!l.los && t >= (a.ab ? 0 : ZEIT.losgehen) + l.spaet) { l.los = true; if (a.ab) l.raus(); else hineingehen(a, l); }
     // Solange er vorfährt und aussteigt, schaut die Kamera genau dorthin.
-    if (t > ZEIT.vor - 0.4 && t < ZEIT.losgehen + 0.9 && !ruhig.matches) fokus = { ort: new THREE.Vector3(a.x - 5, 4.7, a.rand + 4.7), ziel: new THREE.Vector3(a.x + Math.min(6, a.wagen.visible ? a.wagen.position.x - a.x : 6), 0.9, a.rand - 1.3) }; // schräg von vorne oben, damit der Wagen niemanden verdeckt
+    if (!a.ab && t > ZEIT.vor - 0.4 && t < ZEIT.losgehen + 0.9 && !ruhig.matches) fokus = { ort: new THREE.Vector3(a.x - 5, 4.7, a.rand + 4.7), ziel: new THREE.Vector3(a.x + Math.min(6, a.wagen.visible ? a.wagen.position.x - a.x : 6), 0.9, a.rand - 1.3) }; // schräg von vorne oben, damit der Wagen niemanden verdeckt
     else if (fokus) { fokus = null; flug = { t: 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz, ort: ANSICHT.ort, ziel: ANSICHT.ziel, versatz: 0 }; }
-    if (t > ZEIT.leer + 3) { bau.remove(a.wagen); auftritt = null; }
+    if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; }
   }
+
+  // ---- Wem man folgt: hellgrüner Ring und Pfeil, eine Farbe, die sonst nirgends vorkommt. Ein Klick auf eine Person wählt sie aus. ----
+  let verfolgt = 0, mitgegangen = 0, heimweg = null; // mitgegangen: hat eben vor unseren Augen das Zimmer verlassen. heimweg: kommt heraus, sobald man am Eingang ist
+  const marke = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb6ff4d, toneMapped: false }));
+  const pfeil = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, sizeAttenuation: false, toneMapped: false, map: canvasTex(96, 96, (c) => { // überall gleich gross und auch hinter anderen zu sehen
+    c.lineJoin = 'round';
+    c.lineWidth = 12;
+    c.strokeStyle = '#10240c';
+    c.fillStyle = '#b6ff4d';
+    c.beginPath();
+    for (const [x, y] of [[34, 10], [62, 10], [62, 44], [84, 44], [48, 86], [12, 44], [34, 44]]) c.lineTo(x, y);
+    c.closePath();
+    c.stroke();
+    c.fill();
+  }) }));
+  pfeil.center.set(0.5, 0);
+  pfeil.scale.setScalar(0.04);
+  pfeil.renderOrder = 6;
+  ring.position.y = 0.03;
+  marke.add(ring, pfeil);
+  marke.visible = false;
+  szene.add(marke);
+  function markeStellen() {
+    const f = verfolgt && [...figuren.values()].find((x) => x.person?.id === verfolgt);
+    marke.visible = !!f;
+    if (!f) return;
+    marke.position.set(f.g.position.x, 0, f.g.position.z);
+    pfeil.position.y = 2.15 + (ruhig.matches ? 0 : Math.sin(performance.now() / 260) * 0.09);
+  }
+  function personBei(e) { // nächste Person unter dem Zeiger
+    const { left, top } = leinwand.getBoundingClientRect(), b = behaelter.clientWidth, hoch = behaelter.clientHeight, p = new THREE.Vector3();
+    let beste = null, nah2 = Infinity;
+    for (const f of figuren.values()) {
+      if (!f.person) continue;
+      const y0 = (1 - p.set(f.g.position.x, 0, f.g.position.z).project(kamera).y) / 2 * hoch, x = (p.x + 1) / 2 * b, y1 = (1 - p.set(f.g.position.x, 1.8, f.g.position.z).project(kamera).y) / 2 * hoch;
+      const dx = Math.abs(e.clientX - left - x), y = e.clientY - top, breit = Math.max(14, (y0 - y1) * 0.26);
+      if (dx < breit && y > y1 - 8 && y < y0 + 8 && dx < nah2) { nah2 = dx; beste = f.person; }
+    }
+    return beste;
+  }
+  leinwand.addEventListener('click', (e) => { const person = personBei(e); if (person) schnittstelle.beiKlick?.(person); });
+  const personImBild = (id) => drinnen.some((p) => p.id === id) || [...figuren.values()].some((f) => f.person?.id === id); // auch wer gerade erst hinausgeht
+  leinwand.addEventListener('pointermove', (e) => { leinwand.style.cursor = personBei(e) ? 'pointer' : ''; });
 
   // ---- Infos über den Köpfen, nur bei Geldeintreibern und beim Diamant-VIP. Die Erklärung kommt, wenn man mit der Maus darüberfährt. ----
   const schildEbene = document.createElement('div'), schilder = new Map(), punkt = new THREE.Vector3();
@@ -591,7 +650,7 @@ export function halleBauen(behaelter) {
     for (const e of schilder.values()) e.da = false;
     eintreiber.forEach(({ g }, k) => {
       const nr = RATEN.length - k, { betrag, belohnung } = RATEN[nr - 1];
-      schildZeigen(`eintreiber${k}`, g, '', 'Geldeintreiber', `Rate ${nr}: ${geld(betrag)}`, `Er wartet auf Rate ${nr} von ${RATEN.length} deiner Schulden. Es gibt keine Frist, und er nimmt dir nichts weg. Zahlst du ${geld(betrag)}, geht er, und ${belohnung.split(', und ')[1]}.`, k % 2 ? 44 : 0);
+      schildZeigen(`eintreiber${k}`, g, '', 'Geldeintreiber', `Rate ${nr}: ${geld(betrag)}`, `Er wartet auf Rate ${nr} von ${RATEN.length} deiner Schulden. Es gibt keine Frist, und er nimmt dir nichts weg. Zahlst du ${geld(betrag)}, geht er, und ${belohnung.split(', und ')[1]}.`, k % 2 ? 64 : 0);
     });
     const gast = s.zimmer[s.aktuell].gaeste.find((g) => g.dia), f = gast ? figuren.get(gast.id) : figuren.get('dia'), mal = vipFaktor(s) * DIA.mal;
     if (f) schildZeigen('dia', f.g, 'dia', 'Diamant-VIP', `setzt ${mal}-mal so viel`, `Der reichste Gast von allen. Er setzt ${DIA.mal}-mal so viel wie ein normaler VIP, also ${mal}-mal so viel wie andere Gäste. Mehr wird es nur, wenn du die VIP-Betreuung am Eingang ausbaust. ${gast?.gebracht ? `Bisher hat er dir ${geld(gast.gebracht)} gebracht. ` : ''}Im Schnitt kommt alle ${DIA.imSchnitt / 60} Minuten einer, die Chance ist immer gleich.`);
@@ -670,6 +729,7 @@ export function halleBauen(behaelter) {
       a.tex?.dispose();
     }
     gaesteAbgleichen(s);
+    if (nachbau) mitgegangen = 0;
     nachbau = false;
     if (automaten[0].lampe) automaten.forEach((a, i) => a.lampe.material.color.setHex(z.gaeste.some((g) => g.platz === i) ? 0xe0503f : 0x4fd06a));
     if (automaten[0].tex) {
@@ -716,12 +776,20 @@ export function halleBauen(behaelter) {
       return g;
     });
     personal.length = team.children.length;
-    if (eingang && s.dia.zeit > 0 && !auftritt) auftrittBeginnen(s.dia.zeit);
-    if (auftritt) auftritt.soll = s.dia.zeit;
+    if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
+    if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);
+    verfolgt = s.leute.folgt;
   }
 
   function ereignis(e) {
+    if (e.art === 'raus') { // geht nach Hause, siehe herauskommen
+      if (e.person.id === verfolgt) { if (plan?.spiel === 'eingang') drinnen.unshift(e.person); else heimweg = e.person; }
+      else if (plan?.spiel === 'eingang') {
+        if (drinnen.length > 11) drinnen.splice(drinnen.findIndex((p) => p.id !== verfolgt), 1);
+        drinnen.push(e.person);
+      }
+    }
     if (e.art !== 'runde' || gebaut.split('/')[0] !== String(e.zimmer) || !automaten.length) return;
     const p = sitzFinden(e.gast), a = p?.a;
     if (!a) return;
@@ -785,55 +853,94 @@ export function halleBauen(behaelter) {
     G.rumpf.position.y = 0.95 + (laeuft ? Math.abs(schwung) * 0.04 : Math.sin(f.phase * 2) * 0.01);
   }
 
-  // Drehtür: Einer nach dem anderen tritt vor, wartet auf ein freies Viertel und geht dann mit den Flügeln im Halbkreis nach innen.
-  // Winkel zählen von aussen über rechts nach innen, die Flügel stehen bei t.winkel plus Vielfachen von 90 Grad.
-  const VIERTEL = Math.PI / 2;
+  // Drehtür: Von jeder Seite tritt einer nach dem anderen vor, wartet auf ein freies Viertel und geht dann mit den Flügeln im Halbkreis mit.
+  // Winkel zählen von aussen über rechts nach innen, die Flügel stehen bei t.winkel plus Vielfachen von 90 Grad. Hinein geht es rechts, hinaus links.
+  const VIERTEL = Math.PI / 2, normal = (w) => Math.atan2(Math.sin(w), Math.cos(w));
   function drehtuerenBewegen(dt) {
     for (const t of automaten.flatMap((a) => a.tueren ?? [])) {
       if (t.art !== 'dreh') continue;
       t.schlange = t.schlange.filter((f) => f.tuergang);
+      t.raus = t.raus.filter((f) => f.tuergang);
       t.viertel = t.viertel.map((f) => (f?.tuergang ? f : null));
-      const dran = t.schlange.find((f) => f.tuergang !== 'bereit') ?? t.schlange.find((f) => !f.weg.length); // wer noch auf dem Weg ist, kommt später dran
-      t.tempo += ((dran || t.viertel.some(Boolean) ? 1.9 : 0.35) - t.tempo) * Math.min(1, dt * 4);
+      const dran = [t.schlange, t.raus].map((liste) => liste.find((f) => f.tuergang !== 'bereit') ?? liste.find((f) => !f.weg.length)); // wer noch auf dem Weg ist, kommt später dran
+      t.tempo += ((dran.some(Boolean) || t.viertel.some(Boolean) ? 1.9 : 0.35) - t.tempo) * Math.min(1, dt * 4);
       t.winkel += t.tempo * dt;
       t.kreuz.rotation.y = t.winkel;
-      if (dran?.tuergang === 'bereit') { dran.tuergang = 'hin'; figurSchicken(dran, ...dran.sitz.ende); }
-      else if (dran?.tuergang === 'hin' && !dran.weg.length) { dran.tuergang = 'warten'; dran.blick = 0; }
-      else if (dran?.tuergang === 'warten') {
-        const mitte = (k) => { const w = t.winkel + VIERTEL * (k + 0.5); return Math.atan2(Math.sin(w), Math.cos(w)); }; // Mitte des Viertels k, 0 = genau vorne
-        const k = [0, 1, 2, 3].find((n) => !t.viertel[n] && mitte(n) > -0.3 && mitte(n) < 0.05); // kurz bevor sie vorne ist, dann holt sie ihn beim Eintreten ein
-        if (k !== undefined) {
-          const dx = dran.g.position.x - t.x, dz = dran.g.position.z - t.z;
-          t.schlange = t.schlange.filter((f) => f !== dran);
-          t.viertel[k] = dran;
-          Object.assign(dran, { tuergang: 'drin', drehAb: t.winkel - mitte(k), drehRadius: Math.hypot(dx, dz), drehVersatz: mitte(k) - Math.atan2(dx, dz) }); // versatz: so weit neben der Mitte des Viertels tritt er ein
+      dran.forEach((f, innen) => { // innen: 0 kommt von aussen, 1 von innen
+        if (f?.tuergang === 'bereit') { f.tuergang = 'hin'; figurSchicken(f, ...f.sitz.ende); }
+        else if (f?.tuergang === 'hin' && !f.weg.length) { f.tuergang = 'warten'; f.blick = innen * Math.PI; }
+        else if (f?.tuergang === 'warten') {
+          const mitte = (k) => normal(t.winkel + VIERTEL * (k + 0.5) - innen * Math.PI); // Mitte des Viertels k, 0 = genau vor ihm
+          const k = [0, 1, 2, 3].find((n) => !t.viertel[n] && mitte(n) > -0.3 && mitte(n) < 0.05); // kurz vorher, dann holt sie ihn beim Eintreten ein
+          if (k === undefined) return;
+          const dx = f.g.position.x - t.x, dz = f.g.position.z - t.z;
+          t.viertel[k] = f;
+          Object.assign(f, { tuergang: 'drin', innen, drehAb: t.winkel - mitte(k), drehRadius: Math.hypot(dx, dz), drehVersatz: normal(mitte(k) - Math.atan2(dx, dz) + innen * Math.PI) }); // versatz: so weit neben der Mitte des Viertels tritt er ein
         }
-      }
+      });
+      t.schlange = t.schlange.filter((f) => f.tuergang !== 'drin');
+      t.raus = t.raus.filter((f) => f.tuergang !== 'drin');
       t.viertel.forEach((f, k) => {
         if (!f) return;
         f.drehVersatz *= Math.max(0, 1 - dt * 5);
-        const a = t.winkel - f.drehAb - f.drehVersatz, weit = dt * 3.2, soll = a > 2.45 ? t.radius + 0.6 : t.radius * 0.56;
-        if (a > 3) { // hinten angekommen, ab hier geht er selbst weiter
+        const weiter = t.winkel - f.drehAb - f.drehVersatz, a = weiter + f.innen * Math.PI, weit = dt * 3.2, soll = weiter > 2.45 ? t.radius + 0.6 : t.radius * 0.56;
+        if (weiter > 3) { // auf der anderen Seite angekommen, ab hier geht er selbst weiter
           t.viertel[k] = f.tuergang = null;
-          figurSchicken(f, new THREE.Vector3(f.g.position.x, 0, t.z - t.radius - 2.2));
+          figurSchicken(f, ...(f.danach ?? [new THREE.Vector3(f.g.position.x, 0, t.z - t.radius - 2.2)]));
           return;
         }
         f.drehRadius += Math.max(-weit, Math.min(weit, soll - f.drehRadius));
         f.g.position.set(t.x + Math.sin(a) * f.drehRadius, 0, t.z + Math.cos(a) * f.drehRadius);
-        const blick = Math.atan2(-Math.cos(a), Math.sin(a)), drehen = Math.atan2(Math.sin(blick - f.g.rotation.y), Math.cos(blick - f.g.rotation.y));
-        f.g.rotation.y += drehen * Math.min(1, dt * 10);
+        const blick = Math.atan2(-Math.cos(a), Math.sin(a));
+        f.g.rotation.y += normal(blick - f.g.rotation.y) * Math.min(1, dt * 10);
       });
     }
   }
 
+  // Wer nach Hause geht, kommt durch die Tür heraus und geht weg: Gäste nach links, VIPs nach rechts.
+  function hinausSchicken(f, spur, weg) {
+    const { tuer: t, x } = spur, z = plan.stellplaetze[0][1];
+    Object.assign(f, { geht: true, spur, sitz: { tuer: t } });
+    f.g.rotation.y = Math.PI;
+    if (t.art === 'dreh') {
+      f.g.position.set(t.x, 0, z - t.radius - 2.2);
+      Object.assign(f, { tuergang: 'bereit', danach: weg });
+      f.sitz.ende = [new THREE.Vector3(t.x, 0, z - t.radius - 0.5)];
+      t.raus.push(f);
+    } else {
+      f.g.position.set(x, 0, z - 2.8);
+      figurSchicken(f, ...weg);
+    }
+    szene.add(f.g);
+  }
+  function herauskommen() {
+    const a = automaten[0];
+    if (!a?.raus || !drinnen.length) return;
+    if (ruhig.matches) { drinnen = []; return; }
+    const [person] = drinnen;
+    const vip = person.vip && a.vipRaus, spur = vip || a.raus[rausNr % a.raus.length], z = plan.stellplaetze[0][1];
+    if (auftritt && spur.tuer === auftritt.tuer) return; // solange der Diamant-VIP kommt oder geht, bleibt seine Tür für ihn frei
+    if ([...figuren.values()].some((f) => f.spur === spur && f.g.position.z < z + 2)) return; // einer nach dem anderen
+    drinnen.shift();
+    const { id } = person, g = (person.vip ? vipBauen : gastBauen)(id), f = { g, gelenke: gelenkeVon(g), weg: [], phase: id, platz: null, automat: null, person };
+    const p = (x, dz) => new THREE.Vector3(x, 0, z + dz), vorne = vip ? 6.9 : plan.tor.vorn + 2.2;
+    figuren.set(`raus${rausNr++}`, f);
+    hinausSchicken(f, spur, [p(spur.x, vorne), p(vip ? plan.breite / 2 + 6 : -plan.breite / 2 - 7, vorne)]);
+  }
+
   function bewegen(dt) {
     drehtuerenBewegen(dt);
+    herauskommen();
     auftrittBewegen(dt);
     begleiterBewegen();
     for (const [id, f] of figuren) {
       if (f.tuergang === 'drin') { f.phase += dt; gehbild(f, true); } else figurBewegen(f, dt);
-      if (f.geht && f.weg.length && f.sitz?.tuer?.fluegel) f.sitz.tuer.oeffnen = 0.3; // offen, solange jemand hindurchgeht
-      if (f.geht && !f.weg.length && !f.tuergang) { szene.remove(f.g); figuren.delete(id); }
+      if (f.geht && f.weg.length && f.sitz?.tuer?.fluegel && Math.abs(f.g.position.z - plan.stellplaetze[0][1]) < 3.3) f.sitz.tuer.oeffnen = 0.3; // offen, solange jemand in der Nähe hindurch will
+      if (f.geht && !f.weg.length && !f.tuergang) {
+        if (f.person?.id === verfolgt) mitgegangen = verfolgt;
+        szene.remove(f.g);
+        figuren.delete(id);
+      }
     }
     for (const p of [...personal, ...eintreiber]) {
       p.phase += dt;
@@ -924,6 +1031,7 @@ export function halleBauen(behaelter) {
     const dt = Math.min(0.1, Math.max(0, (jetzt - vorher) / 1000));
     vorher = jetzt;
     bewegen(dt);
+    markeStellen();
     schilderStellen();
     if (sichtbar) renderer.render(szene, kamera);
   };
@@ -935,5 +1043,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  return { atmosphaere: true, zeichnen, ereignis, anhalten, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, personImBild, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
+  return schnittstelle;
 }

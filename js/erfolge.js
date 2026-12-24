@@ -17,7 +17,7 @@ export const ERFOLGE = [
   { id: 'platz', name: 'Mehr Platz', wie: 'Vergrössere ein Zimmer', da: (s) => s.zimmer.some((z) => z.groesse > 0) },
   { id: 'verdopplung', name: 'Doppelte Einsätze', wie: `Bring die Einsätze in einem Zimmer auf Stufe ${AUSBAU.einsatz.sprungAlle}`, da: (s) => s.zimmer.some((z) => z.stufen.einsatz >= AUSBAU.einsatz.sprungAlle) },
   { id: 'blackjack', name: 'Blackjack offen', wie: 'Schalte Blackjack frei', da: (s) => offen(s, 'blackjack') },
-  { id: 'tausend', name: `${geld(PRO_MINUTE)} pro Minute`, wie: `Verdiene ${geld(PRO_MINUTE)} pro Minute`, da: (s, w) => w.proMinute >= PRO_MINUTE },
+  { id: 'tausend', name: `${geld(PRO_MINUTE)}/min`, wie: `Verdiene ${geld(PRO_MINUTE)} in der Minute`, da: (s, w) => w.proMinute >= PRO_MINUTE },
   { id: 'schuldenfrei', name: 'Schuldenfrei', wie: `Zahle alle ${RATEN.length} Raten`, da: (s) => s.raten >= RATEN.length },
   { id: 'gaeste', name: 'Volles Haus', wie: `Habe ${zahl(VOLL)} Gäste gleichzeitig im Haus`, da: (s, w) => w.gaeste >= VOLL },
   { id: 'sieg', name: 'Spielhalle besiegt', wie: 'Hol dir alle Kunden der Spielhalle gegenüber', da: (s) => s.rivale.besiegt },

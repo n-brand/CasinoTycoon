@@ -379,6 +379,76 @@ test('VIPs setzen mit jedem Ausbau des VIP-Eingangs mehr', () => {
   nah(runde.einsatz / sp.einsatz(s, 0), 10, 1e-9, 'Einsatz eines VIPs bei Stufe 15');
 });
 
+test('Besuch: jede Person ist immer nur an einem Ort, und VIP bleibt VIP', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(31), vip = new Map();
+  s.kasse = 1e9;
+  sp.zimmerKaufen(s);
+  s.zimmer[sp.nummer('eingang')].stufen.getraenke = 9;
+  for (let k = 0; k < 9000; k++) {
+    sp.schritt(s, 0.1, rng);
+    const da = [...s.zimmer.flatMap((z) => z.gaeste.map((g) => g.person)), ...s.leute.unterwegs];
+    assert.equal(new Set(da.map((p) => p.id)).size, da.length, 'doppelt im Haus');
+    for (const p of da) { if (vip.has(p.id)) assert.equal(vip.get(p.id), p.vip); vip.set(p.id, p.vip); }
+    for (const [i, z] of s.zimmer.entries()) if (sp.istSpiel(i)) for (const g of z.gaeste) assert.equal(g.vip, g.person.vip);
+  }
+  assert.ok([...vip.values()].some(Boolean));
+});
+
+test('Besuch: durch den Eingang herein, in die Zimmer und durch den Eingang wieder hinaus', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(32), ein = sp.nummer('eingang'), herein = new Set(), zimmer = new Map(), hinaus = new Set();
+  for (let k = 0; k < 24_000; k++) {
+    for (const e of sp.schritt(s, 0.1, rng)) if (e.art === 'raus') { assert.ok(!hinaus.has(e.person.id), 'geht nur einmal'); hinaus.add(e.person.id); }
+    s.zimmer.forEach((z, i) => { for (const { person: p } of z.gaeste) if (i === ein) herein.add(p.id); else zimmer.set(p.id, (zimmer.get(p.id) ?? new Set()).add(i)); });
+  }
+  const frueh = [...herein].slice(0, Math.floor(herein.size * 0.8)), fertig = frueh.filter((id) => zimmer.has(id) && hinaus.has(id));
+  assert.ok(herein.size > 150, `${herein.size} kamen herein`);
+  assert.ok(fertig.length > frueh.length * 0.9, `${fertig.length} von ${frueh.length} mit ganzem Besuch`);
+  assert.ok([...zimmer.keys()].filter((id) => !herein.has(id)).length < herein.size * 0.1, 'kaum jemand ist einfach da');
+  assert.ok([...zimmer.values()].filter((z) => z.size > 1).length > 50, 'viele besuchen mehrere Zimmer');
+});
+
+test('Besuch: wem man folgt, der macht einen normalen Rundgang und geht nie zweimal nacheinander ins gleiche Zimmer', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(34), ein = sp.nummer('eingang'), wc = sp.nummer('toiletten');
+  s.kasse = 1e30;
+  while (sp.zimmerKaufen(s));
+  s.zimmer.forEach((z, i) => { z.groesse = ZIMMER[i].plaetze.length - 1; z.einheiten = ZIMMER[i].plaetze.at(-1); });
+  let personen = 0, besuche = 0, toiletten = 0, doppelt = 0, gast = null, zimmer = -1;
+  for (let k = 0; k < 9000; k++) {
+    if (!sp.personFinden(s, s.leute.folgt)) {
+      const neu = s.zimmer[ein].gaeste.at(-1);
+      if (neu) { s.leute.folgt = neu.person.id; personen++; zimmer = -1; }
+    }
+    sp.schritt(s, 0.1, rng);
+    const wo = sp.personFinden(s, s.leute.folgt);
+    if (!wo?.gast || wo.gast === gast || wo.zimmer === ein) continue;
+    besuche++;
+    if (wo.zimmer === zimmer) doppelt++;
+    if (wo.zimmer === wc) toiletten++;
+    ({ gast, zimmer } = wo);
+  }
+  assert.ok(personen > 3 && besuche / personen >= 3, `${besuche} Besuche von ${personen} Personen`);
+  assert.equal(doppelt, 0, 'zweimal nacheinander im gleichen Zimmer');
+  assert.ok(toiletten < besuche * 0.35, `${toiletten} von ${besuche} Besuchen auf der Toilette`);
+});
+test('Besuch: wem man folgt, der ist nie lange verschwunden, und am Geld ändert es nichts', () => {
+  const lauf = (folgen) => {
+    const s = sp.neuerSpielstand(), rng = zufall(33);
+    let weg = 0, laengste = 0;
+    laufen(s, 60, rng);
+    if (folgen) s.leute.folgt = s.zimmer[0].gaeste[0].person.id;
+    for (let k = 0; k < 3000; k++) {
+      sp.schritt(s, 0.1, rng);
+      if (!folgen) continue;
+      weg = s.leute.unterwegs.some((p) => p.id === s.leute.folgt) ? weg + 0.1 : 0;
+      laengste = Math.max(laengste, weg);
+    }
+    return { kasse: s.kasse, laengste };
+  };
+  const ohne = lauf(false), mit = lauf(true);
+  assert.equal(mit.kasse, ohne.kasse);
+  assert.ok(mit.laengste < 25, `${mit.laengste} s unterwegs`);
+});
+
 test('Diamant-VIP: kommt extrem selten und immer mit derselben Chance', () => {
   const s = sp.neuerSpielstand(), voll = sp.neuerSpielstand();
   voll.kasse = 1e40;
@@ -416,6 +486,10 @@ test('Diamant-VIP: fährt nach 5 Sekunden vor, spielt im teuersten Zimmer und se
   nah(gebracht, kasseNur, 1e-6, 'gemeldeter Betrag');
   assert.equal(s.statistik.dias, 1);
   assert.equal(sp.diaDa(s), null);
+  assert.ok(s.dia.raus > 0, 'draussen wird er noch abgeholt');
+  assert.equal(sp.diaRufen(s), false, 'so lange kommt kein anderer');
+  laufen(s, DIA.hinaus + 1, rng);
+  assert.equal(s.dia.raus, 0);
   assert.equal(sp.diaRufen(s), true, 'danach darf wieder einer kommen');
   assert.ok(lesen(schreiben(s, 0)).stand.statistik.dias === 1 && lesen(schreiben(s, 0)).stand.dia.zeit > 0);
 });

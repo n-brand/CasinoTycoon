@@ -53,8 +53,8 @@ export const ZUFRIEDENHEIT = { einheit: 0.1, getraenke: { plus: 0.04, mehr: 0.00
 // Der eigene VIP-Eingang kommt mit der VIP-Betreuung und wird alle rangAlle Stufen ausgebaut, höchstens raenge-mal. Jeder Ausbau erhöht einsatzMal um jeRang.
 export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, rangAlle: 3, raenge: 5, jeRang: 1, sekundenBisBesuch: 60 };
 // Diamant-VIP: kommt im Schnitt einmal in so vielen gespielten Sekunden, immer gleich wahrscheinlich. Er setzt mal so viel wie ein normaler VIP, mehr also nur über die VIP-Betreuung.
-// anfahrt: Sekunden vom Ruf, bis die Limousine vorfährt. hinein: Sekunden danach, bis er spielt.
-export const DIA = { imSchnitt: 45 * 60, mal: 10, anfahrt: 5, hinein: 11 };
+// anfahrt: Sekunden vom Ruf, bis die Limousine vorfährt. hinein: Sekunden danach, bis er spielt. hinaus: So lange dauert es am Ende, bis er abgeholt ist.
+export const DIA = { imSchnitt: 45 * 60, mal: 10, anfahrt: 5, hinein: 11, hinaus: 19 };
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };
 
@@ -77,7 +77,9 @@ export const HAUSVORTEIL = {
 // Ein Tag im Spiel dauert so viele gespielte Sekunden. Die Uhr zeigt nur an und schliesst um Mitternacht den Tag für „Gestern“ ab, sonst bewirkt sie nichts.
 export const TAG = { sekunden: 600 };
 
-export const GAESTE = { proSekunde: 0.14, maxWartend: 5, geduld: 12 };
+// weg: So viele Sekunden braucht jemand mindestens von einem Zimmer zum nächsten. reserve: für so viele Sekunden bleiben Leute im Haus unterwegs, erst wer darüber hinaus da ist, geht heim.
+// rundgang: So viele Zimmer besucht mindestens, wem man folgt.
+export const GAESTE = { proSekunde: 0.14, maxWartend: 5, geduld: 12, weg: 3, reserve: 25, rundgang: 4 };
 
 // einheit: Jeder weitere Automat oder Tisch kostet so viel mal mehr als der vorige.
 // Üblich sind 1.07 bis 1.15 je Stufe und rund 12 für eine ganz neue Einnahmequelle. Simulation: npm run simulation -- faktor

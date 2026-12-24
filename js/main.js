@@ -88,6 +88,10 @@ anzeige.aufbauen({
     zeichnen();
     return gewinn;
   },
+  folgen(id) { // 0 = niemandem
+    stand.leute.folgt = id;
+    zeichnen();
+  },
   // Zum Testen: Er kommt so an wie sonst auch, man sieht ihm am Eingang zu.
   diaLosschicken() {
     if (!sp.diaRufen(stand)) return anzeige.melden('Es ist schon ein Diamant-VIP im Haus oder unterwegs.');
@@ -146,7 +150,7 @@ function diaMelden() {
 }
 function diaEreignis(e) {
   if (e.was === 'spielt') anzeige.melden(`Der Diamant-VIP spielt jetzt: ${ZIMMER[e.zimmer].name}.`, zeigen(e.zimmer, 'Zuschauen'));
-  if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`); sichern(); }
+  if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`, zeigen(sp.nummer('eingang'), 'Zum Eingang')); sichern(); }
 }
 
 // In der Pause läuft kein Takt, kein 3D-Bild und kein Ton. Die Zeit der Pause zählt nicht, auch nicht als Abwesenheit.

@@ -56,6 +56,7 @@ export function lesen(text) {
       z.groesse = Math.max(ganz(z.groesse, plaetze.length - 1), plaetze.findIndex((p) => p >= z.einheiten));
       return z;
     });
+    stand.leute.folgt = 0; // Gäste werden nicht gespeichert, nach dem Laden kommen neue
     if (!alt.tag) stand.tag.ab = stand.zeit; // vor der Tagesbilanz gespeichert: der angefangene Tag zählt nicht als ganzer
     stand.raten = ganz(stand.raten, RATEN.length);
     stand.aktuell = ganz(stand.aktuell, stand.zimmer.length - 1);
@@ -69,7 +70,7 @@ export function lesen(text) {
 
 export const schreiben = (stand, jetzt) => JSON.stringify({
   gespeichert: jetzt,
-  stand: { ...stand, zimmer: stand.zimmer.map((z, i) => ({ ...z, id: ZIMMER[i].id, gaeste: [], einnahmen: [] })) },
+  stand: { ...stand, leute: { ...stand.leute, unterwegs: [] }, zimmer: stand.zimmer.map((z, i) => ({ ...z, id: ZIMMER[i].id, gaeste: [], einnahmen: [] })) },
 });
 
 export function laden() {

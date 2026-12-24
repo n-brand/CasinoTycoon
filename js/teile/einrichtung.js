@@ -192,15 +192,23 @@ const PORTALE = [
   [['fest', 2.6], ['dreh', 3.6], ['fest', 2.6]],
   [['fest', 1.2], ['dreh', 3.4], ['fest', 1.5], ['dreh', 3.4], ['fest', 1.2]],
 ];
-// Plätze der Gäste davor, bis sie hineingehen: [welche Tür, Abstand zu ihrer Mitte]
-const VOR_DER_TUER = [[[0, 0]], [[0, -0.5], [0, 0.5]], [[0, -0.42], [0, 0.42], [1, 0]], [[0, -0.5], [0, 0.5], [1, -0.5], [1, 0.5]], [[0, -1.7], [0, -0.85], [0, 0], [0, 0.85], [0, 1.7]], [[0, -0.9], [0, 0], [0, 0.9], [1, -0.9], [1, 0], [1, 0.9]]];
+// rein: Plätze der Gäste davor, bis sie hineingehen, [welche Tür, neben ihrer Mitte, weiter hinten]. raus: Spur für alle, die gehen, immer links von den Wartenden derselben Tür.
+const SPUREN = [
+  { rein: [[0, 0.28]], raus: [[0, -0.5]] },
+  { rein: [[0, 0], [0, 0.78]], raus: [[0, -0.78]] },
+  { rein: [[1, -0.42], [1, 0.42], [0, 0.42]], raus: [[0, -0.42]] },
+  { rein: [[1, -0.75], [1, 0], [1, 0.75], [0, 0.6]], raus: [[0, -0.6]] },
+  { rein: [[0, 0], [0, 0.85], [0, 1.65], [0, 0.42, 0.9], [0, 1.27, 0.9]], raus: [[0, -1.15]] },
+  { rein: [[0, 0], [0, 0.85], [0, 0.42, 0.9], [1, 0], [1, 0.85], [1, 0.42, 0.9]], raus: [[0, -1.15], [1, -1.15]] },
+];
 export function torMass(n) {
   let x = -PORTALE[n - 1].reduce((summe, [, b]) => summe + b, 0) / 2;
   const breite = -2 * x, felder = PORTALE[n - 1].map(([art, b]) => { const f = { art, breite: b, x: x + b / 2 }; x += b; return f; }), tueren = felder.filter((f) => f.art !== 'fest');
   return {
     n, breite, hoch: 2.78 + (n - 1) * 0.1, felder, tueren, vorn: tueren[0].art === 'dreh' ? 3.7 : 3,
     teppich: tueren.at(-1).x + tueren.at(-1).breite / 2, // halbe Breite des roten Teppichs
-    plaetze: VOR_DER_TUER[n - 1].map(([t, dx]) => ({ tuer: t, x: tueren[t].x + dx })),
+    rein: SPUREN[n - 1].rein.map(([t, dx, dz = 0]) => ({ tuer: t, x: tueren[t].x + dx, dz })),
+    raus: SPUREN[n - 1].raus.map(([t, dx]) => ({ tuer: t, x: tueren[t].x + dx })),
   };
 }
 const GLAS = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
@@ -259,7 +267,7 @@ export function portalBauen(n) {
       const kreuz = teile.kreuz.clone();
       kreuz.position.x = f.x;
       g.add(kreuz);
-      return { ...f, radius: f.breite / 2 - 0.04, kreuz, winkel: 0, tempo: 0, schlange: [], viertel: [null, null, null, null] };
+      return { ...f, radius: f.breite / 2 - 0.04, kreuz, winkel: 0, tempo: 0, schlange: [], raus: [], viertel: [null, null, null, null] };
     }
     const fluegel = [-1, 1].map((s) => { const w = teile[f.breite].clone(); w.position.set(f.x + s * f.breite / 4, 0, 0.08); if (s > 0) w.rotation.y = Math.PI; g.add(w); return w; });
     return { ...f, fluegel, offen: 0, oeffnen: 0 };

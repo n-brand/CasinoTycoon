@@ -4,7 +4,7 @@
 
 Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Automaten, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
-Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt.
+Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg, und man kann ihr folgen.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -27,8 +27,7 @@ Von Nicolas für später: Im Büro Strom und Miete aufführen. Neue Räume, Auto
 
 Von Nicolas gewünscht als Vorbild: RollerCoaster Tycoon (nur Mechaniken und Machart, keine Grafiken, Namen oder Texte daraus). Vorschläge, noch nicht entschieden:
 
-- Gäste antippen: Name, Gedanken, Bedürfnisse, ausgegebenes Geld
-- Gäste laufen von Zimmer zu Zimmer und haben Durst, Harndrang, Geduld
+- Beim Folgen auch Gedanken und Bedürfnisse zeigen (Durst, Harndrang, Geduld), nach denen die Person ihr nächstes Zimmer wählt
 - Hausbewertung mit klaren Gründen
 - Automaten gehen kaputt, Techniker repariert, Putzkraft macht sauber
 - Ganzes Haus als eine Ansicht statt einzelner Zimmer
