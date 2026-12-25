@@ -27,8 +27,8 @@ Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 - Oben stehen Kasse, Uhr und Datum im Spiel. Ein Spieltag dauert 10 gespielte Minuten, danach zeigt „Gestern“, wie er lief. Unter der Glocke stehen die Meldungen, unter dem Pokal die Erfolge.
 - Escape öffnet das Pausenmenü (auf dem Handy über die Einstellungen). Alles steht still und braucht kaum Leistung.
 - VIPs tragen Anzug oder Abendkleid mit etwas Gold und setzen in den Spielzimmern ein Mehrfaches. Mehr davon bringt der Eingang, ab Stufe 3 der VIP-Betreuung mit einer eigenen Tür.
-- Alle 15 Minuten fährt ein Diamant-VIP mit Limousine und Leibwächtern vor, wann der nächste kommt, steht oben neben der Uhr. Er setzt 10-mal so viel wie ein VIP. Danach steht seine Bewertung in der Zeitung: Gefällt es ihm, kommen eine Weile mehr Gäste und der nächste früher. Am meisten zählt dabei ein niedriger Hausvorteil.
-- Am Anfang ist alles sehr dreckig, und Dreck vertreibt Gäste. Stelle je Zimmer eine Putzkraft ein, sie kostet einen festen Lohn pro Minute. Fährt man mit der Maus über ihn oder einen Geldeintreiber, steht da, was es mit ihm auf sich hat.
+- Alle 15 Minuten fährt ein Diamant-VIP mit Limousine und Leibwächtern vor, wann der nächste kommt, steht oben neben der Uhr. Er setzt 10-mal so viel wie ein VIP. Danach steht seine Bewertung in der Zeitung: Gefällt es ihm, kommen eine Weile mehr Gäste und der nächste früher. Am meisten zählt dabei ein niedriger Hausvorteil. Fährt man mit der Maus über ihn oder einen Geldeintreiber, steht da, was es mit ihm auf sich hat.
+- Am Anfang ist alles sehr dreckig, und Dreck vertreibt Gäste. Klick auf die Besen über dem Dreck und putze selbst, oder stelle je Zimmer eine Putzkraft ein, sie kostet einen festen Lohn pro Minute.
 
 ## Prüfen
 

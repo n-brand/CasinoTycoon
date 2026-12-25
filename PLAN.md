@@ -6,7 +6,7 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg, und man kann ihr folgen.
 
-Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Dreck und Putzkräfte in jedem Zimmer, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
+Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -40,7 +40,15 @@ Weitere:
 
 - Mines als zweites Spiel im Crash-Zimmer, Poker gegen Figuren
 - Eigener Rivale je Zimmer
-- Neustart mit dauerhaftem Bonus für den Endlosmodus
+- Neustart mit dauerhaftem Bonus für den Endlosmodus, zum Beispiel ein neues Haus in einer anderen Stadt
+
+Aus dem Brainstorming vom 25.12.2026, noch nicht entschieden. Anlass: Gemütlich gespielt kommen in den ersten 30 Minuten je 10 Minuten nur eine grosse sichtbare Neuerung, zwischen Minute 40 und 70 acht und ab Minute 130 keine mehr.
+
+- Der Direktor (Personal Stufe 12) baut sein Zimmer auf Wunsch selbst aus, das wäre rund ein Drittel aller Stufen
+- Im Zimmer zurückblättern und sehen, wie es früher aussah
+- Haus-Jackpot mit offen angezeigter Chance, Sterne fürs Haus über dem Eingang
+- Tag und Nacht am Eingang, Musik je Stil, Festtage nach echtem Datum
+- Kleine Ereignisse wie Reisebus oder Geburtstag, nie mit Strafe oder Zeitdruck
 
 ## 3D
 

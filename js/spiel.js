@@ -78,6 +78,8 @@ const trotzDreck = (s, i, was) => 1 - DRECK[was] * dreckstufe(s, i); // was: 'ga
 export const putzlohn = (s, i) => ZIMMER[i].lohn * PUTZLOHN.jeGroesse ** (ZIMMER[i].plaetze.length > 1 ? s.zimmer[i].groesse : s.zimmer[i].einheiten - 1);
 export const loehne = (s) => s.zimmer.reduce((summe, z, i) => summe + (z.putzkraft ? putzlohn(s, i) / 60 : 0), 0); // im ganzen Haus je Sekunde
 export function putzkraftSetzen(s, i, ja) { s.zimmer[i].putzkraft = ja; }
+// Ein Klick beim Selbstputzen, kostet nichts. Der letzte nimmt auch den kleinen Rest mit, der inzwischen dazukam.
+export function selbstPutzen(s, i) { const z = s.zimmer[i]; z.dreck = z.dreck < DRECK.jeKlick * 1.5 ? 0 : z.dreck - DRECK.jeKlick; }
 // So viel mehr bringt ein sauberes statt ein sehr dreckiges Zimmer dem ganzen Haus je Sekunde, der Lohn ist abgezogen
 export const bringtPutzkraft = (s, i) => {
   const mit = (dreck) => erwarteteEinnahmen({ ...s, zimmer: s.zimmer.map((z, k) => (k === i ? { ...z, dreck } : z)) });

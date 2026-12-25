@@ -84,6 +84,18 @@ test('Dreck im Spiel gemessen: im sauberen Zimmer kommen mehr Leute und sie spie
   nah(dreckig.runden / sauber.runden, 0.8, 0.1, 'Runden je Gast');
 });
 
+test('Selbst putzen: zehn Klicks machen ein ganz verdrecktes Zimmer sauber, nach vieren ist es nur noch dreckig, nach sieben sauber', () => {
+  const s = sp.neuerSpielstand(), stufen = [];
+  for (let k = 0; k < 10; k++) { sp.selbstPutzen(s, 0); stufen.push(sp.dreckstufe(s, 0)); }
+  assert.deepEqual(stufen, [2, 2, 2, 1, 1, 1, 0, 0, 0, 0]);
+  assert.equal(s.zimmer[0].dreck, 0);
+  assert.ok(s.zimmer[1].dreck === DRECK.hoechstens && s.kasse === sp.neuerSpielstand().kasse, 'nur dieses Zimmer, und es kostet nichts');
+  sp.selbstPutzen(s, 0);
+  assert.equal(s.zimmer[0].dreck, 0, 'sauberer als sauber geht nicht');
+  s.zimmer[0].dreck = DRECK.jeKlick * 1.3; sp.selbstPutzen(s, 0);
+  assert.equal(s.zimmer[0].dreck, 0, 'der letzte Klick nimmt mit, was inzwischen dazukam');
+});
+
 test('Lohn: fester Betrag pro Minute, bei jeder Vergrösserung mehr, und die Kasse geht nie ins Minus', () => {
   const s = alleZimmer();
   s.zimmer.forEach((z, i) => {

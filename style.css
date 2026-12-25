@@ -216,6 +216,15 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .schildchen b, .schildchen span { display: block; } .schildchen b { font-size: .86rem; color: #ff9d86; }
 .schildchen.dia { border-color: #9fe3ff; background: #0f2434f0; color: #e4f7ff; box-shadow: 0 0 16px #7fd4ff66; } .schildchen.dia b { color: #a9e8ff; }
 .schildchen p { display: none; position: absolute; left: 50%; bottom: calc(100% + 8px); z-index: 1; width: 290px; padding: 10px 13px; transform: translateX(-50%); border-radius: 9px; background: var(--papier); color: #2b2418; font-size: .88rem; line-height: 1.4; text-align: left; white-space: normal; box-shadow: 0 8px 26px #000b; }
+/* Selbst putzen: Knöpfe über dem Dreck, die Spitze zeigt auf die Stelle. Nach dem Klick fegt der Besen kurz und verschwindet. */
+.putzknopf { position: absolute; left: 0; top: 0; width: 46px; height: 54px; padding: 0; border: 0; background: none; pointer-events: auto; }
+.putzknopf i { position: relative; display: block; width: 42px; height: 42px; margin: 0 auto; padding: 7px; border: 2px solid #a9793b; border-radius: 50%; background: var(--papier); box-shadow: 0 3px 10px #000a; animation: schweben 1.3s ease-in-out infinite alternate; }
+.putzknopf i::after { content: ""; position: absolute; left: 50%; top: calc(100% - 5px); width: 11px; height: 11px; border: solid #a9793b; border-width: 0 2px 2px 0; background: var(--papier); transform: translateX(-50%) rotate(45deg); }
+.putzknopf svg { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
+.putzknopf:hover i, .putzknopf:focus-visible i { background: #fff; scale: 1.12; } .putzknopf:hover i::after { background: #fff; }
+.putzknopf.wischt { pointer-events: none; } .putzknopf.wischt i { animation: fegen .42s ease-in forwards; }
+@keyframes schweben { to { translate: 0 -5px; } }
+@keyframes fegen { 25% { rotate: -30deg; translate: -9px 5px; } 65% { rotate: 30deg; translate: 9px 5px; opacity: 1; } 100% { rotate: 0deg; scale: .5; opacity: 0; } }
 .schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:hover, .schildchen:focus { z-index: 2; } .schildchen:hover p, .schildchen:focus p { display: block; }
 
 /* ---- 2D-Raum (js/raum2d.js) ---- */
@@ -292,4 +301,4 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .halle.flach { inset: calc(var(--oben) + 230px) var(--rand) calc(var(--unten) + 146px); }
 }
 @media (max-width: 380px) { #datum { display: none; } }
-@media (prefers-reduced-motion: reduce) { .balken i, #gesternKnopf svg, #zielKlappe svg { transition: none; } #meldungen div { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .putzknopf i { animation: none; } .balken i, #gesternKnopf svg, #zielKlappe svg { transition: none; } #meldungen div { animation: none; } }

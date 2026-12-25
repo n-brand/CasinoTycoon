@@ -128,8 +128,8 @@ export const SCHMUCK = {
 };
 
 // Dreck, gezählt in Spieltagen ohne Putzkraft: ab 1 ist ein Zimmer dreckig, ab 2 sehr dreckig, mehr als hoechstens wird es nie. Was am Anfang offen ist, beginnt ganz oben.
-// Je Stufe kommen um gaeste weniger Leute (Eingang und Toiletten nützen dem Haus so viel weniger), und sie bleiben um bleiben kürzer. sauberIn: So viele Sekunden putzt jemand am Dreck eines Tages.
-export const DRECK = { namen: ['Sauber', 'Dreckig', 'Sehr dreckig'], hoechstens: 3, gaeste: 0.15, bleiben: 0.1, sauberIn: 40 };
+// Je Stufe kommen um gaeste weniger Leute (Eingang und Toiletten nützen dem Haus so viel weniger), und sie bleiben um bleiben kürzer. sauberIn: So viele Sekunden putzt jemand am Dreck eines Tages. jeKlick: So viel macht ein Klick beim Selbstputzen weg, zehn reichen für das dreckigste Zimmer.
+export const DRECK = { namen: ['Sauber', 'Dreckig', 'Sehr dreckig'], hoechstens: 3, gaeste: 0.15, bleiben: 0.1, sauberIn: 40, jeKlick: 0.3 };
 // Der Lohn einer Putzkraft ist fest (lohn bei jedem Zimmer) und mit jeder Zimmergrösse so viel mal höher.
 export const PUTZLOHN = { jeGroesse: 5 };
 

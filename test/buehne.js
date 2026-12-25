@@ -12,9 +12,9 @@ export class WebGLRenderer {
   setAnimationLoop(f) { B.schleife = f; }
   setPixelRatio(n) { B.punkte = n; }
   setSize() {} compile() {}
-  render(szene) { // wie im Browser: Was gezeichnet wird, liegt danach auf der Grafikkarte, bis es jemand freigibt
+  render(szene, kamera) { // wie im Browser: Was gezeichnet wird, liegt danach auf der Grafikkarte, bis es jemand freigibt
     szene.updateMatrixWorld();
-    Object.assign(B, { szene, aufrufe: 0, dreiecke: 0, gezeichnet: B.gezeichnet + 1 });
+    Object.assign(B, { szene, kamera, aufrufe: 0, dreiecke: 0, gezeichnet: B.gezeichnet + 1 });
     szene.traverseVisible((o) => {
       if (!(o.isMesh || o.isSprite || o.isPoints)) return;
       if (o.geometry) zaehlen(B.formen, o.geometry);
@@ -29,7 +29,7 @@ register(`data:text/javascript,${encodeURIComponent(`export const resolve = (nam
 
 const nichts = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nichts), apply: () => nichts, set: () => true });
 function element(name) {
-  const kinder = [], e = { style: { setProperty() {} }, dataset: {}, width: 0, height: 0, classList: { add() {}, remove() {}, toggle() {} }, children: kinder, append: (...k) => kinder.push(...k), remove() {}, setAttribute() {}, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0 }), texte: [] };
+  const kinder = [], e = { style: { setProperty() {} }, dataset: {}, width: 0, height: 0, classList: { add() {}, remove() {}, toggle() {} }, children: kinder, append(...k) { for (const x of k) x.eltern = e; kinder.push(...k); }, remove() { const l = e.eltern?.children; if (l?.includes(e)) l.splice(l.indexOf(e), 1); }, setAttribute() {}, addEventListener(art, f) { (e.hoerer ??= {})[art] = f; }, click() { e.hoerer.click({}); }, contains: (x) => x === e || kinder.some((k) => k.contains(x)), getBoundingClientRect: () => ({ left: 0, top: 0 }), texte: [] };
   if (name === 'canvas') { // schreibt mit, was darauf steht
     const c = new Proxy({}, { get: (_, k) => (k === 'fillText' ? (t) => { e.texte.push(String(t)); e.texte.splice(0, e.texte.length - 12); } : k === Symbol.toPrimitive ? () => 0 : nichts), set: () => true });
     e.getContext = () => c;

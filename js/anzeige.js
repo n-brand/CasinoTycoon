@@ -203,6 +203,7 @@ export function aufbauen(aktionen, raumBauen) {
   $('folgenZu').addEventListener('click', () => aktionen.folgen(0));
   $('folgenHin').addEventListener('click', () => { if (hin >= 0) aktionen.zimmer(hin); });
   raum.beiKlick = (person) => { gefolgt = person; aktionen.folgen(person.id); };
+  raum.beiPutzen = () => aktionen.selbstPutzen(stand.aktuell);
   for (const [id, name] of [['raeumeKnopf', 'raeume'], ['erfolgeKnopf', 'erfolge'], ['meldungenKnopf', 'meldungen'], ['infoKnopf', 'info'], ['spielenKnopf', 'spielen']]) {
     $(id).addEventListener('click', () => fensterOeffnen(name, $(id)));
   }
@@ -565,7 +566,7 @@ function schmutzZeichnen(s) {
   $('schmutz').hidden = !n || s.zimmer[i].putzkraft;
   if ($('schmutz').hidden) return;
   setzen($('schmutzStufe'), DRECK.namen[n]);
-  setzen($('schmutzFolge'), dreckKurz(s, i).replace(', ', '\n'));
+  setzen($('schmutzFolge'), dreckKurz(s, i).replace(', ', '\n').replace('Kundenz', 'Z')); // neben dem Knopf ist wenig Platz
   setzen($('schmutzKnopf'), `Putzkraft, ${lohnText(s, i)}`);
   $('schmutzKnopf').title = 'Eine Putzkraft für dieses Zimmer einstellen';
 }

@@ -143,6 +143,8 @@ const KLAENGE = {
     for (const h of [587, 740, 880, 1175]) note(h, 1.6, 1.5, { pegel: 0.09 });
     for (let i = 0; i < 26; i++) glocke(1900 + (i % 4) * 230, 0.5 + i * 0.075, 0.16, 0.045);
   },
+  wischen() { geraeusch(0, 0.13, { pegel: 0.2, hoehe: 1500, guete: 0.7 }); geraeusch(0.12, 0.17, { pegel: 0.24, hoehe: 2400, guete: 0.7 }); }, // zwei Züge mit dem Besen
+  sauber() { KLAENGE.wischen(); folge([1175, 1568], 0.1, (h, t) => glocke(h, 0.3 + t, 0.4, 0.09)); },
   kauf() {
     geraeusch(0, 0.03, { pegel: 0.2, hoehe: 3200 });
     glocke(988, 0.03, 0.12);

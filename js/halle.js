@@ -4,6 +4,7 @@ import { SYMBOLE, ZIMMER, SCHMUCK, RATEN, DIA, DRECK } from './balance.js';
 import { vipRang, vipFaktor, einsatz } from './spiel.js';
 import { generation, trabanten, stil, schmuck } from './aussehen.js';
 import { zahl, geld } from './zahlen.js';
+import { VERBESSERUNGSBILD } from './symbole.js';
 import { schaerfeBauen } from './schaerfe.js';
 import { canvasTex } from './teile/helfer.js';
 import { leuchtzeit, zufall } from './teile/bausatz.js';
@@ -28,6 +29,7 @@ const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, wart
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
 const OBEN = new THREE.Vector3(0, 1, 0);
+const PUTZKNOEPFE = { hoechstens: 4, abstand: 1.3 }; // so viele schweben gleichzeitig über dem Dreck, und so viele Meter liegen sie mindestens auseinander
 const FEIN = 1.75, GROB = 0.7; // Bildpunkte je CSS-Pixel, höchstens und mindestens. Dazwischen richtet es sich nach der Grafikkarte (schaerfe.js).
 const KUERZESTES = 9; // Millisekunden je Bild: An 120- und 144-Hertz-Bildschirmen genügt jedes zweite, das spart die halbe Arbeit
 const STIMMUNG = { himmel: [0xfff1d8, 0x4a2a22, 1.7], sonne: [0xffe2b4, 1.9], hintergrund: 0x141d33 }; // Licht draussen am Eingang, drinnen bestimmt es der Stil des Zimmers
@@ -246,6 +248,8 @@ export function halleBauen(behaelter) {
   let empfang, buesche, eintreiber = [], schild, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   let gross = 0, huelle = null, einzug = null; // gezeigte Zimmergrösse, Boden, Wände und Licht dazu (raum.js), und wie weit neue Wände schon gewachsen sind
   let zier = null, zierDa = '', zierListe = [], bandzeit = 0; // Werbung, Getränke und was sonst dazukam (schmuck.js)
+  const putzknoepfe = []; // { el, k: Nummer der Stelle in schmutz, ort: [x, z] }
+  let putzbar = false;
   let drinnen = [], rausNr = 0; // Personen, die nach Hause gehen und gleich herauskommen
   let auftritt = null, fokus = null, parkend = null; // Ankunft des Diamant-VIPs, Nahblick darauf, geparkte VIP-Limousine
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
@@ -290,6 +294,7 @@ export function halleBauen(behaelter) {
     eigener = null;
     eigeneRunde = null;
     personal.length = tuersteher.length = 0;
+    putzbar = false;
     eintreiber = [];
     huelle = einzug = zier = null;
     zierDa = '';
@@ -518,6 +523,7 @@ export function halleBauen(behaelter) {
 
   // ---- Dreck und Putzkraft: Die Putzkraft geht von Fleck zu Fleck, und wo sie wischt, verschwindet er. ----
   function schmutzWeg() {
+    for (const b of putzknoepfe.splice(0)) b.el.remove();
     if (!schmutz) return;
     szene.remove(schmutz.g);
     schmutz.wegraeumen();
@@ -539,7 +545,7 @@ export function halleBauen(behaelter) {
     schmutz.waende(dreckig);
     szene.add(schmutz.g);
   }
-  const sollDreck = () => Math.ceil(dreckig * schmutz.orte.length - 1e-6);
+  const sollDreck = () => Math.floor(dreckig * schmutz.orte.length + 1e-6); // abgerundet, damit frisch geputzt wirklich nichts mehr daliegt
   // Freier Platz neben einer Stelle, am liebsten auf der Seite, von der jemand kommt. weit: Abstand, für die Putzkraft eine Mopplänge
   function platzBei([x, z], von, weit = 0.74) {
     const ab = Math.atan2(von.x - x, von.z - z);
@@ -572,6 +578,54 @@ export function halleBauen(behaelter) {
     f.zuletzt = gast;
     f.blick = Math.atan2(ort.x - zu.x, ort.z - zu.z);
     figurSchicken(f, ort);
+  }
+  // Selbst putzen: Über dem Dreck schweben ein paar Knöpfe, solange niemand angestellt ist. Sie kommen, wenn es dreckig ist, und bleiben, bis alles glänzt.
+  function putzknoepfeAbgleichen({ dreck, putzkraft }, dunkel) {
+    putzbar = !!schmutz && !putzkraft && dreck >= (putzbar ? 1e-6 : 1);
+    kamera.updateMatrixWorld();
+    for (const b of putzknoepfe.filter(({ k, ort, amRand }) => !putzbar || !schmutz.da[k] || !(amRand || imBlick(ort)))) knopfWeg(b);
+    while (putzbar && putzknoepfe.length < PUTZKNOEPFE.hoechstens) { // der nächste kommt möglichst weit weg von den anderen, der erste in die Mitte
+      const suchen = (gut) => { let k = -1, weit = PUTZKNOEPFE.abstand; schmutz.orte.forEach(([x, z], n) => { const d = schmutz.da[n] ? Math.min(99 - Math.hypot(x, z), ...putzknoepfe.map(({ ort }) => Math.hypot(ort[0] - x, ort[1] - z))) : 0; if (d > weit && gut([x, z])) { weit = d; k = n; } }); return k; };
+      let k = suchen(imBlick);
+      const amRand = k < 0 && !putzknoepfe.length; // was noch da ist, liegt neben dem Bild oder unter einer Anzeige
+      if (amRand) k = suchen(() => true);
+      if (k < 0) break;
+      const el = document.createElement('button'), b = { el, k, ort: schmutz.orte[k], amRand };
+      el.className = 'putzknopf';
+      el.type = 'button';
+      el.title = 'Hier selbst putzen';
+      el.setAttribute('aria-label', 'Hier selbst putzen');
+      el.innerHTML = `<i>${VERBESSERUNGSBILD.besen}</i>`;
+      el.addEventListener('click', () => hierPutzen(b));
+      putzknoepfe.push(b);
+      schildEbene.append(el);
+    }
+    for (const { el } of putzknoepfe) el.hidden = dunkel || nah;
+  }
+  // Wo der Knopf im Bild sitzt, nie ausserhalb: Auf dem Handy ragt der Raum links und rechts hinaus
+  function knopfort([x, z]) {
+    const b = behaelter.clientWidth, hoch = behaelter.clientHeight, p = punkt.set(x, 0.05, z).project(kamera), genau = [(p.x + 1) / 2 * b, (1 - p.y) / 2 * hoch];
+    return { genau, x: Math.min(b - 26, Math.max(26, genau[0])), y: Math.min(hoch - 4, Math.max(60, genau[1])) };
+  }
+  // Sieht man die Stelle, und liegt keine Anzeige darüber?
+  function imBlick(ort) {
+    const { genau, x, y } = knopfort(ort), { left, top } = leinwand.getBoundingClientRect(), oben = document.elementFromPoint?.(left + x, top + y - 27);
+    return genau[0] === x && genau[1] === y && (!oben || behaelter.contains(oben));
+  }
+  function knopfWeg(b, gewischt = false) {
+    putzknoepfe.splice(putzknoepfe.indexOf(b), 1);
+    if (!gewischt) return b.el.remove();
+    b.el.className = 'putzknopf wischt'; // der Besen fegt noch kurz
+    setTimeout(() => b.el.remove(), 420);
+  }
+  function hierPutzen(b) {
+    if (!putzknoepfe.includes(b)) return; // doppelt geklickt
+    const [x, z] = b.ort;
+    knopfWeg(b, true);
+    schnittstelle.beiPutzen?.(); // ändert den Spielstand und zeichnet ihn, danach stimmt sollDreck
+    const da = schmutz.orte.map(([a, c], k) => [k, Math.hypot(a - x, c - z)]).filter(([k]) => schmutz.da[k]).sort((p, q) => p[1] - q[1]);
+    for (const [k] of da.slice(0, Math.max(1, da.length - sollDreck()))) schmutz.zeigen(k, false);
+    if (!ruhig.matches) funken.zuenden(x, z, 0.4, 0xc4f0ff, false);
   }
   function putzenBewegen(dt) {
     if (!schmutz) return;
@@ -770,9 +824,10 @@ export function halleBauen(behaelter) {
     for (const [id, e] of schilder) if (!e.da) { e.el.remove(); schilder.delete(id); }
   }
   function schilderStellen() {
-    if (!schilder.size) return;
+    if (!schilder.size && !putzknoepfe.length) return;
     const b = behaelter.clientWidth, hoch = behaelter.clientHeight;
     kamera.updateMatrixWorld();
+    for (const { el, ort } of putzknoepfe) { const { x, y } = knopfort(ort); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
     for (const { el, g, hoeher } of schilder.values()) {
       if (el.hidden === g.visible) el.hidden = !g.visible;
       const oben = punkt.set(g.position.x, g.userData.merkmale?.umhang ? 2.4 : 2.2, g.position.z).project(kamera), x = (oben.x + 1) / 2 * b, y = (1 - oben.y) / 2 * hoch, fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
@@ -939,6 +994,7 @@ export function halleBauen(behaelter) {
       angestellt('putzkraft', z.putzkraft, s.aktuell, neuGebaut, { zeit: 9, fleck: -1 });
       angestellt('kellner', zierListe.includes('kellner'), s.aktuell, neuGebaut, { wartet: 1, runde: 0 });
     }
+    putzknoepfeAbgleichen(z, dunkel);
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);

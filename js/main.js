@@ -60,6 +60,14 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
+  selbstPutzen(i) {
+    sp.selbstPutzen(stand, i);
+    const fertig = !stand.zimmer[i].dreck;
+    ton(fertig ? 'sauber' : 'wischen');
+    if (fertig) anzeige.melden(`${ZIMMER[i].name}: Alles blitzblank.`);
+    sichern();
+    zeichnen();
+  },
   zimmer(i) {
     if (i < stand.zimmer.length) stand.aktuell = i; else if (i === stand.zimmer.length) zimmerFreischalten();
     zeichnen();
