@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SYMBOLE } from '../balance.js';
 import { canvasTex } from './helfer.js';
 import { zufall } from './bausatz.js';
+import { flugMalen } from './flieger.js';
 
 const vieleck = (c, punkte, f) => { c.beginPath(); punkte.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...p)); c.closePath(); if (f) { c.fillStyle = f; c.fill(); } };
 const verlauf = (c, a, stufen) => { const g = c.createLinearGradient(...a); for (const [p, f] of stufen) g.addColorStop(p, f); return g; };
@@ -73,34 +74,6 @@ function symbolbild(id) { // einmal gemalt, danach nur noch kopiert
   return fertige[id];
 }
 export const zufallssymbol = () => SYMBOLE[Math.floor(Math.random() * SYMBOLE.length)].id;
-
-// ---- Womit der Crash fliegt, Nase nach rechts, Mitte x, y und Grösse s ----
-const FLUG = {
-  licht(c) { // Düsenjet
-    vieleck(c, [[-46, 0], [-70, -7], [-58, 0], [-70, 7]], '#ff9a2a');
-    vieleck(c, [[50, 0], [20, -9], [-40, -8], [-46, 0], [-40, 8], [20, 9]], verlauf(c, [0, -10, 0, 10], [[0, '#f4f7fa'], [1, '#8a97a6']]));
-    vieleck(c, [[14, -6], [-14, -34], [-26, -34], [-14, -6]], '#b9c4d0'); vieleck(c, [[14, 6], [-14, 34], [-26, 34], [-14, 6]], '#7d8a99'); vieleck(c, [[-28, -6], [-42, -22], [-48, -22], [-42, -4]], '#e0302a'); vieleck(c, [[36, -4], [22, -8], [12, -7], [16, -2]], '#1c3a5a');
-  },
-  neon(c) { rakete(c, '#1a0a3a', '#ff3cc0', '#3df0ff', '#ffe45e'); },
-  gold(c) { rakete(c, verlauf(c, [0, -16, 0, 16], [[0, '#fff3b0'], [0.45, '#ffc93a'], [1, '#a8650a']]), '#7a0a1c', '#d81030', '#ffb02e'); },
-  diamant(c) { // UFO mit Lichtkegel
-    vieleck(c, [[-18, 12], [18, 12], [40, 52], [-40, 52]], 'rgba(160,230,255,.35)');
-    c.beginPath(); c.ellipse(0, -8, 24, 22, 0, Math.PI, 0); c.fillStyle = verlauf(c, [0, -30, 0, -6], [[0, '#ffffff'], [1, '#7fd4ff']]); c.fill();
-    c.beginPath(); c.ellipse(0, 2, 52, 14, 0, 0, 7); c.fillStyle = verlauf(c, [0, -12, 0, 16], [[0, '#e8fbff'], [0.5, '#6ab8ee'], [1, '#1d5a9a']]); c.fill(); c.lineWidth = 3; c.strokeStyle = '#0b3a6a'; c.stroke();
-    for (let i = -2; i <= 2; i++) kreis(c, i * 18, 6 - Math.abs(i), 3.6, ['#ffe45e', '#ff5ac8'][Math.abs(i) % 2]);
-  },
-};
-function rakete(c, rumpf, rand, fenster, flamme) {
-  vieleck(c, [[-40, -9], [-76, 0], [-40, 9]], flamme); vieleck(c, [[-40, -5], [-58, 0], [-40, 5]], '#fff');
-  vieleck(c, [[-18, -12], [-46, -32], [-42, -10]], rand); vieleck(c, [[-18, 12], [-46, 32], [-42, 10]], rand);
-  c.beginPath(); c.moveTo(54, 0); c.quadraticCurveTo(26, -20, -42, -14); c.lineTo(-42, 14); c.quadraticCurveTo(26, 20, 54, 0); c.fillStyle = rumpf; c.fill(); c.lineWidth = 5; c.strokeStyle = rand; c.stroke();
-  kreis(c, 12, 0, 8, fenster, rand, 4);
-}
-export function flugMalen(c, stil, x, y, s, winkel = -0.5) {
-  c.save(); c.translate(x, y); c.rotate(winkel); c.scale(s / 100, s / 100); c.lineJoin = 'round';
-  FLUG[stil](c);
-  c.restore();
-}
 
 // ---- Beleuchtete Bilder der Generationen 3 bis 6: ein Bild je Stil und Spiel mit Frontglas, Bogenschild, Leuchtzeile, Tasten und Startknopf ----
 export const ATLAS = { B: 768, H: 952, front: [0, 0, 768, 470], bogen: [0, 470, 768, 334], zeile: [0, 808, 768, 46], tasten: [0, 860, 450, 84], start: [462, 860, 88, 88] };

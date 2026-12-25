@@ -7,7 +7,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `js/balance.js`: alle Zahlen. Nach Änderungen `npm test` und `npm run simulation`.
 - `js/aussehen.js`: welches Aussehen zu welchem Ausbau gehört: Geräte (`GENERATIONEN`, `TRABANTEN`), Wände, Boden und Licht (`STILE`, je Zimmergrösse) und was mit Werbung, Getränken und Personal dazukommt (`SCHMUCK`), alles in `balance.js`. Reine Rechnung, im Spielstand steht nichts davon. Was noch fehlt: `docs/ausbau-sichtbar.md`.
 - `js/automat.js`: Gewinntabelle und Ziehung des Spielautomaten. `js/spiele.js`: alle fünf Spiele mit gleicher Schnittstelle (`tabelle`, `ziehen`), jedes zahlt genau 1 - Hausvorteil aus.
-- `js/selbstspielen.js`: Spielfelder zum Selbstspielen. Erst `einsetzen`, dann `abrechnen`, dazwischen liegt der Einsatz in `stand.offen`.
+- `js/selbstspielen.js`: Spielfelder zum Selbstspielen. Erst `einsetzen`, dann `abrechnen`, dazwischen liegt der Einsatz in `stand.offen`. Das Fenster sieht aus wie das Gerät im Raum: `spieldesign` (`aussehen.js`) sagt welches von sechs, `geraete.css` gestaltet sie über `data-design`, beim Crash fliegt dasselbe Gerät wie auf den Automaten (`js/teile/flieger.js`). Tische wachsen mit denselben Schwellen mit.
 - `js/zahlen.js`: Beträge lesbar machen (Mio., Mrd., Bio. ...) und das Datum im Spiel.
 - `js/erfolge.js`: Liste der Erfolge, Meilensteine ohne Belohnung. Geprüft und gespeichert werden sie in `spiel.js`.
 - `js/spiel.js`: Spiellogik, kein DOM, Zufall wird übergeben. `stand.zimmer[i]` gehört zu `ZIMMER[i]` in `balance.js`, jedes Zimmer hat eigenen Ausbau, Hausvorteil und Gäste. Stimmung, Raten und Rivale gelten fürs ganze Haus.

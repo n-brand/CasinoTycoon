@@ -7,6 +7,9 @@ export function generation(id, stufen) {
   return g ? g.ab.findLastIndex((ab) => stufen[g.durch] >= ab) : null;
 }
 
+// Wie das Fenster zum Selbstspielen aussieht, 0 bis 5. Tische haben im Raum noch keine Generationen, ihr Fenster wächst mit denselben Schwellen schon mit.
+export const spieldesign = (id, stufen) => generation(id, stufen) ?? GENERATIONEN.automaten.ab.findLastIndex((ab) => stufen.einsatz >= ab);
+
 export function trabanten(id, stufen) {
   const g = GENERATIONEN[id], { ab, alle, je, hoechstens } = TRABANTEN, stufe = g ? stufen[g.durch] : 0;
   return stufe < ab ? 0 : Math.min(hoechstens, (Math.floor((stufe - ab) / alle) + 1) * je);

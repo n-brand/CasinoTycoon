@@ -32,7 +32,7 @@ const ALLE_ZIMMER = [
     preis: 0, lohn: 1, wert: 60, dauer: 3, sitze: 1, plaetze: [6], stufen: { getraenke: 'VIP-Betreuung', personal: 'Security' } },
   { id: 'toiletten', name: 'Toiletten', art: 'service', spiel: 'wc', einheit: 'Kabine', mehrzahl: 'Kabinen', artikel: 'eine',
     preis: 0, lohn: 1, wert: 100, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Service' } },
-  { id: 'blackjack', name: 'Blackjack', art: 'spiel', spiel: 'blackjack', selbst: false, einheit: 'Blackjack-Tisch', mehrzahl: 'Blackjack-Tische', artikel: 'einen',
+  { id: 'blackjack', name: 'Blackjack', art: 'spiel', spiel: 'blackjack', einheit: 'Blackjack-Tisch', mehrzahl: 'Blackjack-Tische', artikel: 'einen',
     preis: 1000, lohn: 8, einsatz: 40, dauer: 5, sitze: 3, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
   { id: 'roulette', name: 'Roulette', art: 'spiel', spiel: 'roulette', einheit: 'Roulette-Tisch', mehrzahl: 'Roulette-Tische', artikel: 'einen',
     preis: 12e3, lohn: 150, einsatz: 600, dauer: 4, sitze: 4, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },

@@ -54,6 +54,7 @@ Schäbig, Klassisch, Lichter, Neon, Gold, Diamant. Jeder Raum hat seine eigene A
 - Waschbecken (Wunsch vom 25.12.2026) stehen in den Toiletten und wechseln zusammen mit den Kabinen über „Ausstattung“.
 - Toiletten: Ist eine Kabine frei, steht ihre Tür offen, sonst sähe man das Klo nie. Besetzt geht sie zu.
 - Der eigene Automat „für dich“ macht dieselben Generationen mit und fällt durch ein beleuchtetes Podest auf, nicht mehr durch die goldene Farbe.
+- Auch das Fenster zum Selbstspielen sieht aus wie das Gerät daneben (Wunsch vom 25.12.2026, gebaut für Automaten, Crash, Roulette und Blackjack).
 - Croupiers und Barkeeper stehen wie heute von Anfang an am Tisch. Ihre Kleidung richtet sich nach „Personal“.
 - Nach Stufe 100 ist nicht Schluss: Mit jeder weiteren Verdopplung (125, 150 ...) kreisen zwei kleine Diamanten mehr um den grossen, höchstens zwölf. An den Tischen genauso.
 

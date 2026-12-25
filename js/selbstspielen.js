@@ -1,5 +1,5 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
-//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)
+//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)    api.design() -> Ausführung des Geräts, 0 bis 5
 import { SYMBOLE } from './balance.js';
 import { runde } from './automat.js';
 import {
@@ -7,6 +7,7 @@ import {
   WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, absturzZiehen, crashFaktor, blattZiehen, SPIELE,
 } from './spiele.js';
 import { WALZENBILD } from './symbole.js';
+import { flugMalen, FLUGSTILE } from './teile/flieger.js';
 import { geld, faktorText } from './zahlen.js';
 
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
@@ -19,6 +20,9 @@ const bewegen = (el, bilder, ms, easing) => {
   return Promise.race([a.finished.catch(() => {}), warten(ms + 60)]);
 };
 const kartenHtml = (karten, verdeckt = 0) => karten.map((k) => `<span class="spielkarte${karteRot(k) ? ' rot' : ''}">${karteText(k)}</span>`).join('') + '<span class="spielkarte zu"></span>'.repeat(verdeckt);
+
+// Farbe der Kurve beim Crash je Ausführung: im Flug, gewonnen, abgestürzt
+const KURVE = [['#8ff09a', '#c8ffb0', '#ff8a6a'], ['#a81c12', '#1c7a34', '#5a0c08'], ['#ffd84a', '#8dffb0', '#ff5a5a'], ['#ff3cc0', '#5dffa0', '#ff5a5a'], ['#ffd24a', '#a8f0a0', '#ff7a5a'], ['#a8ecff', '#a4ffc4', '#ff8a9a']];
 
 const BAUEN = {
   automat(feld, api) {
@@ -144,8 +148,8 @@ const BAUEN = {
       <label class="auto">Automatisch aussteigen bei <select><option value="">nie</option>${[1.5, 2, 3, 5, 10].map((x) => `<option value="${x}">${x}×</option>`).join('')}</select></label>`;
     const flaeche = feld.querySelector('canvas'), c = flaeche.getContext('2d'), anzeige = feld.querySelector('b'), auto = feld.querySelector('select');
     let lauf = null;
-    const malen = (t, farbe) => {
-      const m = crashFaktor(t), hoch = Math.max(2, m) - 1, breit = Math.max(5, t);
+    const malen = (t, zustand = 0) => { // zustand: 0 im Flug, 1 ausgestiegen, 2 abgestürzt
+      const m = crashFaktor(t), hoch = Math.max(2, m) - 1, breit = Math.max(5, t), design = api.design?.() ?? 1, farbe = KURVE[design][zustand];
       c.clearRect(0, 0, 640, 260);
       c.lineWidth = 6;
       c.lineCap = 'round';
@@ -153,19 +157,25 @@ const BAUEN = {
       c.beginPath();
       for (let k = 0; k <= 60; k++) {
         const u = (k / 60) * t;
-        c[k ? 'lineTo' : 'moveTo'](20 + (u / breit) * 590, 240 - ((Math.exp(u * 0.16) - 1) / hoch) * 205);
+        c[k ? 'lineTo' : 'moveTo'](...ort(u));
       }
+      if (design > 1) { c.shadowColor = farbe; c.shadowBlur = 14; }
       c.stroke();
+      c.shadowBlur = 0;
+      const [x, y] = ort(t), [vx, vy] = ort(Math.max(0, t - 0.25)); // das Fluggerät dieser Generation, Nase in Flugrichtung, beim Absturz kopfüber
+      flugMalen(c, FLUGSTILE[design], Math.min(590, x), Math.max(34, y), 88, zustand === 2 ? 1.1 : t ? Math.atan2(y - vy, x - vx) : -0.12);
+      function ort(u) { return [38 + (u / breit) * 540, 226 - ((Math.exp(u * 0.16) - 1) / hoch) * 178]; }
     };
     function ende(faktor, text) {
       clearInterval(lauf.uhr);
       document.removeEventListener('visibilitychange', lauf.weg);
-      malen((performance.now() - lauf.seit) / 1000, faktor ? '#8fdc9a' : '#d9694f');
+      malen((performance.now() - lauf.seit) / 1000, faktor ? 1 : 2);
       anzeige.textContent = faktorText(faktor || lauf.absturz);
       lauf = null;
       if (!faktor) api.klang('walze');
       api.fertig(faktor, text);
     }
+    malen(0); // steht bereit
     const aussteigen = () => {
       if (!lauf) return;
       const m = crashFaktor((performance.now() - lauf.seit) / 1000);
@@ -187,7 +197,7 @@ const BAUEN = {
           if (ziel <= m && ziel <= lauf.absturz) return ende(ziel, `Ausgestiegen bei ${faktorText(ziel)}`);
           if (m > lauf.absturz) return ende(0, `Abgestürzt bei ${faktorText(lauf.absturz)}`);
           anzeige.textContent = faktorText(m);
-          malen(t, '#e8b24a');
+          malen(t);
         }, 40);
       } },
       { text: 'Aussteigen', tun: aussteigen },
@@ -216,10 +226,10 @@ const BAUEN = {
 };
 
 // Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde.
-export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum }) {
+export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum, design }) {
   let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
   const api = {
-    klang, raum,
+    klang, raum, design,
     sagen(text) { ergebnis.className = 'ergebnis'; ergebnis.textContent = text; },
     einsetzen() { const e = einsetzen(); if (e) zustand = 'laeuft'; api.einsatz = e?.betrag; return e; },
     sperren(ja) { zustand = ja ? 'laeuft' : 'dran'; aktualisieren(); },
@@ -227,7 +237,7 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
       zustand = 'bereit';
       const betrag = api.einsatz, gewinn = abrechnen(faktor);
       ergebnis.className = `ergebnis${faktor > 1 ? ' gewonnen' : ''}`;
-      ergebnis.textContent = faktor > 1 ? `${name}: ${geld(gewinn)} gewonnen` : faktor === 1 ? `${name}, ${geld(betrag)} zurück` : `${name ? `${name}. ` : ''}Kein Gewinn, ${geld(betrag)} eingesetzt`;
+      ergebnis.textContent = faktor > 1 ? `${name === 'Gewonnen' ? '' : `${name}: `}${geld(gewinn)} gewonnen` : faktor === 1 ? `${name}, ${geld(betrag)} zurück` : `${name ? `${name}. ` : ''}Kein Gewinn, ${geld(betrag)} eingesetzt`;
       aktualisieren();
     },
   };

@@ -274,7 +274,7 @@ test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => 
   }
   assert.equal(sp.kaufen(s, wc, 'einsatz'), false, 'bei Toiletten gibt es keinen Einsatz');
   for (const id of ['bar', 'blackjack']) assert.equal(sp.einsetzen(s, sp.nummer(id), 1), null, `${id}: kein Selbstspielen`);
-  assert.deepEqual(ZIMMER.filter((_, i) => sp.selbstMoeglich(i)).map((z) => z.id), ['automaten', 'roulette', 'crash']);
+  assert.deepEqual(ZIMMER.filter((_, i) => sp.selbstMoeglich(i)).map((z) => z.id), ['automaten', 'blackjack', 'roulette', 'crash']);
   laufen(s, 5000, zufall(8));
   assert.ok(s.statistik.getraenke > 50 && s.statistik.trinkgeld > 0);
   nah((s.statistik.getraenke / 5000) * sp.einnahmeJeRunde(s, bar) / sp.erwarteteEinnahmen(s, bar), 1, 0.12, 'Bar-Einnahmen');

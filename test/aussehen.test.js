@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generation, trabanten, stil, schmuck, naechstesNeues } from '../js/aussehen.js';
+import { generation, trabanten, spieldesign, stil, schmuck, naechstesNeues } from '../js/aussehen.js';
 import { ZIMMER, GENERATIONEN, AUSBAU, STILE, SCHMUCK } from '../js/balance.js';
 
 const mit = (einsatz) => ({ einsatz, werbung: 0, getraenke: 0, personal: 0 });
@@ -11,6 +11,11 @@ test('Generation: wechselt genau an den Schwellen und bleibt am Ende auf der let
     assert.equal(generation('crash', mit(stufe)), soll, `Crash Stufe ${stufe}`);
   }
   assert.equal(generation('eingang', mit(100)), null, 'Zimmer ohne Generationen');
+});
+
+test('Selbst spielen: Das Fenster sieht aus wie das Gerät im Raum, und auch das der Tische wächst mit den Einsätzen', () => {
+  for (const [stufe, soll] of [[0, 0], [10, 1], [25, 2], [50, 3], [75, 4], [100, 5], [400, 5]]) for (const id of ['automaten', 'crash', 'roulette', 'blackjack']) assert.equal(spieldesign(id, mit(stufe)), soll, `${id} Stufe ${stufe}`);
+  for (const stufe of [0, 12, 60, 99]) assert.equal(spieldesign('automaten', mit(stufe)), generation('automaten', mit(stufe)));
 });
 
 test('Generationen: jede hat einen Namen, ab der dritten fällt sie mit der Verdopplung zusammen', () => {

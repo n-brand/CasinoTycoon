@@ -6,7 +6,7 @@ import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { VERBESSERUNGSBILD, gastBild } from './symbole.js';
-import { naechstesNeues } from './aussehen.js';
+import { naechstesNeues, spieldesign } from './aussehen.js';
 import { zahl, geld, kosten, prozent, dauer, faktorText, datum } from './zahlen.js';
 
 export { geld } from './zahlen.js';
@@ -38,6 +38,8 @@ const CHEAT_BETRAEGE = [1e6, 1e9, 1e12, 1e18, 1e24];
 const MENGEN = [[1, '1'], [10, '10'], [Infinity, 'Max.']];
 const KAEUFE = ['einheit', 'vergroessern', ...sp.STUFEN];
 const SPIELNAME = { automat: 'Spielautomat', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker' };
+// Was oben auf dem Gerät steht, je Ausführung wie im Raum. Tische tragen immer den Namen des Spiels.
+const GERAETESCHILD = { automat: ['Automat', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'] };
 const SPIELHINWEIS = {
   automat: 'Der Hausvorteil ändert die Chancen, die Gewinne bleiben gleich.',
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
@@ -657,11 +659,14 @@ function statistikZeichnen(s) {
 function spielenZeichnen(s) {
   const i = s.offen.betrag ? s.offen.zimmer : s.aktuell; // eine laufende Runde bleibt, auch wenn man das Zimmer wechselt
   if (!sp.selbstMoeglich(i)) return fensterSchliessen(false);
+  const design = spieldesign(ZIMMER[i].id, s.zimmer[i].stufen), art = ZIMMER[i].spiel;
+  Object.assign($('fenster-spielen').dataset, { design, spiel: art }); // geraete.css
+  setzen($('kastenschild'), GERAETESCHILD[art]?.[design] ?? SPIELNAME[art]);
   if (spielZimmer !== i || !spiel) {
     spielZimmer = i;
     spiel = spielBauen(ZIMMER[i].spiel, {
       feld: $('spielfeld'), knoepfe: $('spielknoepfe'), ergebnis: $('ergebnis'),
-      einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.eigeneRunde(r),
+      einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.eigeneRunde(r), design: () => Number($('fenster-spielen').dataset.design),
     });
     setzen($('spielTitel'), `Selbst spielen: ${SPIELNAME[ZIMMER[i].spiel]}`);
     setzen($('spielHinweis'), SPIELHINWEIS[ZIMMER[i].spiel]);

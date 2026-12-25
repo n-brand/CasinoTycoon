@@ -11,6 +11,7 @@
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="geraete.css">
 </head>
 <body>
   <!-- Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein Fenster, die Seite selbst scrollt nie. -->
@@ -139,7 +140,8 @@
   <section class="fenster" id="fenster-spielen" role="dialog" aria-labelledby="spielTitel" tabindex="-1" hidden>
     <header><h2 id="spielTitel"></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
     <div class="spielspalten">
-      <div>
+      <div class="spielkasten">
+        <div class="kastenschild" id="kastenschild" aria-hidden="true"></div>
         <div id="spielfeld"></div>
         <p class="ergebnis" id="ergebnis" aria-live="polite"></p>
         <div class="einsatzfeld" role="group" aria-label="Dein Einsatz">
@@ -149,6 +151,7 @@
         </div>
         <div class="einsaetze" id="einsaetze" role="group" aria-label="Anteil der Kasse"></div>
         <div class="spielknoepfe" id="spielknoepfe"></div>
+        <div class="kastenfuss" aria-hidden="true"></div>
       </div>
       <div>
         <div class="stimmung"><span>Stimmung: Einsätze aller Gäste</span><div class="balken" id="stimmungBalken"><i></i></div><b id="stimmungText"></b></div>
