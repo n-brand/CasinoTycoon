@@ -1,6 +1,6 @@
 # Ausbau sichtbar machen
 
-Stand 24.12.2026, gegengelesen, Entwurf zur Freigabe. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
+Freigegeben von Nicolas am 25.12.2026, Teil 1 (Automaten und Crash) ist gebaut. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
 
 ## Worum es geht
 
@@ -48,8 +48,10 @@ Schäbig, Klassisch, Lichter, Neon, Gold, Diamant. Jeder Raum hat seine eigene A
 | Poker | Küchentisch | Filz mit Holzrand | Lederrand, tiefe Lampe | Leuchtbahn rundum | Gold, Pokale | Tisch aus Eis |
 | Bar | Brett auf Bierkisten | Holztheke | beleuchtete Flaschenwand | Neontheke, DJ-Pult | goldene Theke, Marmor | Eisbar mit Aquarium |
 | Toiletten | Plumpsklo hinter Brettern | Kabinen wie heute | Fliesen, Spiegellicht | Neonklo | goldenes Klo | Diamantklo, Kronleuchter |
+| Waschbecken | Blechtrog mit Rost, Hahn tropft, Spiegelscherbe | weisses Becken mit Spiegel wie heute | geflieste Waschtische, Spiegel mit Lichtrand | Glasbecken, das leuchtet, Neonspiegel | Marmor, goldenes Becken, Schwanenhahn | Becken aus Kristall, funkelndes Wasser |
 | Eingang | Brett über der Tür, bröckelnder Putz | Schild mit Lampen, saubere Ziegel | Lauflicht | Neonfassade | goldene Säulen, Brunnen | Kristall, Lichtstrahl in den Himmel |
 
+- Waschbecken (Wunsch vom 25.12.2026) stehen in den Toiletten und wechseln zusammen mit den Kabinen über „Ausstattung“.
 - Toiletten: Ist eine Kabine frei, steht ihre Tür offen, sonst sähe man das Klo nie. Besetzt geht sie zu.
 - Der eigene Automat „für dich“ macht dieselben Generationen mit und fällt durch ein beleuchtetes Podest auf, nicht mehr durch die goldene Farbe.
 - Croupiers und Barkeeper stehen wie heute von Anfang an am Tisch. Ihre Kleidung richtet sich nach „Personal“.
@@ -61,7 +63,7 @@ Wann welche Generation kommt:
 |---|---|---|---|
 | Automaten, Crash, Blackjack, Roulette, Poker | Höhere Einsätze | 0, 10, 25, 50, 75, 100 | ab 25 fällt es mit „doppelter Einsatz“ zusammen. In der Simulation bei den Automaten nach 14–29, 17–36, 22–48, 27–57 und 40–72 Minuten |
 | Bar | Bessere Getränke | 0, 2, 6, 15, 30, 60 | die Bar wird langsamer ausgebaut |
-| Toiletten | Ausstattung | 0, 1, 3, 6, 10, 15 | geht nur bis 15 |
+| Toiletten, Waschbecken | Ausstattung | 0, 1, 3, 6, 10, 15 | geht nur bis 15 |
 | Eingang | Grösse | 1 bis 6 | Türen, Glas und Drehtüren behalten Form und Platz. Neu sind Fassade, Schild, Drumherum und das Metall der Rahmen: am Anfang stumpfes Blech, ab Grösse 3 Gold. Der VIP-Eingang bleibt |
 
 ## Sechs Stile für Wände, Boden und Licht
@@ -85,7 +87,9 @@ Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 
 | Gratis-Getränke | – | 1 Getränkewagen | 3 Becher an jedem Platz | 6 Sektkübel | 10 Kellner läuft mit Tablett | 15 Champagner-Pyramide |
 | Snacks (Bar) | – | 1 Snackschalen | 3 Brezelständer | 6 Popcornmaschine | 10 Vitrine | 15 Schokoladenbrunnen |
 | Personal, Barkeeper | – | 1 Aushilfe im T-Shirt | 3 Weste und Fliege | 6 Aufsichtspult | 9 Wachmann, Kamerakuppeln | 12 Direktor im Smoking |
-| Reinigung (Toiletten) | Pfützen, Papier am Boden | 1 Putzwagen | 3 Putzkraft wischt | 6 Blumen, Duft | 9 warme Handtücher | 12 WC-Butler im Frack |
+| Service (Toiletten, früher „Reinigung“) | – | 1 Seife, Duft | 3 Blumen | 6 warme Handtücher | 9 Schuhputzer | 12 WC-Butler im Frack |
+
+Dreck, Putzwagen und Putzkraft gehören nicht mehr zum Ausbau, sie gibt es in jedem Zimmer: `docs/dreck-und-putzkraft.md`.
 
 VIP-Betreuung und Security am Eingang bleiben wie heute. Was es an Deko schon gibt (Wandleuchten, Bilder, Kronleuchter, Zierleiste, Lauflicht, Wagen, Sekt, Popcorn), geht in diesen Tabellen auf, die alten Schwellen fallen weg. Wie viele Leute vom Personal dastehen, bleibt wie heute.
 
