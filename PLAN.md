@@ -4,9 +4,9 @@
 
 Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Automaten, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
-Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg, und man kann ihr folgen.
+Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg.
 
-Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
+Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung, ihm (und nur ihm) kann man folgen. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -30,7 +30,7 @@ Von Nicolas für später: Im Büro Strom und Miete aufführen. Neue Räume, Auto
 
 Von Nicolas gewünscht als Vorbild: RollerCoaster Tycoon (nur Mechaniken und Machart, keine Grafiken, Namen oder Texte daraus). Vorschläge, noch nicht entschieden:
 
-- Beim Folgen auch Gedanken und Bedürfnisse zeigen (Durst, Harndrang, Geduld), nach denen die Person ihr nächstes Zimmer wählt
+- Gedanken und Bedürfnisse der Gäste (Durst, Harndrang, Geduld), nach denen sie ihr nächstes Zimmer wählen
 - Hausbewertung mit klaren Gründen
 - Automaten gehen kaputt, Techniker repariert, Putzkraft macht sauber
 - Ganzes Haus als eine Ansicht statt einzelner Zimmer

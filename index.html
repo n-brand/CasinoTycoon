@@ -24,7 +24,7 @@
   </header>
 
   <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div>
-    <div class="diauhr" id="diaUhr"><span class="bild" id="diaBild"></span><b id="diaWann"></b><small>Diamant-VIP</small></div></div>
+    <button class="diauhr" id="diaUhr" type="button" disabled><span class="bild" id="diaBild"></span><b id="diaWann"></b><small id="diaFolgen">Diamant-VIP</small></button></div>
 
   <div class="kopfknoepfe">
     <button id="meldungenKnopf" class="klein linie" type="button" aria-label="Meldungen" title="Meldungen" aria-expanded="false"><span class="zaehler" id="meldungenZahl" hidden></span></button>
@@ -51,12 +51,11 @@
     <!-- Nur solange das gezeigte Zimmer dreckig ist und niemand putzt -->
     <section class="schmutz" id="schmutz" aria-label="Dieses Zimmer ist dreckig" hidden><span class="bild" id="schmutzBild"></span><div><b id="schmutzStufe"></b><small id="schmutzFolge"></small></div><button id="schmutzKnopf" class="haupt" type="button"></button></section>
     <!-- Wem man folgt, erscheint nach einem Klick auf eine Person in der Halle -->
-    <section class="folgen" id="folgen" aria-label="Du folgst dieser Person" hidden>
+    <section class="folgen" id="folgen" aria-label="Du folgst dem Diamant-VIP" hidden>
       <span class="bild" id="folgenBild"></span>
-      <div><b id="folgenName"></b><span id="folgenWo"></span></div>
+      <div><b>Diamant-VIP</b><span id="folgenWo"></span></div>
       <button id="folgenZu" class="klein linie" type="button" aria-label="Nicht mehr folgen" title="Nicht mehr folgen"></button>
       <small id="folgenInfo"></small>
-      <label><input id="folgenMit" type="checkbox" checked> Zimmer mitwechseln</label>
       <button id="folgenHin" class="klein" type="button">Hingehen</button>
     </section>
   </div>

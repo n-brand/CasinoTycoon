@@ -109,10 +109,7 @@ anzeige.aufbauen({
     zeichnen();
     return gewinn;
   },
-  folgen(id) { // 0 = niemandem
-    stand.leute.folgt = id;
-    zeichnen();
-  },
+  folgen: diaFolgen,
   // Zum Testen: Er kommt so an wie sonst auch, man sieht ihm am Eingang zu.
   diaLosschicken() {
     if (!sp.diaRufen(stand)) return anzeige.melden('Es ist schon ein Diamant-VIP im Haus oder unterwegs.');
@@ -166,15 +163,21 @@ function offline(sekunden) {
 
 const hingehen = (i, knopf) => ({ knopf, klick() { if (i < stand.zimmer.length) stand.aktuell = i; zeichnen(); } });
 const zeigen = (i, knopf) => (stand.aktuell === i ? undefined : hingehen(i, knopf));
+// Dem Diamant-VIP folgen: Die Ansicht geht gleich zu ihm und dann mit ihm mit, bis er wieder abfährt.
+function diaFolgen(ja) {
+  if (sp.diaFolgen(stand, ja)) stand.aktuell = sp.diaOrt(stand).zimmer;
+  zeichnen();
+}
+const folgenKnopf = () => (stand.dia.folgt ? undefined : { knopf: 'Folgen', klick: () => diaFolgen(true) });
 function diaMelden() {
   ton('schulden');
-  anzeige.melden(`Ein Diamant-VIP ist unterwegs. In ${DIA.anfahrt} Sekunden fährt er am Eingang vor.`, zeigen(sp.nummer('eingang'), 'Zum Eingang'));
+  anzeige.melden(`Ein Diamant-VIP ist unterwegs. In ${DIA.anfahrt} Sekunden fährt er am Eingang vor.`, folgenKnopf());
 }
 function diaEreignis(e) {
   if (e.was === 'unterwegs') diaMelden();
   if (e.was === 'artikel') { ton('schulden'); anzeige.zeitungZeigen({ note: e.note, ...artikel({ ...stand.dia, nummer: stand.statistik.dias }) }); sichern(); }
-  if (e.was === 'spielt') anzeige.melden(`Der Diamant-VIP spielt jetzt: ${ZIMMER[e.zimmer].name}.`, zeigen(e.zimmer, 'Zuschauen'));
-  if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`, zeigen(sp.nummer('eingang'), 'Zum Eingang')); sichern(); }
+  if (e.was === 'spielt') anzeige.melden(`Der Diamant-VIP spielt jetzt: ${ZIMMER[e.zimmer].name}.`, folgenKnopf());
+  if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`, stand.dia.folgt ? undefined : zeigen(sp.nummer('eingang'), 'Zum Eingang')); sichern(); }
 }
 
 // In der Pause läuft kein Takt, kein 3D-Bild und kein Ton. Die Zeit der Pause zählt nicht, auch nicht als Abwesenheit.

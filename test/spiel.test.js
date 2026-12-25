@@ -251,6 +251,18 @@ test('Spielstand übersteht Speichern, kaputte Stände werden abgelehnt oder erg
   assert.equal(teil.zimmer[1].einheiten, 1);
 });
 
+test('Selbst spielen geht auch bei Blackjack: Einsatz liegt im Spiel, ein Gewinn kommt in die Kasse, und die Stimmung steigt', () => {
+  const s = sp.neuerSpielstand(), i = sp.nummer('blackjack');
+  s.kasse = 1e6;
+  while (s.zimmer.length <= i) sp.zimmerKaufen(s);
+  const vorher = s.kasse, e = sp.einsetzen(s, i, 5);
+  assert.ok(e.betrag > 0 && Math.abs(e.betrag - vorher * 0.05) < vorher * 0.001);
+  assert.equal(e.vorteil, s.zimmer[i].hausvorteil);
+  assert.equal(sp.einsetzen(s, i, 5), null, 'erst die laufende Runde zu Ende spielen');
+  const gewinn = sp.abrechnen(s, 2);
+  assert.ok(gewinn > 0 && s.kasse > vorher && s.stimmung > 0 && !s.offen.betrag);
+});
+
 test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => {
   const bar = sp.nummer('bar'), wc = sp.nummer('toiletten'), s = sp.neuerSpielstand();
   s.kasse = 1e12;
@@ -273,7 +285,7 @@ test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => 
     nah(sp.zufriedenheit(s) - alt, plus, 1e-12, id);
   }
   assert.equal(sp.kaufen(s, wc, 'einsatz'), false, 'bei Toiletten gibt es keinen Einsatz');
-  for (const id of ['bar', 'blackjack']) assert.equal(sp.einsetzen(s, sp.nummer(id), 1), null, `${id}: kein Selbstspielen`);
+  for (const id of ['bar', 'poker']) assert.equal(sp.einsetzen(s, sp.nummer(id), 1), null, `${id}: kein Selbstspielen`);
   assert.deepEqual(ZIMMER.filter((_, i) => sp.selbstMoeglich(i)).map((z) => z.id), ['automaten', 'blackjack', 'roulette', 'crash']);
   laufen(s, 5000, zufall(8));
   assert.ok(s.statistik.getraenke > 50 && s.statistik.trinkgeld > 0);
@@ -411,46 +423,20 @@ test('Besuch: durch den Eingang herein, in die Zimmer und durch den Eingang wied
   assert.ok([...zimmer.values()].filter((z) => z.size > 1).length > 50, 'viele besuchen mehrere Zimmer');
 });
 
-test('Besuch: wem man folgt, der macht einen normalen Rundgang und geht nie zweimal nacheinander ins gleiche Zimmer', () => {
-  const s = sp.neuerSpielstand(), rng = zufall(34), ein = sp.nummer('eingang'), wc = sp.nummer('toiletten');
+test('Besuch: Es sind immer genug Leute im Haus unterwegs, aber nie eine Menge, und selten geht jemand zweimal nacheinander ins gleiche Zimmer', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(34), ein = sp.nummer('eingang'), letztes = new Map();
   s.kasse = 1e30;
   while (sp.zimmerKaufen(s));
   s.zimmer.forEach((z, i) => { z.groesse = ZIMMER[i].plaetze.length - 1; z.einheiten = ZIMMER[i].plaetze.at(-1); });
-  let personen = 0, besuche = 0, toiletten = 0, doppelt = 0, gast = null, zimmer = -1;
-  for (let k = 0; k < 9000; k++) {
-    if (!sp.personFinden(s, s.leute.folgt)) {
-      const neu = s.zimmer[ein].gaeste.at(-1);
-      if (neu) { s.leute.folgt = neu.person.id; personen++; zimmer = -1; }
-    }
+  let besuche = 0, doppelt = 0, meiste = 0;
+  const gesehen = new Set();
+  for (let k = 0; k < 6000; k++) {
     sp.schritt(s, 0.1, rng);
-    const wo = sp.personFinden(s, s.leute.folgt);
-    if (!wo?.gast || wo.gast === gast || wo.zimmer === ein) continue;
-    besuche++;
-    if (wo.zimmer === zimmer) doppelt++;
-    if (wo.zimmer === wc) toiletten++;
-    ({ gast, zimmer } = wo);
+    meiste = Math.max(meiste, s.leute.unterwegs.length);
+    s.zimmer.forEach((z, i) => { if (i === ein) return; for (const g of z.gaeste) { const name = `${i}/${g.id}`; if (g.dia || gesehen.has(name)) continue; gesehen.add(name); besuche++; if (letztes.get(g.person.id) === i) doppelt++; letztes.set(g.person.id, i); } });
   }
-  assert.ok(personen > 3 && besuche / personen >= 3, `${besuche} Besuche von ${personen} Personen`);
-  assert.equal(doppelt, 0, 'zweimal nacheinander im gleichen Zimmer');
-  assert.ok(toiletten < besuche * 0.35, `${toiletten} von ${besuche} Besuchen auf der Toilette`);
-});
-test('Besuch: wem man folgt, der ist nie lange verschwunden, und am Geld ändert es nichts', () => {
-  const lauf = (folgen) => {
-    const s = sp.neuerSpielstand(), rng = zufall(33);
-    let weg = 0, laengste = 0;
-    laufen(s, 60, rng);
-    if (folgen) s.leute.folgt = s.zimmer[0].gaeste[0].person.id;
-    for (let k = 0; k < 3000; k++) {
-      sp.schritt(s, 0.1, rng);
-      if (!folgen) continue;
-      weg = s.leute.unterwegs.some((p) => p.id === s.leute.folgt) ? weg + 0.1 : 0;
-      laengste = Math.max(laengste, weg);
-    }
-    return { kasse: s.kasse, laengste };
-  };
-  const ohne = lauf(false), mit = lauf(true);
-  assert.equal(mit.kasse, ohne.kasse);
-  assert.ok(mit.laengste < 25, `${mit.laengste} s unterwegs`);
+  assert.ok(besuche > 500 && doppelt < besuche * 0.05, `${doppelt} von ${besuche} Besuchen gleich noch einmal`);
+  assert.ok(meiste < 120, `${meiste} unterwegs`);
 });
 
 test('Am Eingang sieht man die VIPs ankommen, gezählt werden sie nur in den Spielzimmern', () => {

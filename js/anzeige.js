@@ -5,7 +5,8 @@ import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VI
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
-import { VERBESSERUNGSBILD, gastBild } from './symbole.js';
+import { folgenBauen } from './folgen.js';
+import { VERBESSERUNGSBILD } from './symbole.js';
 import { naechstesNeues, spieldesign } from './aussehen.js';
 import { zahl, geld, kosten, prozent, dauer, faktorText, datum } from './zahlen.js';
 
@@ -202,9 +203,10 @@ export function aufbauen(aktionen, raumBauen) {
   $('schmutzKnopf').addEventListener('click', () => aktionen.putzkraft(stand.aktuell, true));
   $('putzen').lastElementChild.addEventListener('click', () => aktionen.putzkraft(verwaltet, !stand.zimmer[verwaltet].putzkraft));
   $('folgenZu').innerHTML = linie('kreuz');
-  $('folgenZu').addEventListener('click', () => aktionen.folgen(0));
-  $('folgenHin').addEventListener('click', () => { if (hin >= 0) aktionen.zimmer(hin); });
-  raum.beiKlick = (person) => { gefolgt = person; aktionen.folgen(person.id); };
+  bildSetzen($('folgenBild'), 'diamant');
+  $('folgenZu').addEventListener('click', () => aktionen.folgen(false));
+  for (const id of ['folgenHin', 'diaUhr']) $(id).addEventListener('click', () => aktionen.folgen(true));
+  raum.beiKlick = () => aktionen.folgen(true);
   raum.beiPutzen = () => aktionen.selbstPutzen(stand.aktuell);
   for (const [id, name] of [['raeumeKnopf', 'raeume'], ['erfolgeKnopf', 'erfolge'], ['meldungenKnopf', 'meldungen'], ['infoKnopf', 'info'], ['spielenKnopf', 'spielen']]) {
     $(id).addEventListener('click', () => fensterOeffnen(name, $(id)));
@@ -329,7 +331,10 @@ function kopfZeichnen(s) {
   if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Gute Bewertung in der Zeitung: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
   const { da, unbekannt, wann } = sp.diaNaechster(s);
   setzen($('diaWann'), da ? 'Ist da' : unbekannt ? 'Unbekannt' : wann < 60 ? 'Gleich' : `${Math.ceil(wann / 60)} min`);
-  $('diaUhr').title = da ? 'Der Diamant-VIP ist gerade hier' : unbekannt ? 'Wann der nächste Diamant-VIP kommt, weiss man erst, wenn die Zeitung über den letzten geschrieben hat' : `Der nächste Diamant-VIP kommt in ${dauer(wann)}`;
+  const folgbar = !!sp.diaOrt(s) && !s.dia.folgt; // solange er da ist, folgt man ihm mit einem Klick
+  $('diaUhr').disabled = !folgbar;
+  setzen($('diaFolgen'), folgbar ? 'Folgen' : 'Diamant-VIP');
+  $('diaUhr').title = folgbar ? 'Dem Diamant-VIP folgen' : da ? 'Der Diamant-VIP ist gerade hier' : unbekannt ? 'Wann der nächste Diamant-VIP kommt, weiss man erst, wenn die Zeitung über den letzten geschrieben hat' : `Der nächste Diamant-VIP kommt in ${dauer(wann)}`;
   const tag = String(sp.spieltag(s));
   setzen($('uhrzeit'), uhrText(s)); // in Zehnerschritten, damit die Uhr ruhig bleibt
   if ($('datum').dataset.tag !== tag) { $('datum').dataset.tag = tag; $('datum').innerHTML = `<span class="lang">${datum(Number(tag))} · </span>Tag ${tag}`; }
@@ -446,33 +451,21 @@ function raumwerteZeichnen(s, i) {
   });
 }
 
-// ---- Einer Person folgen: Sie behält Namen und Aussehen durch das ganze Haus. ----
-const NAMEN = ['Alex', 'Robin', 'Kim', 'Sascha', 'Noa', 'Mika', 'Charlie', 'Toni', 'Jona', 'Luca', 'Sam', 'Eli', 'Dominique', 'Andrea', 'Jamie', 'Kaya', 'Lou', 'Billie', 'Quinn'];
-const nameVon = ({ id }) => `${NAMEN[id % NAMEN.length]} ${String.fromCharCode(65 + (id * 7) % 26)}.`;
-const taetigkeit = (i, wartet) => ({
-    eingang: 'kommt gerade an', toiletten: wartet ? 'wartet vor der Toilette' : 'ist auf der Toilette', bar: wartet ? 'wartet an der Bar' : 'trinkt etwas an der Bar',
-  })[ZIMMER[i].id] ?? (wartet ? `wartet auf einen Platz: ${ZIMMER[i].name}` : `spielt: ${ZIMMER[i].name}`);
-let gefolgt = null, hin = -1; // Person und das Zimmer, in dem sie laut Spielstand ist
-let letzterOrt = null, wechsel = false, wegSeit = null; // wechsel: Sie ist weitergegangen, die Ansicht noch nicht
-// Das Spiel ist oft schneller als die Figuren. Gewechselt wird darum erst, wenn sie aus dem Bild gegangen ist, und nie, solange ein Fenster offen ist.
+// ---- Dem Diamant-VIP folgen: Die Ansicht geht mit ihm mit, vom Vorfahren bis zur Abfahrt (folgen.js). ----
+const ansichtFolgt = folgenBauen();
+const diaTaetigkeit = (s, { was, zimmer, gast }) => {
+  if (was === 'kommt') return s.dia.zeit < DIA.anfahrt ? 'fährt gleich vor' : 'geht ins Casino';
+  if (was === 'geht') return 'wird abgeholt';
+  return `${gast.platz < 0 ? 'wartet auf einen Platz' : s.zeit - gast.seit < 10 ? 'geht zu' : 'spielt'}: ${ZIMMER[zimmer].name}`;
+};
 function folgenZeichnen(s) {
-  const { folgt } = s.leute;
-  $('folgen').hidden = !folgt || gefolgt?.id !== folgt;
-  if ($('folgen').hidden) { letzterOrt = wegSeit = null; return; }
-  const wo = sp.personFinden(s, folgt), i = wo ? wo.zimmer : -2, eingang = sp.nummer('eingang'), imBild = raum.personImBild(folgt); // -1 = zwischen zwei Zimmern, -2 = auf dem Heimweg
-  if (wo) gefolgt = wo.person;
-  hin = i === -2 ? eingang : i; // hinaus geht es durch den Eingang
-  htmlSetzen($('folgenBild'), gastBild(gefolgt.id, gefolgt.vip));
-  setzen($('folgenName'), nameVon(gefolgt) + (gefolgt.vip ? ' (VIP)' : ''));
-  setzen($('folgenWo'), i === -2 ? (imBild || s.aktuell !== eingang ? 'geht nach Hause' : 'ist nach Hause gegangen')
-    : imBild && i !== s.aktuell ? (s.aktuell === eingang ? 'geht hinein' : 'geht hinaus') : i === -1 ? 'geht durchs Haus' : taetigkeit(i, wo.gast.platz < 0));
-  const bilanz = gefolgt.bilanz + (wo?.gast?.bilanz ?? 0), besucht = gefolgt.besuche + (i >= 0 && i !== eingang ? 1 : 0);
-  setzen($('folgenInfo'), `${dauer(Math.floor((wo ? s.zeit : gefolgt.ab) - gefolgt.seit))} da · ${besucht} Zimmer · ${geld(Math.abs(bilanz))} ${bilanz < 0 ? 'im Minus' : bilanz > 0 ? 'im Plus' : 'ausgegeben'}`);
-  $('folgenHin').hidden = hin < 0 || hin === s.aktuell || imBild;
-  if (letzterOrt !== i) { letzterOrt = i; wechsel = true; }
-  if (hin === s.aktuell) wechsel = false;
-  if (wechsel && hin >= 0 && !imBild && !offen && $('folgenMit').checked) { wechsel = false; setTimeout(() => aktion.zimmer(hin), 0); }
-  if (i !== -2 || imBild) wegSeit = null; else if (Date.now() - (wegSeit ??= Date.now()) > 12_000) setTimeout(() => aktion.folgen(0), 0); // Besuch zu Ende
+  const wo = s.dia.folgt ? sp.diaOrt(s) : null, imBild = raum.diaImBild(), ziel = ansichtFolgt({ zimmer: wo?.zimmer ?? null, aktuell: s.aktuell, imBild, gesperrt: !!offen, zeit: s.zeit });
+  $('folgen').hidden = !wo;
+  if (!wo) return;
+  setzen($('folgenWo'), diaTaetigkeit(s, wo));
+  setzen($('folgenInfo'), wo.gast?.gebracht ? `Hat dir bisher ${geld(wo.gast.gebracht)} gebracht` : `Setzt ${sp.vipFaktor(s) * DIA.mal}-mal so viel wie andere Gäste`);
+  $('folgenHin').hidden = wo.zimmer === s.aktuell || imBild;
+  if (ziel !== null) setTimeout(() => aktion.zimmer(ziel), 0);
 }
 
 // ---- Fenster: Räume, Büro und Ausbauen ----

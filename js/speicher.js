@@ -57,8 +57,8 @@ export function lesen(text) {
       z.dreck = Math.min(DRECK.hoechstens, z.dreck);
       return z;
     });
-    stand.leute.folgt = 0; // Gäste werden nicht gespeichert, nach dem Laden kommen neue
     const { dia } = stand;
+    dia.folgt = false; // nach dem Laden schaut man erst einmal nur dieses Zimmer an
     if (!dia.zeit && !dia.raus && !dia.kommt) dia.kommt = DIA.alle; // der Diamant-VIP spielte gerade, der nächste kommt nach Plan
     if (!alt.tag) stand.tag.ab = stand.zeit; // vor der Tagesbilanz gespeichert: der angefangene Tag zählt nicht als ganzer
     stand.raten = ganz(stand.raten, RATEN.length);

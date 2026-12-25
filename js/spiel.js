@@ -42,9 +42,9 @@ export function neuerSpielstand() {
     stimmung: 0,
     offen: { betrag: 0, zimmer: 0, vorteil: 0 }, // eigener Einsatz einer laufenden Runde
     // Diamant-VIP. zeit und raus: Sekunden, seit er unterwegs ist oder wieder abgeholt wird, 0 = gerade nicht. kommt: Sekunden bis zum nächsten, 0 = gerade da.
-    // artikel: Sekunden, bis die Zeitung schreibt, 0 = nichts offen. bonus: restliche Sekunden mit mehr Gästen. Der Rest ist sein letzter Besuch, note in Prozent, null = noch keiner.
-    dia: { zeit: 0, raus: 0, kommt: DIA.alle, artikel: 0, bonus: 0, note: null, vorteil: 0, dreck: 0, zufrieden: 0, gewonnen: 0, verloren: 0 },
-    leute: { naechste: 1, unterwegs: [], folgt: 0 }, // Personen zwischen zwei Zimmern, und wem man gerade folgt (Nummer, 0 = niemand)
+    // artikel: Sekunden, bis die Zeitung schreibt, 0 = nichts offen. bonus: restliche Sekunden mit mehr Gästen. Der Rest ist sein letzter Besuch, note in Prozent, null = noch keiner. folgt: Die Ansicht geht mit ihm mit, bis er wieder weg ist.
+    dia: { folgt: false, zeit: 0, raus: 0, kommt: DIA.alle, artikel: 0, bonus: 0, note: null, vorteil: 0, dreck: 0, zufrieden: 0, gewonnen: 0, verloren: 0 },
+    leute: { naechste: 1, unterwegs: [] }, // Personen zwischen zwei Zimmern
     tag: { ab: 0, gaeste: 0, ausgegeben: 0, gestern: keinGestern() }, // laufender Spieltag, gezählt ab dieser Spielzeit
     erfolge: Object.fromEntries(ERFOLGE.map((e) => [e.id, 0])), // Spieltag, an dem er erreicht wurde, 0 = noch nicht
     statistik: {
@@ -336,10 +336,9 @@ export function offeneRundeErstatten(s) {
 // ---- Besuche: Jeder Gast ist eine Person. Sie kommt durch den Eingang, geht von Zimmer zu Zimmer und durch den Eingang wieder hinaus. ----
 // Wann in einem Zimmer jemand kommt, bestimmt weiterhin nur das Zimmer. Hier wird bloss entschieden, wer es ist, am Geld ändert das nichts.
 const neuePerson = (s, vip) => ({ id: s.leute.naechste++, vip, seit: s.zeit, ab: s.zeit, besuche: 0, letztes: -1, bilanz: 0 });
-// Wem man folgt, der kommt in den Zimmern gleich dran, damit man nicht lange wartet, aber nie zweimal nacheinander im gleichen.
-function personHolen(s, i, vip) { // vip undefined = egal. Vorne stehen die, die am längsten unterwegs sind
-  const { unterwegs, folgt } = s.leute, frei = unterwegs.filter((p) => (vip === undefined || p.vip === vip) && s.zeit - p.ab >= GAESTE.weg);
-  const woanders = frei.filter((x) => x.letztes !== i), p = (ZIMMER[i].art !== 'service' && woanders.find((x) => x.id === folgt)) || (woanders[0] ?? frei.find((x) => x.id !== folgt));
+// Möglichst jemand, der gerade nicht aus demselben Zimmer kommt. Vorne stehen die, die am längsten unterwegs sind.
+function personHolen(s, i, vip) { // vip undefined = egal
+  const { unterwegs } = s.leute, frei = unterwegs.filter((p) => (vip === undefined || p.vip === vip) && s.zeit - p.ab >= GAESTE.weg), p = frei.find((x) => x.letztes !== i) ?? frei[0];
   if (!p) return neuePerson(s, vip ?? false); // war schon da, bevor man hingeschaut hat
   unterwegs.splice(unterwegs.indexOf(p), 1);
   return p;
@@ -348,27 +347,29 @@ function personWeiter(s, i, { person, bilanz }) {
   if (!person || person.dia) return;
   s.leute.unterwegs.push(Object.assign(person, { ab: s.zeit, letztes: i, besuche: person.besuche + (i === EINGANG ? 0 : 1), bilanz: person.bilanz + bilanz }));
 }
-// Es bleiben nur so viele unterwegs, dass die Zimmer jemanden finden. Wer am meisten gesehen hat, geht zuerst, wem man folgt aber erst nach einem ganzen Rundgang.
+// Es bleiben nur so viele unterwegs, dass die Zimmer jemanden finden. Wer am meisten gesehen hat, geht zuerst.
 function heimgehen(s, ereignisse) {
-  const { unterwegs, folgt } = s.leute, genug = 2 + GAESTE.reserve * s.zimmer.reduce((n, _, i) => n + (i === EINGANG ? 0 : gaesteProSekunde(s, i)), 0);
+  const { unterwegs } = s.leute, genug = 2 + GAESTE.reserve * s.zimmer.reduce((n, _, i) => n + (i === EINGANG ? 0 : gaesteProSekunde(s, i)), 0);
   while (unterwegs.length > genug) {
-    const person = unterwegs.reduce((a, b) => (b.besuche > (a?.besuche ?? 0) && (b.id !== folgt || b.besuche >= GAESTE.rundgang) ? b : a), null);
+    const person = unterwegs.reduce((a, b) => (b.besuche > (a?.besuche ?? 0) ? b : a), null);
     if (!person) return;
     unterwegs.splice(unterwegs.indexOf(person), 1);
     ereignisse.push({ art: 'raus', person });
   }
-}
-// Wo jemand gerade ist: { person, zimmer, gast }, zimmer -1 = unterwegs. null = nicht mehr im Haus
-export function personFinden(s, id) {
-  for (const [zimmer, z] of s.zimmer.entries()) { const gast = z.gaeste.find((g) => g.person?.id === id); if (gast) return { person: gast.person, zimmer, gast }; }
-  const person = s.leute.unterwegs.find((p) => p.id === id);
-  return person ? { person, zimmer: -1, gast: null } : null;
 }
 
 // ---- Diamant-VIP: Er kommt nach Plan. Erst fährt seine Limousine vor, dann geht er hinein und spielt dort, wo die Einsätze am höchsten sind. ----
 // Ist er wieder weg, schreibt etwas später die Zeitung, wie es ihm gefallen hat. Eine gute Bewertung bringt mehr Gäste und den nächsten Besuch früher.
 export const diaDa = (s) => s.zimmer.flatMap((z) => z.gaeste).find((g) => g.dia) ?? null;
 const diaImHaus = (s) => s.dia.zeit > 0 || s.dia.raus > 0 || !!diaDa(s);
+// Wo er gerade ist: { was: 'kommt', 'spielt' oder 'geht', zimmer, gast (nur solange er spielt) }, null = nicht da
+export function diaOrt(s) {
+  if (s.dia.zeit > 0) return { was: 'kommt', zimmer: EINGANG, gast: null };
+  const zimmer = s.zimmer.findIndex((z) => z.gaeste.some((g) => g.dia));
+  if (zimmer >= 0) return { was: 'spielt', zimmer, gast: diaDa(s) };
+  return s.dia.raus > 0 ? { was: 'geht', zimmer: EINGANG, gast: null } : null;
+}
+export const diaFolgen = (s, ja) => (s.dia.folgt = ja && !!diaOrt(s)); // nur solange er da ist
 export function diaRufen(s) {
   if (diaImHaus(s)) return false; // immer nur einer
   s.dia.zeit = 1e-6;
@@ -395,7 +396,7 @@ function diaSchritt(s, dt, ereignisse) {
   }
   if (dia.kommt > 0 && !diaImHaus(s) && !(dia.kommt -= Math.min(dt, dia.kommt)) && diaRufen(s)) ereignisse.push({ art: 'dia', was: 'unterwegs' });
   if (dia.raus > 0 && (dia.raus += dt) >= DIA.hinaus) {
-    Object.assign(dia, { raus: 0, artikel: DIA.artikel, kommt: DIA.alle - diaFrueher(dia.note) });
+    Object.assign(dia, { raus: 0, folgt: false, artikel: DIA.artikel, kommt: DIA.alle - diaFrueher(dia.note) });
     ereignisse.push({ art: 'dia', was: 'weg' });
   }
   const vorher = s.dia.zeit, spielt = DIA.anfahrt + DIA.hinein;
@@ -405,7 +406,7 @@ function diaSchritt(s, dt, ereignisse) {
   if (s.dia.zeit < spielt) return;
   const zimmer = s.zimmer.reduce((best, _, i) => (istSpiel(i) && einsatz(s, i) > einsatz(s, best) ? i : best), 0), z = s.zimmer[zimmer];
   s.dia.zeit = 0;
-  z.gaeste.unshift({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip: true, dia: true, gebracht: 0, runden: 0, vorteile: 0, person: { id: 0, vip: true, dia: true } }); // vorne in der Schlange
+  z.gaeste.unshift({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip: true, dia: true, gebracht: 0, runden: 0, vorteile: 0, seit: s.zeit, person: { id: 0, vip: true, dia: true } }); // vorne in der Schlange
   s.statistik.dias += 1;
   s.statistik.besucher += 1;
   s.tag.gaeste += 1;

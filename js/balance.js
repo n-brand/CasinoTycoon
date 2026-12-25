@@ -85,8 +85,7 @@ export const HAUSVORTEIL = {
 export const TAG = { sekunden: 600 };
 
 // weg: So viele Sekunden braucht jemand mindestens von einem Zimmer zum nächsten. reserve: für so viele Sekunden bleiben Leute im Haus unterwegs, erst wer darüber hinaus da ist, geht heim.
-// rundgang: So viele Zimmer besucht mindestens, wem man folgt.
-export const GAESTE = { proSekunde: 0.14, maxWartend: 5, geduld: 12, weg: 3, reserve: 25, rundgang: 4 };
+export const GAESTE = { proSekunde: 0.14, maxWartend: 5, geduld: 12, weg: 3, reserve: 25 };
 
 // einheit: Jeder weitere Automat oder Tisch kostet so viel mal mehr als der vorige.
 // Üblich sind 1.07 bis 1.15 je Stufe und rund 12 für eine ganz neue Einnahmequelle. Simulation: npm run simulation -- faktor

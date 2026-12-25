@@ -13,15 +13,13 @@ export function raum2dBauen(behaelter) {
   behaelter.innerHTML = '<div class="wand"><div class="schild"></div><div class="regal"></div><div class="team"></div></div><div class="boden"></div><div class="warteschlange"></div>';
   const [schild, regal, team, boden, schlange] = ['schild', 'regal', 'team', 'boden', 'warteschlange'].map((k) => behaelter.querySelector(`.${k}`));
   const plaetze = [];
-  let raum = -1, wartend = [];
-  schlange.addEventListener('click', (e) => { const g = wartend[[...schlange.children].indexOf(e.target.closest('svg'))]; if (g?.person && !g.dia) schnittstelle.beiKlick?.(g.person); });
+  let raum = -1;
 
   function platzAnlegen() {
     const el = document.createElement('div');
     el.className = 'platz';
     el.innerHTML = `<div class="geraet">${ZIMMER[raum].spiel === 'automat' ? '<div class="fensterchen"><i></i><i></i><i></i></div>' : '<div class="kurz"></div>'}</div><div class="gast"></div><span class="bilanz"></span>`;
     boden.append(el);
-    el.addEventListener('click', () => { if (platz.person) schnittstelle.beiKlick?.(platz.person); });
     const platz = { el, gast: el.querySelector('.gast'), bilanz: el.querySelector('.bilanz'), bilder: [...el.querySelectorAll('i')], kurz: el.querySelector('.kurz'), gastId: null };
     platz.bilder.forEach((b) => { b.innerHTML = WALZENBILD[SYMBOLE[Math.floor(Math.random() * SYMBOLE.length)].id]; });
     plaetze.push(platz);
@@ -33,7 +31,7 @@ export function raum2dBauen(behaelter) {
     eigeneRunde() {},
     anhalten() {},
     platzMachen() {}, // macht hier das Stylesheet
-    personImBild: () => false, // hier läuft niemand hinaus
+    diaImBild: () => false, // hier läuft niemand hinaus
     zeichnen(s) {
       const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);
       if (raum !== s.aktuell) {
@@ -47,7 +45,6 @@ export function raum2dBauen(behaelter) {
       const amPlatz = new Map(z.gaeste.filter((g) => g.platz >= 0).map((g) => [g.platz, g]));
       plaetze.forEach((p, i) => {
         const g = amPlatz.get(i);
-        p.person = g?.dia ? null : g?.person;
         if (p.gastId !== (g?.id ?? null)) {
           p.gastId = g?.id ?? null;
           p.gast.innerHTML = g ? aussehen(g) : '';
@@ -56,8 +53,7 @@ export function raum2dBauen(behaelter) {
         setzen(p.bilanz, g && ZIMMER[raum].art === 'service' ? 'besetzt' : g ? `${g.vip ? 'VIP ' : ''}${g.bilanz > 0 ? '+' : ''}${zahl(g.bilanz)}` : 'frei');
         p.bilanz.classList.toggle('plus', !!g && g.bilanz > 0);
       });
-      wartend = z.gaeste.filter((g) => g.platz < 0);
-      const ids = wartend.map((g) => g.id).join();
+      const wartend = z.gaeste.filter((g) => g.platz < 0), ids = wartend.map((g) => g.id).join();
       if (schlange.dataset.ids !== ids) {
         schlange.dataset.ids = ids;
         schlange.innerHTML = wartend.map(aussehen).join('');

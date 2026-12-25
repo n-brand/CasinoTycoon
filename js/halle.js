@@ -33,6 +33,7 @@ const PUTZKNOEPFE = { hoechstens: 4, abstand: 1.3 }; // so viele schweben gleich
 const FEIN = 1.75, GROB = 0.7; // Bildpunkte je CSS-Pixel, höchstens und mindestens. Dazwischen richtet es sich nach der Grafikkarte (schaerfe.js).
 const KUERZESTES = 9; // Millisekunden je Bild: An 120- und 144-Hertz-Bildschirmen genügt jedes zweite, das spart die halbe Arbeit
 const STIMMUNG = { himmel: [0xfff1d8, 0x4a2a22, 1.7], sonne: [0xffe2b4, 1.9], hintergrund: 0x141d33 }; // Licht draussen am Eingang, drinnen bestimmt es der Stil des Zimmers
+const EBEN = 12; // So viele Sekunden nach seiner Ankunft im Zimmer sieht man den Diamant-VIP noch hereinkommen
 const EINZUG = 1.1; // Sekunden, in denen die neuen Wände aus dem Boden wachsen, wenn man vergrössert
 const SCHILDLICHT = [3, 9, 12, 15, 18, 20]; // so hell strahlt das Schild, je mehr Werbung dazukam
 
@@ -351,8 +352,6 @@ export function halleBauen(behaelter) {
     empfang = null;
     buesche = null;
     if (spiel === 'eingang') { // von aussen: Gäste kommen auf dem Gehweg von rechts
-      if (heimweg?.id === verfolgt) drinnen.push(heimweg);
-      heimweg = null;
       const vorne = -D / 2 + GEHWEG;
       tuer.set(W / 2 + 3.5, 0, vorne - 1.1);
       treffpunkt.set(W / 2 - 0.5, 0, vorne - 1.1);
@@ -476,19 +475,19 @@ export function halleBauen(behaelter) {
       let f = figuren.get(gast.id);
       if (f?.geht) { f.geht = false; f.platz = f.tuergang = null; } // nach dem Zurücksetzen beginnen die Nummern neu
       const p = gast.platz < 0 ? null : sitzFinden(gast), dreht = p?.sitz.tuer?.art === 'dreh';
-      if (!f && plan.spiel === 'eingang' && gast.person?.id !== verfolgt && (figuren.size >= ANDRANG || (dreht && !reihenplatz(p.sitz.tuer)))) continue;
+      if (!f && plan.spiel === 'eingang' && (figuren.size >= ANDRANG || (dreht && !reihenplatz(p.sitz.tuer)))) continue;
       if (!f) {
         const auto = plan.spiel === 'parkplatz', g = auto ? autoHolen(gast.id) : gast.dia ? diaBauen() : (gast.person?.vip ?? gast.vip ? vipBauen : gastBauen)(gast.person?.id ?? gast.id);
         g.position.copy(tuer);
         if (plan.spiel === 'eingang') g.position.z -= (gast.id % 3) * 0.7;
-        f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, person: gast.dia ? null : gast.person };
+        f = { g, gelenke: auto ? null : gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, dia: !!gast.dia };
         figuren.set(gast.id, f);
         szene.add(g);
         if (gast.dia) for (const n of [0, 1, 2, 3]) begleiterBauen(f, n); // dieselben vier Leibwächter wie am Eingang
       }
       if (f.platz !== platz) {
         const neu = f.platz === null, reihe = dreht && reihenplatz(p.sitz.tuer);
-        if (dreht && !reihe && f.person?.id !== verfolgt) { // die Schlange ist voll, da dreht er wieder um
+        if (dreht && !reihe) { // die Schlange ist voll, da dreht er wieder um
           figuren.delete(gast.id);
           figuren.set(`weg${rausNr++}`, Object.assign(f, { geht: true, sitz: null, automat: null }));
           figurSchicken(f, treffpunkt, tuer);
@@ -501,8 +500,8 @@ export function halleBauen(behaelter) {
         const ziel = p ? f.sitz.ort : plan.spiel === 'parkplatz' ? new THREE.Vector3(plan.breite / 2 - 5 - warteplatz * 2.3, 0, plan.tiefe / 2 - 0.9)
           : new THREE.Vector3((plan.vip ? plan.tor.breite / 2 + 1.9 : plan.breite / 2 - (plan.spiel === 'eingang' ? 0.5 : 3.6)) - warteplatz * 0.85, 0, plan.spiel === 'eingang' ? -plan.tiefe / 2 + GEHWEG - 0.7 : plan.tiefe / 2 - 0.35); // mit VIP-Eingang links von dessen Teppich
         f.blick = p ? p.sitz.blick : 0;
-        // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie. Wem man folgt, der kommt durch die Tür herein.
-        if (nachbau && !(f.person && f.person.id === mitgegangen)) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [new THREE.Vector3(treffpunkt.x, 0, treffpunkt.z + f.g.position.z - tuer.z)] : []), ...gangWeg(p?.sitz), ziel);
+        // Nach einem Umbau stehen die Gäste gleich an ihrem Platz, sonst laufen sie. Ist der Diamant-VIP eben erst angekommen, sieht man ihn durch die Tür kommen.
+        if (nachbau && !(gast.dia && s.zeit - gast.seit < EBEN)) { f.g.position.copy(ziel); f.g.rotation.y = f.blick; } else figurSchicken(f, ...(neu ? [new THREE.Vector3(treffpunkt.x, 0, treffpunkt.z + f.g.position.z - tuer.z)] : []), ...gangWeg(p?.sitz), ziel);
       }
       if (gast.platz < 0) warteplatz++;
     }
@@ -688,7 +687,7 @@ export function halleBauen(behaelter) {
   // ---- Ankunft des Diamant-VIPs: Limousine fährt vor, Leibwächter und VIP steigen aus und gehen hinein, sie fährt wieder ab. ----
   // Zeiten in Sekunden seit dem Ruf. Läuft nach dia.zeit aus dem Spielstand, darum kann man auch mitten drin dazukommen.
   const ZEIT = { vor: DIA.anfahrt, haelt: DIA.anfahrt + 2.8, raus: DIA.anfahrt + 3.5, losgehen: DIA.anfahrt + 5, abfahrt: DIA.anfahrt + 7.5, leer: DIA.anfahrt + 11 };
-  const ABHOLEN = { vor: 0.6, haelt: 3.4, raus: 2.4, abfahrt: DIA.hinaus - 4.2, leer: DIA.hinaus - 0.7 }; // dasselbe rückwärts, Sekunden seit dia.raus
+  const ABHOLEN = { vor: 0.6, haelt: 3.4, raus: 8.5, abfahrt: DIA.hinaus - 4.2, leer: DIA.hinaus - 0.7 }; // dasselbe rückwärts, Sekunden seit dia.raus. So lange braucht er aus seinem Zimmer bis zur Tür.
   const GRUPPE = 1.75; // Meter pro Sekunde, alle fünf gleich schnell
   const glatt = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
   // weit: Meter bis zum Halteplatz x, positiv = noch rechts davon. Gefahren wird auf der zweiten Spur, zum Halten schert das Auto an den Strassenrand ein.
@@ -705,7 +704,7 @@ export function halleBauen(behaelter) {
   }
   function aussteigen(a) {
     for (const [nr, [n, dx, spaet]] of [[0, -1.25, 0], [1, 1.65, 0], ['dia', 0.2, 0.55], [2, -0.65, 1.05], [3, 1.05, 1.05]].entries()) {
-      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: true, tuergang: 'bereit', tempo: GRUPPE, blick: Math.PI * (dia ? 0 : 1), sitz: { tuer: a.tuer } };
+      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, dia, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: true, tuergang: 'bereit', tempo: GRUPPE, blick: Math.PI * (dia ? 0 : 1), sitz: { tuer: a.tuer } };
       g.position.set(a.x + dx, 0, a.rand - 1.55 - (dia ? 0.25 : 0));
       g.rotation.y = f.blick;
       figuren.set(dia ? 'dia' : `leib${n}`, f);
@@ -716,7 +715,7 @@ export function halleBauen(behaelter) {
   function abholen(a) { // aus dem Haus zum Wagen, dort steigen alle ein
     const z = plan.stellplaetze[0][1], p = (x, zz) => new THREE.Vector3(x, 0, zz);
     for (const [nr, [n, neben, spaet, dx]] of [[0, -0.42, 0, -1.25], [1, 0.42, 0, 1.65], ['dia', 0, 0.7, 0.2], [2, -0.42, 1.4, -0.65], [3, 0.42, 1.4, 1.05]].entries()) {
-      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, tempo: GRUPPE };
+      const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, dia, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, tempo: GRUPPE };
       a.leute.push({ spaet: ABHOLEN.raus + spaet, los: false, raus() {
         const x = a.tuer.x + neben;
         figuren.set(dia ? 'dia' : `leib${n}`, f);
@@ -753,48 +752,16 @@ export function halleBauen(behaelter) {
     if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; }
   }
 
-  // ---- Wem man folgt: hellgrüner Ring und Pfeil, eine Farbe, die sonst nirgends vorkommt. Ein Klick auf eine Person wählt sie aus. ----
-  let verfolgt = 0, mitgegangen = 0, heimweg = null; // mitgegangen: hat eben vor unseren Augen das Zimmer verlassen. heimweg: kommt heraus, sobald man am Eingang ist
-  const marke = new THREE.Group(), ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.56, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xb6ff4d, toneMapped: false }));
-  const pfeil = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, sizeAttenuation: false, toneMapped: false, map: canvasTex(96, 96, (c) => { // überall gleich gross und auch hinter anderen zu sehen
-    c.lineJoin = 'round';
-    c.lineWidth = 12;
-    c.strokeStyle = '#10240c';
-    c.fillStyle = '#b6ff4d';
-    c.beginPath();
-    for (const [x, y] of [[34, 10], [62, 10], [62, 44], [84, 44], [48, 86], [12, 44], [34, 44]]) c.lineTo(x, y);
-    c.closePath();
-    c.stroke();
-    c.fill();
-  }) }));
-  pfeil.center.set(0.5, 0);
-  pfeil.scale.setScalar(0.04);
-  pfeil.renderOrder = 6;
-  ring.position.y = 0.03;
-  marke.add(ring, pfeil);
-  marke.visible = false;
-  szene.add(marke);
-  function markeStellen() {
-    const f = verfolgt && [...figuren.values()].find((x) => x.person?.id === verfolgt);
-    marke.visible = !!f && f.g.visible;
-    if (!f) return;
-    marke.position.set(f.g.position.x, 0, f.g.position.z);
-    pfeil.position.y = 2.25 + (ruhig.matches ? 0 : Math.sin(performance.now() / 260) * 0.09);
+  // ---- Dem Diamant-VIP kann man folgen (folgen.js): mit einem Klick auf ihn. diaImBild: auch noch, während er hinausgeht. ----
+  const diaFigur = () => [...figuren.values()].find((f) => f.dia), diaImBild = () => !!diaFigur();
+  function diaBei(e) { // liegt er unter dem Zeiger?
+    const f = diaFigur();
+    if (!f?.g.visible) return false;
+    const { left, top } = leinwand.getBoundingClientRect(), { x, z } = f.g.position, [[fx, fuss], [, kopf]] = [0, 2].map((y) => { const p = punkt.set(x, y, z).project(kamera); return [(p.x + 1) / 2 * behaelter.clientWidth, (1 - p.y) / 2 * behaelter.clientHeight]; });
+    return Math.abs(e.clientX - left - fx) < Math.max(16, (fuss - kopf) * 0.3) && e.clientY - top > kopf - 8 && e.clientY - top < fuss + 8;
   }
-  function personBei(e) { // nächste Person unter dem Zeiger
-    const { left, top } = leinwand.getBoundingClientRect(), b = behaelter.clientWidth, hoch = behaelter.clientHeight, p = new THREE.Vector3();
-    let beste = null, nah2 = Infinity;
-    for (const f of figuren.values()) {
-      if (!f.person || !f.g.visible) continue;
-      const y0 = (1 - p.set(f.g.position.x, 0, f.g.position.z).project(kamera).y) / 2 * hoch, x = (p.x + 1) / 2 * b, y1 = (1 - p.set(f.g.position.x, 1.8, f.g.position.z).project(kamera).y) / 2 * hoch;
-      const dx = Math.abs(e.clientX - left - x), y = e.clientY - top, breit = Math.max(14, (y0 - y1) * 0.26);
-      if (dx < breit && y > y1 - 8 && y < y0 + 8 && dx < nah2) { nah2 = dx; beste = f.person; }
-    }
-    return beste;
-  }
-  leinwand.addEventListener('click', (e) => { const person = personBei(e); if (person) schnittstelle.beiKlick?.(person); });
-  const personImBild = (id) => drinnen.some((p) => p.id === id) || [...figuren.values()].some((f) => f.person?.id === id); // auch wer gerade erst hinausgeht
-  leinwand.addEventListener('pointermove', (e) => { leinwand.style.cursor = personBei(e) ? 'pointer' : ''; });
+  leinwand.addEventListener('click', (e) => { if (diaBei(e)) schnittstelle.beiKlick?.(); });
+  leinwand.addEventListener('pointermove', (e) => { leinwand.style.cursor = diaBei(e) ? 'pointer' : ''; });
 
   // ---- Infos über den Köpfen, nur bei Geldeintreibern und beim Diamant-VIP. Die Erklärung kommt, wenn man mit der Maus darüberfährt. ----
   const schildEbene = document.createElement('div'), schilder = new Map(), punkt = new THREE.Vector3();
@@ -807,6 +774,7 @@ export function halleBauen(behaelter) {
       el.className = `schildchen ${art}`;
       el.tabIndex = 0;
       el.innerHTML = '<b></b><span></span><p></p>';
+      if (art === 'dia') el.addEventListener('click', () => schnittstelle.beiKlick?.());
       schildEbene.append(el);
       schilder.set(id, e = { el });
     }
@@ -820,7 +788,7 @@ export function halleBauen(behaelter) {
       schildZeigen(`eintreiber${k}`, g, '', 'Geldeintreiber', `Rate ${nr}: ${geld(betrag)}`, `Er wartet auf Rate ${nr} von ${RATEN.length} deiner Schulden. Es gibt keine Frist, und er nimmt dir nichts weg. Zahlst du ${geld(betrag)}, geht er, und ${belohnung.split(', und ')[1]}.`, k % 2 ? 64 : 0);
     });
     const gast = s.zimmer[s.aktuell].gaeste.find((g) => g.dia), f = gast ? figuren.get(gast.id) : figuren.get('dia'), mal = vipFaktor(s) * DIA.mal;
-    if (f) schildZeigen('dia', f.g, 'dia', 'Diamant-VIP', `setzt ${mal}-mal so viel`, `Der reichste Gast von allen. Er setzt ${DIA.mal}-mal so viel wie ein normaler VIP, also ${mal}-mal so viel wie andere Gäste. Mehr wird es nur, wenn du die VIP-Betreuung am Eingang ausbaust. ${gast?.gebracht ? `Bisher hat er dir ${geld(gast.gebracht)} gebracht. ` : ''}Im Schnitt kommt alle ${DIA.imSchnitt / 60} Minuten einer, die Chance ist immer gleich.`);
+    if (f) schildZeigen('dia', f.g, 'dia', 'Diamant-VIP', `setzt ${mal}-mal so viel`, `Der reichste Gast von allen. Er setzt ${DIA.mal}-mal so viel wie ein normaler VIP, also ${mal}-mal so viel wie andere Gäste. Mehr wird es nur, wenn du die VIP-Betreuung am Eingang ausbaust. ${gast?.gebracht ? `Bisher hat er dir ${geld(gast.gebracht)} gebracht. ` : ''}Er kommt alle ${DIA.alle / 60} Minuten, nach einer guten Bewertung früher.${s.dia.folgt ? '' : ' Klick auf ihn, und du folgst ihm.'}`);
     for (const [id, e] of schilder) if (!e.da) { e.el.remove(); schilder.delete(id); }
   }
   function schilderStellen() {
@@ -927,7 +895,6 @@ export function halleBauen(behaelter) {
       if (plan.spiel === 'crash') eigener.anschreiben('REKORD IM HAUS', geld(s.statistik.gaeste.hoechster)); else eigener.anschreiben('ZAHLT GÄSTEN', geld(einsatz(s, s.aktuell) * SYMBOLE[0].faktor));
     }
     gaesteAbgleichen(s);
-    if (nachbau) mitgegangen = 0;
     const neuGebaut = nachbau;
     nachbau = false;
     if (automaten[0].lampe) automaten.forEach((a, i) => a.lampe.material.color.setHex(z.gaeste.some((g) => g.platz === i) ? 0xe0503f : 0x4fd06a));
@@ -998,16 +965,12 @@ export function halleBauen(behaelter) {
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);
-    verfolgt = s.leute.folgt;
   }
 
   function ereignis(e) {
-    if (e.art === 'raus') { // geht nach Hause, siehe herauskommen
-      if (e.person.id === verfolgt) { if (plan?.spiel === 'eingang') drinnen.unshift(e.person); else heimweg = e.person; }
-      else if (plan?.spiel === 'eingang') {
-        if (drinnen.length > 11) drinnen.splice(drinnen.findIndex((p) => p.id !== verfolgt), 1);
-        drinnen.push(e.person);
-      }
+    if (e.art === 'raus' && plan?.spiel === 'eingang') { // geht nach Hause, siehe herauskommen
+      if (drinnen.length > 11) drinnen.shift();
+      drinnen.push(e.person);
     }
     if (e.art !== 'runde' || gebaut.split('/')[0] !== String(e.zimmer) || !automaten.length) return;
     const p = sitzFinden(e.gast), a = p?.a;
@@ -1186,7 +1149,7 @@ export function halleBauen(behaelter) {
     const vip = person.vip && a.vipRaus, spur = vip || a.raus[rausNr % a.raus.length], z = plan.stellplaetze[0][1];
     if (auftritt && spur.tuer === auftritt.tuer) return; // solange der Diamant-VIP kommt oder geht, bleibt seine Tür für ihn frei
     if (spur.tuer.art === 'dreh' ? spur.tuer.raus.length > 2 : [...figuren.values()].some((f) => f.spur === spur && !f.da)) return; // einer nach dem anderen
-    if (figuren.size >= ANDRANG && person.id !== verfolgt) return;
+    if (figuren.size >= ANDRANG) return;
     drinnen.shift();
     const { id } = person, g = (person.vip ? vipBauen : gastBauen)(id), f = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, person };
     const p = (x, dz) => new THREE.Vector3(x, 0, z + dz), vorne = vip ? 6.9 : plan.tor.vorn + 2.2;
@@ -1209,7 +1172,6 @@ export function halleBauen(behaelter) {
       if (f.tuergang === 'drin') gehbild(f, dt, true); else figurBewegen(f, dt);
       if (f.geht && f.weg.length && f.sitz?.tuer?.fluegel && Math.abs(f.g.position.z - plan.stellplaetze[0][1]) < 3.3) f.sitz.tuer.oeffnen = 0.3; // offen, solange jemand in der Nähe hindurch will
       if (f.geht && !f.weg.length && !f.tuergang) {
-        if (f.person?.id === verfolgt) mitgegangen = verfolgt;
         szene.remove(f.g);
         figuren.delete(id);
       }
@@ -1312,7 +1274,6 @@ export function halleBauen(behaelter) {
     vorher = jetzt;
     if (sichtbar && schaerfe.bild(ms, Math.min(1, GROB / punkte()))) anpassen();
     bewegen(Math.min(0.1, ms / 1000));
-    markeStellen();
     schilderStellen();
     if (sichtbar) renderer.render(szene, kamera);
   };
@@ -1324,6 +1285,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, personImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
   return schnittstelle;
 }
