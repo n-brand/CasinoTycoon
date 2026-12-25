@@ -7,6 +7,7 @@ export const MASSE = { ansatz: -0.03, schenkel: 0.43, wade: 0.49, ferse: 0.072, 
 const BEIN = MASSE.schenkel + MASSE.wade;
 const AM_BODEN = 0.58; // so lange ist jeder Fuss am Boden, als Anteil eines Doppelschritts
 const RAUM = 0.075; // so viel Platz braucht ein Bein unter dem Rock
+const SCHWUNG = 0.25; // so stark schwingt ein Rock im Schritt mit: 0 = steht weit ab, 1 = folgt jedem Bein
 
 const glatt = (t) => t * t * (3 - 2 * t);
 const buckel = (u, mitte, breite) => (Math.abs(u - mitte) < breite ? 0.5 + 0.5 * Math.cos(Math.PI * (u - mitte) / breite) : 0);
@@ -48,8 +49,31 @@ function hoehe([h, k]) {
   return schenkel * Math.cos(h) + wade * Math.cos(s) + Math.max(ferse * Math.sin(s), -spitze * Math.sin(s));
 }
 
-// Was die Figur trägt, steht in figur.js: merkmale { groesse, rock, stock, tasche, umhang, bewaffnet }. rock: { saum: Höhe, platz: so weit reicht er vorne und hinten }.
-const leer = (f) => ({ wer: f.g?.userData.merkmale ?? f, takt: Math.random(), gang: 0, spiel: 0, uhr: Math.random() * 9, wechsel: wuerfeln(0, 4), seite: Math.random() < 0.5 ? -1 : 1, blick: [0, 0], geste: null, ist: null, weite: 0.4, hoch: BEIN - MASSE.ansatz });
+// Der Saum darf den Beinen nicht einzeln folgen, sonst steht er mal still und springt dann. Darum ist es vorne und hinten je eine einzige Schwingung mit zwei Wellen
+// je Doppelschritt, gerade so weit, dass beide Beine immer darunter bleiben: [Mitte, Anteil Kosinus, Anteil Sinus]. Gerechnet wird das nur einmal je Rock und Schrittlänge n / 50.
+const schwingungen = new Map();
+function schwingung(saum, n) {
+  const name = `${saum}/${n}`, TEILE = 24, winkel = (i) => 2 * Math.PI * i / TEILE;
+  if (!schwingungen.has(name)) {
+    const { ansatz, schenkel, wade } = MASSE, am = (u) => { // wie weit vorne das Bein auf Höhe des Saums ist, ein angehobener Fuss zählt mit
+      const [h, k] = schritt(u, n / 50), bisKnie = Math.min((ansatz - saum) / Math.cos(h), schenkel), rest = Math.min((ansatz - saum - bisKnie * Math.cos(h)) / Math.cos(h + k), wade);
+      return bisKnie * Math.sin(h) + rest * Math.sin(h + k);
+    };
+    const beine = Array.from({ length: TEILE }, (_, i) => [am(i / TEILE / 2), am(i / TEILE / 2 + 0.5)]);
+    schwingungen.set(name, [beine.map((b) => Math.max(...b) + RAUM), beine.map((b) => RAUM - Math.min(...b))].map((noetig) => {
+      const [c, s] = [Math.cos, Math.sin].map((f) => noetig.reduce((summe, x, i) => summe + x * f(winkel(i)), 0) * 2 / TEILE * SCHWUNG);
+      return [Math.max(...noetig.map((x, i) => x - c * Math.cos(winkel(i)) - s * Math.sin(winkel(i)))), c, s];
+    }));
+  }
+  return schwingungen.get(name);
+}
+function rockschwung({ saum }, weite) { // für die Schrittlängen dazwischen gemischt, damit beim Losgehen nichts springt
+  const n = Math.floor(weite * 50), t = weite * 50 - n, mehr = schwingung(saum, n + 1);
+  return schwingung(saum, n).map((welle, i) => welle.map((x, k) => x + (mehr[i][k] - x) * t));
+}
+
+// Was die Figur trägt, steht in figur.js: merkmale { groesse, rock, stock, tasche, umhang, bewaffnet }. rock: { saum: Höhe, bund: Höhe der Naht zum Oberteil, platz: so weit reicht er im Stehen vorne und hinten }.
+const leer = (f) => ({ wer: f.g?.userData.merkmale ?? f, takt: Math.random(), gang: 0, spiel: 0, uhr: Math.random() * 9, wechsel: wuerfeln(0, 4), seite: Math.random() < 0.5 ? -1 : 1, blick: [0, 0], geste: null, ist: null, weite: 0, hoch: BEIN - MASSE.ansatz });
 
 // f.gelenke: die Gelenke, f.bewaffnet: beide Arme halten die Waffe. laeuft: Meter pro Sekunde, art: eine der ROLLEN, zug: 1 bis 0 nach jeder Runde (Hebel, Karten).
 export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = false } = {}) {
@@ -80,7 +104,7 @@ export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = fa
   if (geht) {
     const ziel = Math.min(!wer.rock ? 0.66 : wer.rock.saum < -0.6 ? 0.3 : 0.5, // im Rock kürzere, dafür schnellere Schritte
       Math.asin(Math.min(0.75, (AM_BODEN * (0.6 + 0.48 * laeuft / gross)) / (2 * BEIN))));
-    p.weite += (ziel - p.weite) * (1 - Math.exp(-dt * 8));
+    p.weite += (ziel - p.weite) * (p.weite && p.gang > dt * 3 ? 1 - Math.exp(-dt * 8) : 1); // beim ersten Schritt gleich richtig
     p.takt += dt * laeuft / gross * AM_BODEN / (2 * BEIN * Math.sin(p.weite));
   }
   const { weite } = p, g = glatt(p.gang), s = 1 - g, w = p.takt * 2 * Math.PI, schwung = Math.cos(w) * g * (0.2 + weite * 0.6) * (wer.umhang ? 0.4 : 1), atmen = ruhig ? 0 : Math.sin(p.uhr * 1.6);
@@ -98,18 +122,19 @@ export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = fa
   p.hoch += (hoch - p.hoch) * (1 - Math.exp(-dt * 60));
   G.huefte.position.y = p.hoch;
   G.huefte.position.x = verlagert * s - 0.02 * Math.sin(w) * g;
-  if (G.rock) { // Der Stoff gibt nach: so weit nach vorne und hinten, dass beide Beine darunter Platz haben
-    const { saum, platz } = wer.rock, l = MASSE.ansatz - saum, vor = beine.map(([h, k]) => Math.min(l, MASSE.schenkel) * Math.sin(h) + Math.max(0, l - MASSE.schenkel) * Math.sin(h + k));
-    const vorne = Math.max(...vor) + RAUM, hinten = RAUM - Math.min(...vor), halb = Math.max(platz, (vorne + hinten) / 2);
-    G.rock.scale.z = halb / platz;
-    G.rock.position.z = -Math.min(Math.max(0, vorne - halb), halb - hinten);
-  }
-
-  // ---- Oberkörper dreht gegen die Beine, der Kopf bleibt ruhig ----
   const r = G.rumpf.rotation, k = G.kopf.rotation;
   r.x = -(0.02 + 0.028 * laeuft) * g + 0.006 * atmen * s - 0.05 * p.spiel;
   r.y = 0.11 * Math.cos(w) * g + p.ist[9] * 0.18 * s;
   r.z = 0.025 * Math.sin(w) * g - verlagert * 0.9 * s;
+  if (G.rock) { // Der Bund bleibt an der Hüfte, der Stoff darunter wird vorne und hinten weiter und pendelt leicht mit. Der Oberkörper neigt sich um den Bund, sonst käme dort der Rock hervor.
+    const { bund = 0 } = wer.rock;
+    G.rumpf.position.x = bund * Math.sin(r.z);
+    G.rumpf.position.z = -bund * Math.sin(r.x);
+    rockschwung(wer.rock, weite).forEach(([mitte, c, sin], i) => { G.rock.stoff[i] = ((mitte + c * Math.cos(2 * w) + sin * Math.sin(2 * w)) / wer.rock.platz - 1) * g; });
+    G.rock.rotation.z = 0.03 * Math.cos(w) * g;
+  }
+
+  // ---- Oberkörper dreht gegen die Beine, der Kopf bleibt ruhig ----
   const umsehen = bewaffnet ? 1 : s;
   k.x = p.ist[8] * umsehen - r.x * 0.6;
   k.y = p.ist[9] * 0.82 * umsehen - r.y * g * 0.8;

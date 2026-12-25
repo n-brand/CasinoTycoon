@@ -20,7 +20,7 @@ const alle = (f) => Object.values(f.gelenke).flatMap(({ rotation: r, position: p
 const lauf = (f, sekunden, was, jeBild) => { for (let k = 0; k < sekunden * 60; k++) { haltung(f, BILD, was); jeBild?.(k * BILD); } };
 
 test('Gehen: immer steht ein Fuss fest am Boden, und keiner versinkt', () => {
-  for (const tempo of [0.8, 1.4, 2.2, 2.6]) for (const rock of [undefined, { saum: -0.42, platz: 0.2 }, { saum: -0.88, platz: 0.275 }]) {
+  for (const tempo of [0.8, 1.4, 2.2, 2.6]) for (const rock of [undefined, { saum: -0.42, platz: 0.2 }, { saum: -0.82, platz: 0.265 }]) {
     if (rock?.saum < -0.6 && tempo > 1.6) continue; // im Abendkleid geht niemand schnell
     const f = { ...figur(), rock }, wer = `${tempo} m/s${rock ? ` Saum ${rock.saum}` : ''}`;
     lauf(f, 2, { laeuft: tempo });
@@ -120,21 +120,43 @@ test('Stock oder Tasche: die linke Hand hält sie immer, die rechte spielt', () 
   }
 }));
 
-test('Ein Rock wird beim Gehen so weit, dass die Beine darunter bleiben', () => {
-  for (const rock of [{ saum: -0.42, platz: 0.2 }, { saum: -0.88, platz: 0.275 }]) {
-    const { saum, platz } = rock, f = { ...figur(), rock };
-    f.gelenke.rock = { rotation: dreh(), position: dreh(), scale: { x: 1, y: 1, z: 1 } };
-    lauf(f, 1, { laeuft: 1.6 });
+// Kurzer Rock und Abendkleid. gelenke.rock.stoff: um wie viel der Saum vorne und hinten weiter ist als im Stehen, saum(): wie weit er damit reicht
+const KURZ = { saum: -0.42, platz: 0.2 }, LANG = { saum: -0.82, platz: 0.265 }, IM_ROCK = [[KURZ, 0.8], [KURZ, 1.6], [KURZ, 2.4], [LANG, 0.8], [LANG, 1.4], [LANG, 1.75]]; // schneller geht im Abendkleid niemand
+function imRock(rock) {
+  const f = { ...figur(), rock };
+  f.gelenke.rock = { rotation: dreh(), position: dreh(), stoff: [0, 0] };
+  return { f, saum: () => f.gelenke.rock.stoff.map((w) => rock.platz * (1 + w)) };
+}
+test('Ein Rock gibt beim Gehen so weit nach, dass die Beine darunter bleiben', () => {
+  for (const [rock, laeuft] of IM_ROCK) {
+    const { f, saum } = imRock(rock), l = MASSE.ansatz - rock.saum;
     let heraus = 0, weiteste = 0;
-    lauf(f, 4, { laeuft: 1.6 }, () => {
-      const { rock, ...G } = f.gelenke;
-      weiteste = Math.max(weiteste, rock.scale.z);
-      for (const s of ['L', 'R']) { // Bein auf Höhe des Saums
-        const h = G[`bein${s}`].rotation.x, l = MASSE.ansatz - saum, vor = l <= MASSE.schenkel ? l * Math.sin(h) : MASSE.schenkel * Math.sin(h) + (l - MASSE.schenkel) * Math.sin(h + G[`knie${s}`].rotation.x);
-        heraus = Math.max(heraus, Math.abs(vor + rock.position.z) + 0.06 - platz * rock.scale.z);
+    lauf(f, 5, { laeuft }, () => {
+      const [vorne, hinten] = saum(), G = f.gelenke;
+      weiteste = Math.max(weiteste, vorne / rock.platz, hinten / rock.platz);
+      for (const s of ['L', 'R']) { // Bein auf Höhe des Saums, ein angehobener Fuss zählt mit. Am echten Modell prüft es figur.test.js.
+        const h = G[`bein${s}`].rotation.x, u = h + G[`knie${s}`].rotation.x, a = Math.min(l / Math.cos(h), MASSE.schenkel), vor = a * Math.sin(h) + Math.min((l - a * Math.cos(h)) / Math.cos(u), MASSE.wade) * Math.sin(u);
+        heraus = Math.max(heraus, vor + 0.06 - vorne, 0.06 - vor - hinten);
       }
     });
-    assert.ok(heraus < 0.001, `Saum ${saum}: Bein ragt ${(heraus * 100).toFixed(1)} cm heraus`);
-    assert.ok(weiteste < 1.6, `Rock wird ${weiteste.toFixed(2)}-mal so weit`);
+    assert.ok(heraus < 0.001, `Saum ${rock.saum}, ${laeuft} m/s: Bein ragt ${(heraus * 100).toFixed(1)} cm heraus`);
+    assert.ok(weiteste < 1.8, `Rock wird ${weiteste.toFixed(2)}-mal so weit`);
   }
 });
+test('Ein Rock schwingt weich: er steht beim Gehen nie still, springt nicht und kommt beim Anhalten ruhig zur Ruhe', () => mitZufall(3, () => {
+  for (const [rock, laeuft] of IM_ROCK.filter(([, tempo]) => tempo > 1)) {
+    const { f, saum } = imRock(rock), bahn = [], wer = `Saum ${rock.saum}, ${laeuft} m/s`;
+    const messen = (sekunden, tempo) => { bahn.length = 0; lauf(f, sekunden, { laeuft: tempo }, () => bahn.push(saum())); };
+    const weg = (a, b) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])), ruck = () => Math.max(...bahn.slice(2).map((c, i) => Math.max(...[0, 1].map((n) => Math.abs(c[n] - 2 * bahn[i + 1][n] + bahn[i][n])))));
+    lauf(f, 1, {});
+    messen(1, laeuft);
+    assert.ok(ruck() < 0.008, `${wer}: beim Losgehen ruckt er um ${(ruck() * 100).toFixed(1)} cm von Bild zu Bild`);
+    messen(3, laeuft);
+    assert.ok(ruck() < 0.006, `${wer}: im Gehen ruckt er um ${(ruck() * 100).toFixed(1)} cm von Bild zu Bild`);
+    const still = bahn.slice(1).filter((b, i) => weg(b, bahn[i]) < 0.0003).length / (bahn.length - 1);
+    assert.ok(still < 0.12, `${wer}: steht in ${Math.round(still * 100)} % der Bilder still`);
+    messen(1.5, 0);
+    assert.ok(ruck() < 0.008, `${wer}: beim Anhalten ruckt er um ${(ruck() * 100).toFixed(1)} cm von Bild zu Bild`);
+    assert.ok(f.gelenke.rock.stoff.every((w) => Math.abs(w) < 1e-6), `${wer}: hängt im Stehen gerade herunter`);
+  }
+}));

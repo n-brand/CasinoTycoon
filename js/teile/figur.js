@@ -83,9 +83,9 @@ function jackeBauen({ form, stoff, beide, ring, knopf, kragen, rumpf }, o) {
 }
 function kleidBauen({ form, beide, ring }, o) {
   ring(o.haut, abschnitt(form, 0.38, 0.535));
-  ring(o.oberteil, abschnitt(form, 0.06, o.traeger ? 0.4 : 0.455, 0.006), 16);
+  ring(o.oberteil, abschnitt(form, 0.105, o.traeger ? 0.4 : 0.455, 0.006), 16);
   if (o.traeger) beide(o.oberteil, 0.008, [[0.39, 0.075, 0.1], [0.45, 0.07, 0.095], [0.5, 0.065, 0.085]]);
-  ring(o.guertel ?? ton(o.oberteil, 0.7), abschnitt(form, 0.095, 0.135, 0.011), 16);
+  ring(o.guertel ?? ton(o.oberteil, 0.7), abschnitt(form, 0.09, 0.135, 0.014), 16);
 }
 // Hemd, Bluse, T-Shirt, Pullover, Weste, Uniform. locker: fällt über die Hose
 function hemdBauen({ form, amRumpf, vorne, stoff, beide, ring, knopf, kragen, rumpf }, o, art) {
@@ -123,14 +123,25 @@ function hemdBauen({ form, amRumpf, vorne, stoff, beide, ring, knopf, kragen, ru
     for (let y = -0.02; y < 0.42; y += 0.085) ring(o.karo, abschnitt(weit, y, y + 0.024, d + 0.004).slice(1, -1), 16);
   }
 }
-// Der Rock hängt an der Hüfte, nicht am Oberkörper, und wird in haltung.js beim Gehen so weit, dass die Beine darunter bleiben. platz: so weit reicht er vorne und hinten dort, wo die Beine sind.
+// Der Rock hängt an der Hüfte, nicht am Oberkörper, und gibt beim Gehen unten nach, damit die Beine darunter bleiben. platz: so weit reicht er im Stehen vorne und hinten dort, wo die Beine sind.
 const ROECKE = {
-  kurz: { saum: -0.42, platz: 0.2, ringe: [[-0.42, 0.2, 0.2, 0.005], [-0.42, 0.236, 0.232, 0.005], [-0.408, 0.236, 0.232, 0.005], [-0.24, 0.214, 0.194, 0.008]] },
-  lang: { saum: -0.88, platz: 0.275, ringe: [[-0.88, 0.22, 0.25, 0.005], [-0.88, 0.27, 0.3, 0.005], [-0.866, 0.27, 0.3, 0.005], [-0.66, 0.218, 0.23, 0.005], [-0.42, 0.198, 0.2, 0.006]] },
+  kurz: { saum: -0.42, platz: 0.2, ringe: [[-0.42, 0.205, 0.202, 0.005], [-0.42, 0.242, 0.236, 0.005], [-0.408, 0.242, 0.236, 0.005], [-0.24, 0.218, 0.198, 0.008]] },
+  lang: { saum: -0.82, platz: 0.265, ringe: [[-0.82, 0.215, 0.24, 0.005], [-0.82, 0.262, 0.288, 0.005], [-0.806, 0.262, 0.288, 0.005], [-0.62, 0.226, 0.238, 0.005], [-0.42, 0.2, 0.204, 0.006]] }, // endet über dem Schuh, sonst stösst die Spitze beim Gehen durch den Stoff
 };
-function rockBauen(rock, form, art, farbe) {
-  const oben = (y, d) => { const [b, t, m] = schnitt(form, y); return [y, b + d, t + d, m]; };
-  teil(rock, huelle([...art.ringe, [-0.1, 0.19, 0.152, 0.012], oben(0, 0.012), oben(0.09, 0.005)], 18), farbe);
+// Oben verschwindet er deutlich unter Gürtel oder Bluse: Der Oberkörper bewegt sich beim Gehen gegen die Hüfte, fast gleich weite Lagen würden dabei flimmern.
+const NAHT = { kleid: { bund: 0.11, oben: [[0, 0.012], [0.06, 0.008], [0.125, -0.006]] }, sonst: { bund: 0.05, oben: [[-0.02, 0.012], [0.015, 0.006], [0.035, -0.004], [0.07, -0.014]] } };
+function rockBauen(rock, form, art, farbe, naht) {
+  teil(rock, huelle([...art.ringe, [-0.1, 0.19, 0.152, 0.012], ...naht.oben.map(([y, d]) => { const [b, t, m] = schnitt(form, y); return [y, b + d, t + d, m]; })], 18), farbe);
+}
+
+// Zwei Formen zum Überblenden: Saum vorne weiter und Saum hinten weiter, am Bund bewegt sich nichts. Wie stark, sagt haltung.js (gelenke.rock.stoff, 0 = hängt gerade, 1 = doppelt so weit).
+const BUND = -0.05;
+function nachgiebig(netz, saum) {
+  const p = netz.geometry.attributes.position, formen = [new Float32Array(p.count * 3), new Float32Array(p.count * 3)];
+  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); formen[z < 0 ? 0 : 1][i * 3 + 2] = z * Math.min(1, Math.max(0, (BUND - p.getY(i)) / (BUND - saum))); }
+  netz.geometry.morphAttributes.position = formen.map((a) => new THREE.BufferAttribute(a, 3));
+  netz.geometry.morphTargetsRelative = true;
+  netz.updateMorphTargets();
 }
 
 // ---- Was man dazu trägt ----
@@ -228,7 +239,7 @@ function beinBauen(huefte, o, rock, s) {
   const n = s < 0 ? 'L' : 'R', dick = (o.frau ? 0.95 : 1) + (o.bauch - 1) * 0.12, bein = gelenk(huefte, `bein${n}`, s * 0.084, MASSE.ansatz), knie = gelenk(bein, `knie${n}`, 0, -MASSE.schenkel);
   if (rock) { // unter dem kurzen Rock sieht man nur die Waden, unter dem langen nur die Knöchel
     const wade = weiter(WADE, 0, dick);
-    teil(knie, huelle(rock === ROECKE.lang ? [...wade.slice(0, 2), [-0.27, 0.036, 0.04, 0.008], [-0.265, 0, 0]] : [...wade.slice(0, -2), [0.07, 0.052, 0.056], [0.09, 0, 0]], 12), o.haut);
+    teil(knie, huelle(rock === ROECKE.lang ? [...wade.slice(0, 2), [-0.27, 0.036, 0.04, 0.008], [-0.265, 0, 0]] : [...wade.slice(0, -2), [0.05, 0.043, 0.045], [0.085, 0.03, 0.03], [0.09, 0, 0]], 12), o.haut); // über dem Knie schmaler, damit es unter dem Stoff bleibt
   } else if (o.shorts) {
     teil(bein, huelle(weiter(SCHENKEL, 0, dick), 12), o.haut);
     teil(knie, huelle(weiter(WADE, 0, dick), 12), o.haut);
@@ -253,10 +264,10 @@ function beinBauen(huefte, o, rock, s) {
 export function buildFigur(wunsch = {}) {
   const o = { ...NORM, ...(wunsch.kleidung ? {} : { krawatte: 0x8a1a2a }), ...wunsch }, art = o.kleidung, form = statur(o);
   const g = new THREE.Group(), huefte = gelenk(g, 'huefte', 0, HUEFTE), rumpf = gelenk(huefte, 'rumpf', 0, 0), s = schneiderei(rumpf, form);
-  const rockfarbe = o.rock ?? (art === 'kleid' ? o.oberteil : null), rockart = rockfarbe === null ? null : o.lang ? ROECKE.lang : ROECKE.kurz, rock = rockart && gelenk(huefte, 'rock', 0, 0);
+  const rockfarbe = o.rock ?? (art === 'kleid' ? o.oberteil : null), rockart = rockfarbe === null ? null : o.lang ? ROECKE.lang : ROECKE.kurz, rock = rockart && gelenk(huefte, 'rock', 0, 0), naht = art === 'kleid' ? NAHT.kleid : NAHT.sonst;
   teil(rumpf, huelle(HALS, 12), o.haut);
-  teil(rock ?? rumpf, huelle(abschnitt(form, -0.11, 0.07), 14), rockfarbe ?? o.hose);
-  if (rock) rockBauen(rock, form, rockart, rockfarbe);
+  teil(rock ?? rumpf, huelle(abschnitt(form, -0.11, rock ? 0.03 : 0.07), 14), rockfarbe ?? o.hose);
+  if (rock) rockBauen(rock, form, rockart, rockfarbe, naht);
   if (art === 'anzug' || art === 'jacke') jackeBauen(s, o); else if (art === 'kleid') kleidBauen(s, o); else hemdBauen(s, o, art);
   zierdeBauen(s, o, rock);
   if (o.waffe) waffeBauen(rumpf, o.waffe, (o.bauch - 1) * 0.07);
@@ -266,7 +277,7 @@ export function buildFigur(wunsch = {}) {
   g.name = 'Mensch';
   // Was haltung.js wissen muss
   g.userData = {
-    rolle: o.rolle, groesse: o.groesse, tempo: o.tempo ?? 1, rock: rockart ? { saum: rockart.saum, platz: rockart.platz } : undefined,
+    rolle: o.rolle, groesse: o.groesse, tempo: o.tempo ?? 1, rock: rockart ? { saum: rockart.saum, bund: naht.bund, platz: rockart.platz } : undefined,
     bewaffnet: o.waffe ? true : undefined, stock: o.stock === undefined ? undefined : true, tasche: o.tasche === undefined ? undefined : true, umhang: o.umhang ? true : undefined,
   };
   return g;
@@ -285,6 +296,7 @@ export function figurVorlage(o) {
     teil.position.copy(alt.position);
     teil.rotation.copy(alt.rotation);
     teil.scale.copy(alt.scale);
+    if (name === 'rock') nachgiebig(teil.children[0], f.userData.rock.saum);
     neu.set(alt, teil);
     (neu.get(alt.parent) ?? g).add(teil);
   }
@@ -302,5 +314,7 @@ export function figurHolen(o) {
   return vorlagen.get(o).clone();
 }
 export function gelenkeVon(g) {
-  return Object.fromEntries(ALLE_GELENKE.map((n) => [n, g.getObjectByName(n)]));
+  const gelenke = Object.fromEntries(ALLE_GELENKE.map((n) => [n, g.getObjectByName(n)]));
+  if (gelenke.rock) gelenke.rock.stoff = gelenke.rock.children[0].morphTargetInfluences;
+  return gelenke;
 }

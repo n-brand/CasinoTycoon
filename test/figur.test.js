@@ -43,6 +43,56 @@ test('Jede Figur hat alle Gelenke, steht auf dem Boden und ist so gross wie ein 
   }
 });
 
+test('Röcke: der Bund bleibt an der Hüfte, nur der Stoff darunter gibt nach, und jede Kopie schwingt für sich', () => {
+  let roecke = 0;
+  for (const { name, o } of alle) {
+    const a = gelenkeVon(figurHolen(o)).rock, b = gelenkeVon(figurHolen(o)).rock;
+    if (!a) continue;
+    roecke++;
+    const { saum } = figurHolen(o).userData.merkmale.rock, { geometry: { attributes: { position: p }, morphAttributes, morphTargetsRelative } } = a.children[0], [vorne, hinten] = morphAttributes.position;
+    assert.ok(morphTargetsRelative && a.children.length === 1, name);
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), z = p.getZ(i), dz = vorne.getZ(i) + hinten.getZ(i);
+      if (y > -0.04) assert.equal(dz, 0, `${name}: am Bund bewegt sich nichts`);
+      if (Math.abs(y - saum) < 0.004) assert.ok(Math.abs(dz - z) < 0.004, `${name}: unten gibt der Stoff ganz nach`);
+      assert.ok(vorne.getZ(i) <= 0 && hinten.getZ(i) >= 0 && !vorne.getX(i) && !vorne.getY(i), `${name}: vorne nur nach vorne, hinten nur nach hinten`);
+    }
+    a.stoff[0] = 0.3;
+    assert.deepEqual([a.children[0].morphTargetInfluences, b.children[0].morphTargetInfluences], [[0.3, 0], [0, 0]], name);
+  }
+  assert.ok(roecke >= 8, `${roecke} Röcke`);
+});
+
+test('Röcke im Gehen: kein Bein kommt durch den Stoff, und oben bleibt der Rock unter Gürtel oder Bluse', () => {
+  const beide = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), strahl = new THREE.Raycaster(), p = new THREE.Vector3(), mitte = new THREE.Vector3(), nach = new THREE.Matrix4();
+  // Liegt jeder Punkt innerhalb der Hülle? Gemessen von der Achse nach aussen, zurück kommt, wie weit der schlimmste herausragt.
+  const ragtHeraus = (punkte, huelle) => punkte.reduce((schlimm, q) => {
+    strahl.set(mitte.set(0, q.y, 0), p.set(q.x, 0, q.z).normalize());
+    const treffer = strahl.intersectObject(huelle, false);
+    return treffer.length ? Math.max(schlimm, Math.hypot(q.x, q.z) - treffer.at(-1).distance) : schlimm;
+  }, -1);
+  // Alle Ecken eines Netzes in den Massen eines Gelenks
+  const ecken = (netz, gelenk) => { nach.copy(gelenk.matrixWorld).invert().multiply(netz.matrixWorld); return Array.from({ length: netz.geometry.attributes.position.count }, (_, i) => netz.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(nach)); };
+  for (const { name, o } of alle) {
+    const g = figurHolen(o), f = { g, gelenke: gelenkeVon(g) }, { rock } = f.gelenke;
+    if (!rock) continue;
+    g.scale.setScalar(1);
+    const { saum, bund } = g.userData.merkmale.rock, stoff = rock.children[0], tempo = 2.3 * (o.tempo ?? 1);
+    let bein = -1, naht = -1;
+    for (let k = 0; k < 150; k++) {
+      haltung(f, 1 / 60, { laeuft: tempo });
+      if (k < 60 || k % 5) continue;
+      g.updateMatrixWorld(true);
+      const huelle = new THREE.Mesh(stoff.geometry, beide); huelle.morphTargetInfluences = stoff.morphTargetInfluences; // in den Massen des Rocks
+      for (const n of ['knieL', 'knieR']) bein = Math.max(bein, ragtHeraus(ecken(f.gelenke[n].children[0], stoff).filter((q, i) => i % 3 === 0 && q.y > saum + 0.002), huelle));
+      const oben = new THREE.Mesh(f.gelenke.rumpf.children[0].geometry, beide);
+      naht = Math.max(naht, ragtHeraus(ecken(stoff, f.gelenke.rumpf.children[0]).filter((q) => q.y > bund - 0.015 && q.y < bund + 0.03), oben));
+    }
+    assert.ok(bein < 0, `${name}: Bein ragt ${(bein * 100).toFixed(1)} cm durch den Rock`);
+    assert.ok(naht < 0, `${name}: Rock ragt am Bund ${(naht * 100).toFixed(1)} cm heraus`);
+  }
+});
+
 test('Man erkennt sie: Gäste ohne Anzug, Abendkleid und Waffe, VIPs immer mit Gold, Leibwächter ohne Hut', () => {
   const gold = (o) => Object.values(o).some((w) => w === 0xe0ae35);
   for (const o of GAESTE) assert.ok(o.kleidung !== 'anzug' && !o.lang && !o.waffe && !gold(o));
