@@ -6,32 +6,33 @@ import { lesen, schreiben } from '../js/speicher.js';
 import { zufall } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
-const niemand = () => 0.9999999; // so kommt nie ein Gast
+const niemand = () => 0.9999999; // so kommt nie ein Gast. Darum darf auch der Diamant-VIP nicht kommen: Mit immer derselben Zahl fände der Automat nie eine Niete für ihn
 const warten = (s, sekunden, rng = niemand) => { for (let i = 0; i < sekunden * 10; i++) sp.schritt(s, 0.1, rng); };
-const mitZimmern = (n) => { const s = sp.neuerSpielstand(); s.kasse = 1e18; while (s.zimmer.length < n) sp.zimmerKaufen(s); return s; };
+const neu = () => { const s = sp.neuerSpielstand(); s.dia.kommt = Infinity; return s; };
+const mitZimmern = (n) => { const s = neu(); s.kasse = 1e18; while (s.zimmer.length < n) sp.zimmerKaufen(s); return s; };
 const alleZimmer = () => mitZimmern(ZIMMER.length);
 
 test('Dreck: am Anfang ist alles sehr dreckig, ein gekauftes Zimmer sauber, nach einem Tag dreckig, nach zweien noch dreckiger', () => {
-  const s = sp.neuerSpielstand();
+  const s = neu();
   assert.equal(s.zimmer.length, START_ZIMMER);
   s.zimmer.forEach((_, i) => assert.equal(sp.dreckstufe(s, i), 2, ZIMMER[i].id));
   s.kasse = 1e9;
   sp.zimmerKaufen(s);
-  const neu = s.zimmer.length - 1;
-  assert.equal(sp.dreckstufe(s, neu), 0);
+  const letztes = s.zimmer.length - 1;
+  assert.equal(sp.dreckstufe(s, letztes), 0);
   warten(s, TAG.sekunden - 2);
-  assert.equal(sp.dreckstufe(s, neu), 0, 'kurz vor Ablauf des ersten Tages');
+  assert.equal(sp.dreckstufe(s, letztes), 0, 'kurz vor Ablauf des ersten Tages');
   warten(s, 4);
-  assert.equal(sp.dreckstufe(s, neu), 1, 'nach einem Tag');
+  assert.equal(sp.dreckstufe(s, letztes), 1, 'nach einem Tag');
   warten(s, TAG.sekunden);
-  assert.equal(sp.dreckstufe(s, neu), 2, 'nach zwei Tagen');
+  assert.equal(sp.dreckstufe(s, letztes), 2, 'nach zwei Tagen');
   warten(s, 3 * TAG.sekunden);
-  assert.equal(sp.dreckstufe(s, neu), 2);
+  assert.equal(sp.dreckstufe(s, letztes), 2);
   assert.ok(s.zimmer.every((z) => z.dreck <= DRECK.hoechstens));
 });
 
 test('Putzkraft: macht nach und nach sauber und hält es sauber, nach dem Entlassen ist es in einem Tag wieder dreckig', () => {
-  const s = sp.neuerSpielstand();
+  const s = neu();
   sp.putzkraftSetzen(s, 0, true);
   warten(s, 30);
   assert.equal(sp.dreckstufe(s, 0), 2, 'es dauert etwas');
@@ -70,7 +71,7 @@ test('Dreck senkt, wie viele Gäste kommen und wie lange sie bleiben, bei Eingan
 
 test('Dreck im Spiel gemessen: im sauberen Zimmer kommen mehr Leute und sie spielen länger', () => {
   const messen = (sauber) => {
-    const s = sp.neuerSpielstand();
+    const s = neu();
     s.zimmer.forEach((z, i) => { z.einheiten = i ? 0 : 14; });
     s.zimmer[0].groesse = 5;
     s.kasse = 1e9;
@@ -94,7 +95,7 @@ test('Lohn: fester Betrag pro Minute, bei jeder Vergrösserung mehr, und die Kas
     z[groesser] += 1;
     nah(sp.putzlohn(s, i) / klein, PUTZLOHN.jeGroesse, 1e-9, ZIMMER[i].id);
   });
-  const t = sp.neuerSpielstand(), jeMinute = sp.putzlohn(t, 0);
+  const t = neu(), jeMinute = sp.putzlohn(t, 0);
   t.kasse = 100;
   sp.putzkraftSetzen(t, 0, true);
   warten(t, 60);
@@ -116,17 +117,17 @@ test('Angezeigt wird, was die Putzkraft im ganzen Haus bringt, nach Abzug des Lo
     const dreckig = sp.erwarteteEinnahmen(s), soll = sauber - dreckig - sp.putzlohn(s, i) / 60;
     for (const dreck of [0, 1, DRECK.hoechstens]) { s.zimmer[i].dreck = dreck; nah(sp.bringtPutzkraft(s, i), soll, Math.abs(sauber) * 1e-9, `${ZIMMER[i].id} bei ${dreck}`); }
   });
-  const neu = sp.neuerSpielstand(), wc = sp.nummer('toiletten');
-  neu.zimmer.forEach((_, i) => { if (i !== wc) assert.ok(sp.bringtPutzkraft(neu, i) > 0, `${ZIMMER[i].id}: lohnt sich von Anfang an`); });
-  Object.assign(neu.zimmer[wc], { einheiten: 3 });
-  assert.ok(sp.bringtPutzkraft(neu, wc) > 0, 'Toiletten: lohnt sich, sobald sie etwas ausgebaut sind');
+  const t = neu(), wc = sp.nummer('toiletten');
+  t.zimmer.forEach((_, i) => { if (i !== wc) assert.ok(sp.bringtPutzkraft(t, i) > 0, `${ZIMMER[i].id}: lohnt sich von Anfang an`); });
+  Object.assign(t.zimmer[wc], { einheiten: 3 });
+  assert.ok(sp.bringtPutzkraft(t, wc) > 0, 'Toiletten: lohnt sich, sobald sie etwas ausgebaut sind');
 });
 
 test('Dreck wird gemeldet, sobald er schlimmer wird, aber nicht am Anfang und nicht beim Putzen', () => {
-  const s = mitZimmern(START_ZIMMER + 1), neu = START_ZIMMER, gemeldet = [];
+  const s = mitZimmern(START_ZIMMER + 1), letztes = START_ZIMMER, gemeldet = [];
   sp.putzkraftSetzen(s, 0, true);
   for (let i = 0; i < 2.5 * TAG.sekunden * 10; i++) gemeldet.push(...sp.schritt(s, 0.1, niemand).filter((e) => e.art === 'dreck'));
-  assert.deepEqual(gemeldet, [{ art: 'dreck', zimmer: neu, stufe: 1 }, { art: 'dreck', zimmer: neu, stufe: 2 }]);
+  assert.deepEqual(gemeldet, [{ art: 'dreck', zimmer: letztes, stufe: 1 }, { art: 'dreck', zimmer: letztes, stufe: 2 }]);
 });
 
 test('Speichern: Dreck und Putzkraft bleiben, ältere Spielstände sind sauber, Unsinn wird begrenzt', () => {

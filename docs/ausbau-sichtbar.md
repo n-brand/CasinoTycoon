@@ -108,7 +108,7 @@ Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Ver
 
 ## Anzeigen
 
-- Automaten: „7 7 7 zahlt …“ mit dem Betrag beim jetzigen Einsatz (Einsatz mal 200).
+- Automaten: Auf dem Frontglas steht ab der dritten Generation „7 7 7 zahlt den Einsatz × 200“. Den Betrag beim jetzigen Einsatz der Gäste zeigt die Leuchttafel des eigenen Neon-Automaten, bei Crash steht dort der Rekord im Haus.
 - Andere Räume: „Rekord im Haus …“, der höchste Gewinn eines Gastes im ganzen Haus (`statistik.gaeste.hoechster`).
 - Walzen, Gewinnblitz und die Bilanz des Gastes bleiben an jedem Automaten zu sehen wie heute.
 

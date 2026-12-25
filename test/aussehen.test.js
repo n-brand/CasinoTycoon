@@ -14,9 +14,9 @@ test('Generation: wechselt genau an den Schwellen und bleibt am Ende auf der let
 });
 
 test('Generationen: jede hat einen Namen, ab der dritten fällt sie mit der Verdopplung zusammen', () => {
-  for (const [id, { durch, ab, namen, mehrzahl }] of Object.entries(GENERATIONEN)) {
+  for (const [id, { durch, ab, namen }] of Object.entries(GENERATIONEN)) {
     const z = ZIMMER.find((x) => x.id === id);
-    assert.ok(z && durch in z.stufen && mehrzahl, id);
+    assert.ok(z && durch in z.stufen, id);
     assert.equal(ab.length, 6);
     assert.equal(new Set(namen).size, 6);
     assert.equal(ab[0], 0);

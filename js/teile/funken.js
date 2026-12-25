@@ -1,4 +1,5 @@
 // Der Moment, in dem etwas Neues dasteht: Ein Vorhang aus Licht steigt um das Gerät auf, Funken fliegen. Alles zusammen sind zwei Zeichenaufrufe, danach keiner mehr.
+// forceSinglePass: Sonst zeichnet Three.js den durchsichtigen Vorhang zweimal, erst hinten, dann vorne. Bei Licht, das nur aufhellt, kommt es nicht darauf an.
 import * as THREE from 'three';
 import { canvasTex } from './helfer.js';
 
@@ -11,7 +12,7 @@ export function funkenBauen() {
   wolke.setAttribute('position', new THREE.BufferAttribute(ort, 3));
   wolke.setAttribute('color', new THREE.BufferAttribute(hell, 3)); // schwarz ist unsichtbar
   const punkte = new THREE.Points(wolke, new THREE.PointsMaterial({ ...licht, size: 0.2, vertexColors: true, map: canvasTex(64, 64, (c) => { const v = c.createRadialGradient(32, 32, 0, 32, 32, 32); v.addColorStop(0, '#fff'); v.addColorStop(0.25, 'rgba(255,255,255,.75)'); v.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = v; c.fillRect(0, 0, 64, 64); }) }));
-  const vorhang = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 36, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ ...licht, side: THREE.DoubleSide, map: canvasTex(4, 128, (c, b, h) => {
+  const vorhang = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 36, 1, true).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ ...licht, side: THREE.DoubleSide, forceSinglePass: true, map: canvasTex(4, 128, (c, b, h) => {
     const v = c.createLinearGradient(0, 0, 0, h); for (const [p, a] of [[0, 0], [0.04, 1], [0.1, 0.75], [0.3, 0.28], [1, 0.03]]) v.addColorStop(p, `rgba(255,255,255,${a})`); c.fillStyle = v; c.fillRect(0, 0, b, h);
   }) }), RINGE);
   const ringe = Array.from({ length: RINGE }, () => ({ t: DAUER }));

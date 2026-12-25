@@ -6,7 +6,7 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg, und man kann ihr folgen.
 
-Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln (Teil 1 von `docs/ausbau-sichtbar.md`).
+Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln (Teil 1 von `docs/ausbau-sichtbar.md`). Dreck und Putzkräfte in jedem Zimmer, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -17,10 +17,11 @@ Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die be
 
 Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, keine neuen Räume oder grossen Mechaniken. Das Spiel soll simpel, aber gut sein, darum ist auch der Parkplatz vorerst raus. Echte Karten und Rouletteergebnisse auf den 3D-Tischen braucht es nicht.
 
-- Ausbau sichtbar machen (`docs/ausbau-sichtbar.md`), nach Teil 1: 2 Wände, Boden, Licht, Werbung, Getränke und Personal, 3 Tische, 4 Bar, Toiletten und Eingang. Jeder Teil wird angesehen, bevor der nächste beginnt
+- Ausbau sichtbar machen (`docs/ausbau-sichtbar.md`), nach Teil 1: 2 Wände, Boden, Licht, Werbung, Getränke und Personal, 3 Tische, 4 Bar, Toiletten mit Waschbecken in sechs Stufen und Eingang. Jeder Teil wird angesehen, bevor der nächste beginnt
 - Selbst spielen ist bei Blackjack und Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: Poker mit Karten tauschen, Blackjack mit Verdoppeln und Teilen
 - Ziel für das späte Spiel, wenn die Räume voll sind
 - Tempo selbst testen, auf einem echten Handy testen
+- Leistung: Die meisten Zeichenaufrufe kommen von den Figuren, bis zu 12 je Mensch. Mit einem einzigen Netz je Figur (SkinnedMesh, starre Gewichte) wären es 1 bis 2
 - Einleitung beim ersten Start: bisher nur ein Fenster mit Text, noch zu entwerfen
 - Automaten, höhere Einsätze: Stufe 3 bringt nichts, weil auf ganze Dollar gerundet wird (13 $ bleibt 13 $)
 

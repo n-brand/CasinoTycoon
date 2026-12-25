@@ -107,8 +107,8 @@ export const AUSBAU = {
 // Wie die Geräte eines Zimmers aussehen (js/aussehen.js), am Geld ändert das nichts. durch: welche Verbesserung zählt. ab: Stufe, mit der die Generation kommt.
 // Ab 25 fällt es mit dem doppelten Einsatz zusammen (AUSBAU.einsatz.sprungAlle).
 export const GENERATIONEN = {
-  automaten: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], mehrzahl: 'Automaten', namen: ['Blechkiste', 'Klassiker', 'Lichterkasten', 'Neon', 'Gold', 'Diamant'] },
-  crash: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], mehrzahl: 'Crash-Automaten', namen: ['Papierflieger', 'Propeller', 'Düsenjet', 'Neonrakete', 'Goldrakete', 'UFO'] },
+  automaten: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Blechkiste', 'Klassiker', 'Lichterkasten', 'Neon', 'Gold', 'Diamant'] },
+  crash: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Papierflieger', 'Propeller', 'Düsenjet', 'Neonrakete', 'Goldrakete', 'UFO'] },
 };
 // Nach der letzten Generation geht es weiter: kleine Diamanten, die um den grossen kreisen.
 export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };

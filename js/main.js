@@ -47,10 +47,9 @@ anzeige.aufbauen({
     const zimmer = ZIMMER[i].id, vorher = generation(zimmer, stand.zimmer[i].stufen);
     if (!sp.kaufen(stand, i, id, menge)) return;
     const jetzt = generation(zimmer, stand.zimmer[i].stufen);
-    if (jetzt > vorher) { // im Büro sieht man es nicht, darum mit Knopf
-      const { mehrzahl, namen } = GENERATIONEN[zimmer];
+    if (jetzt > vorher && anzeige.hatAtmosphaere()) { // im Büro sieht man es nicht, darum mit Knopf. In 2D sehen alle Generationen gleich aus.
       ton('schulden');
-      anzeige.melden(`Neue ${mehrzahl}: ${namen[jetzt]}`, anzeige.raumZuSehen(i) ? undefined : { knopf: 'Anschauen', klick() { stand.aktuell = i; zeichnen(); } });
+      anzeige.melden(`Neue ${ZIMMER[i].mehrzahl}: ${GENERATIONEN[zimmer].namen[jetzt]}`, anzeige.raumZuSehen(i) ? undefined : hingehen(i, 'Anschauen'));
     } else ton('kauf');
     sichern();
     zeichnen();
@@ -157,7 +156,8 @@ function offline(sekunden) {
   if (betrag > 0) anzeige.melden(`Willkommen zurück. Während du weg warst, kamen ${anzeige.geld(betrag)} in die Kasse (höchstens ${OFFLINE.maxSekunden / 60} Minuten zählen).`);
 }
 
-const zeigen = (i, knopf) => (stand.aktuell === i ? undefined : { knopf, klick() { stand.aktuell = i; zeichnen(); } });
+const hingehen = (i, knopf) => ({ knopf, klick() { if (i < stand.zimmer.length) stand.aktuell = i; zeichnen(); } });
+const zeigen = (i, knopf) => (stand.aktuell === i ? undefined : hingehen(i, knopf));
 function diaMelden() {
   ton('schulden');
   anzeige.melden(`Ein Diamant-VIP ist unterwegs. In ${DIA.anfahrt} Sekunden fährt er am Eingang vor.`, zeigen(sp.nummer('eingang'), 'Zum Eingang'));

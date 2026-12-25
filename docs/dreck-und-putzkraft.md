@@ -35,6 +35,7 @@ Stand 25.12.2026.
 
 - Flecken, Pfützen, Papier und Becher am Boden, je mehr Dreck, desto mehr davon. In den Toiletten zusätzlich Klopapier und Pfützen, beim Eingang liegt der Müll auf dem Gehweg.
 - Die Putzkraft läuft mit dem Wischmopp von Fleck zu Fleck, und genau dort verschwindet er.
+- Müllsäcke in den Ecken, Schimmel an den Wänden und Spinnweben gibt es erst, wenn es schlimm ist.
 - Im Fenster „Ausbauen“ und im Büro eine Zeile „Putzkraft“ mit Zustand, Wirkung und Lohn. Bei einem dreckigen Zimmer ohne Putzkraft steht links ein kleiner Hinweis.
 - Das Einkommen oben ist nach Abzug der Löhne.
 - Bei den Toiletten heisst die Verbesserung „Reinigung“ neu „Service“, damit man sie nicht mit der Putzkraft verwechselt.

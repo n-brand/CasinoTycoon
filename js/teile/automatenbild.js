@@ -181,7 +181,9 @@ export function tafelMalen(c, spiel, was, betrag) {
 
 // ---- Was auf dem Automaten steht: Walzen oder Faktor, dazu die Bilanz des Gastes. Leinwand 320 x 256. ----
 export const LEINWAND = [320, 256];
-const nachbar = (id, d) => { const n = SYMBOLE.length; return SYMBOLE[(SYMBOLE.findIndex((s) => s.id === id) + d + n) % n].id; };
+// Was unter der Gewinnlinie steht, hängt fest am Symbol darüber. Jedes hat ein anderes darunter: So stehen dort drei gleiche nur, wenn auch auf der Linie drei gleiche stehen,
+// und die Sieben ist dort nicht häufiger als nötig. Sonst sähe es wie ein gestellter Beinahe-Gewinn aus.
+export const DARUNTER = { sieben: 'diamant', diamant: 'sieben', glocke: 'stern', stern: 'zitrone', zitrone: 'kirsche', kirsche: 'glocke' };
 function kurveMalen(c, text, gewinn, an, farbe) {
   c.strokeStyle = gewinn ? '#8fdc9a' : farbe; c.lineWidth = 7; c.beginPath(); c.moveTo(20, 162); c.quadraticCurveTo(200, 156, 300, 32); c.stroke();
   c.fillStyle = an ? '#ffffff' : '#8d8794'; c.font = `bold ${text.length > 6 ? 40 : 58}px Arial, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(text, 22, 90);
@@ -192,7 +194,7 @@ export function anzeigeMalen(c, art, { walzen, text, gewinn = false, zeile = '',
     walzen.forEach((id, i) => {
       const x = i * B / 3;
       c.fillStyle = gewinn ? '#e2ffe2' : an ? '#fffaf0' : '#a9a29a'; c.fillRect(x, 0, B / 3, H);
-      for (const [d, y] of [[0, 142], [1, 232]]) c.drawImage(symbolbild(nachbar(id, d)), x + 8, y - 45, 90, 90);
+      for (const [was, y] of [[id, 142], [DARUNTER[id], 232]]) c.drawImage(symbolbild(was), x + 8, y - 45, 90, 90);
       c.fillStyle = 'rgba(80,60,40,.5)'; c.fillRect(x, 0, 2, H);
     });
     c.fillStyle = verlauf(c, [0, 0, 0, H], [[0.36, 'rgba(14,6,20,.4)'], [0.44, 'rgba(14,6,20,0)'], [0.72, 'rgba(14,6,20,0)'], [1, 'rgba(14,6,20,.8)']]); c.fillRect(0, 0, B, H);

@@ -106,6 +106,7 @@ function automatBauen([x, z, dx, dz], farbe, spiel, aussehen, eigen = false) {
 
 function kabineAufstellen([x, z, dx, dz]) {
   const { g, lampe } = kabineBauen();
+  lampe.userData.eigen = true; // eigene Farbe je Kabine
   g.position.set(x, 0, z);
   g.rotation.y = Math.atan2(dx, dz);
   const mitte = new THREE.Vector3(x, 0, z), davor = new THREE.Vector3(x + dx * 1.3, 0, z + dz * 1.3);
@@ -226,6 +227,7 @@ export function halleBauen(behaelter) {
   // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
   let bau = null, gebaut = '';
   let aussehen = null, leuchtuhr = 0, nahRechts = 0; // welche Generation die Automaten hier zeigen, Uhr aller Lichter, so weit rückt die Nahansicht zur Seite
+  let betreten = false; // das Zimmer wurde gerade erst gezeigt, und seither hat man es noch nicht im Hellen gesehen
   let gesehen = [], gezeichnet = null; // Aussehen je Zimmer, als man es zuletzt sah oder das Spiel begann, und der Spielstand dazu. Was im Büro dazukam, sieht man so beim nächsten Besuch entstehen.
   const funken = funkenBauen();
   szene.add(funken.g);
@@ -352,6 +354,7 @@ export function halleBauen(behaelter) {
       }
     }
     const extra = spiel === 'wc' ? waschtischBauen() : spiel === 'parkplatz' ? schrankeBauen() : null;
+    extra?.traverse((o) => { if (o.isMesh) o.userData.form = true; });
     extra?.position.set(spiel === 'parkplatz' ? -W / 2 + 1.2 : -W / 2 + 2.6, 0, D / 2 - 1.85);
     leuchter = (kronleuchter ??= kronleuchterBauen()).clone();
     leuchter.position.set(0, 3.7, -1);
@@ -379,7 +382,7 @@ export function halleBauen(behaelter) {
   const aussehenVon = (s, i = s.aktuell) => ({ generation: generation(ZIMMER[i].id, s.zimmer[i].stufen), trabanten: trabanten(ZIMMER[i].id, s.zimmer[i].stufen) });
   // Vor dem eigenen Automaten, für hohe Modelle etwas weiter weg
   function nahSetzen() {
-    const { x, z } = eigener.g.position, h = eigener.modell.hoehe, k = Math.max(1, (h + 0.35) / 2.9);
+    const { x, z } = eigener.g.position, h = eigener.modell.hoehe, k = Math.max(1, (h + 0.05) / 2.95);
     nahAnsicht = { ort: new THREE.Vector3(x - 3.3 * k, 2.35 + 0.4 * k, z + 3.4 * k), ziel: new THREE.Vector3(x, 1.45 + Math.max(0, h - 2.55) * 0.42, z) };
   }
   function aussehenAbgleichen(s) {
@@ -392,7 +395,7 @@ export function halleBauen(behaelter) {
     alle.forEach((a, i) => {
       const modell = a.holen(neu); // jetzt gleich für alle, sonst stockt mitten im Wechsel das Bild
       a.modell.dehnen(1, 1); // falls der vorige Wechsel noch läuft
-      a.wechsel = zurueck || ruhig.matches ? null : { t: -i * schritt - (nachbau ? WECHSEL.warten : 0), gross, modell };
+      a.wechsel = zurueck || ruhig.matches ? null : { t: -i * schritt - (betreten ? WECHSEL.warten : 0), gross, modell };
       if (!a.wechsel) umziehen(a, modell); else if (!i || a === eigener) renderer.compile(modell.g, kamera, szene); // damit das erste Bild danach nicht stockt
     });
   }
@@ -525,6 +528,7 @@ export function halleBauen(behaelter) {
   function putzenBewegen(dt) {
     if (!schmutz) return;
     const { da, orte } = schmutz, viele = da.filter(Boolean).length, soll = sollDreck(), f = figuren.get('putzkraft');
+    if (soll - viele > 3 || (!f && viele - soll > 3)) return schmutz.alle(soll); // anderer Spielstand
     if (viele < soll) schmutz.zeigen(da.indexOf(false), true);
     if (viele > soll + (f ? 4 : 0)) schmutz.zeigen(da.lastIndexOf(true), false); // kommt sie nicht nach, hilft das Bild etwas nach
     if (!f) return;
@@ -780,7 +784,7 @@ export function halleBauen(behaelter) {
     if (gebaut !== schluessel) {
       gebaut = schluessel;
       plan = umbauen(s);
-      nachbau = true;
+      nachbau = betreten = true;
       const { breite: W, tiefe: D } = plan;
       leute = leuteBauen(plan.spiel === 'eingang' ? [-W / 2 - 8, -D / 2 - 6, W / 2 + 7, -D / 2 + GEHWEG - 0.2] : [-W / 2, -D / 2, W / 2, D / 2]);
       umgebung = -1;
@@ -801,7 +805,7 @@ export function halleBauen(behaelter) {
       a.wegraeumen?.();
     }
     if (eigener) {
-      if (!dunkel) aussehenAbgleichen(s);
+      if (!dunkel) { aussehenAbgleichen(s); betreten = false; }
       if (plan.spiel === 'crash') eigener.anschreiben('REKORD IM HAUS', geld(s.statistik.gaeste.hoechster)); else eigener.anschreiben('ZAHLT GÄSTEN', geld(einsatz(s, s.aktuell) * SYMBOLE[0].faktor));
     }
     gaesteAbgleichen(s);
@@ -854,6 +858,7 @@ export function halleBauen(behaelter) {
     });
     personal.length = team.children.length;
     // Kam etwas dazu oder weg, lesen die Gehenden neu ab, was im Raum steht. Was in einem Gerät mit festem Umriss steckt, zählt nicht.
+    dreckig = z.dreck / DRECK.hoechstens;
     const zaehlen = (o) => (!o.visible ? 0 : o.userData.umriss ? 1 : o.children.reduce((n, k) => n + zaehlen(k), 1)), dinge = zaehlen(bau);
     if (dinge !== umgebung) {
       umgebung = dinge;
@@ -862,7 +867,6 @@ export function halleBauen(behaelter) {
       const dame = empfang?.children.find((k) => k.userData.mensch);
       if (dame !== gastgeberin?.g) gastgeberin = dame ? { g: dame, gelenke: gelenkeVon(dame) } : null;
     }
-    dreckig = z.dreck / DRECK.hoechstens;
     if (schmutz) { schmutz.waende(dreckig); putzkraftAbgleichen(z, s.aktuell, neuGebaut); }
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
@@ -1163,6 +1167,7 @@ export function halleBauen(behaelter) {
   }
   new ResizeObserver(anpassen).observe(behaelter);
   anpassen();
+  renderer.compile(funken.g, kamera, szene); // sonst stockt das Bild beim allerersten Funken
 
   // Nur rechnen, solange die Halle zu sehen ist.
   let sichtbar = true, vorher = performance.now();

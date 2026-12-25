@@ -543,7 +543,7 @@ function ausbauText(s, i, id, anzahl) {
 
 // Wann eine Verbesserung das nächste Mal etwas Neues bringt: kurz neben der Stufe, genau beim Darüberfahren
 function naechsterSprung(d, id, stufe) {
-  const alle = AUSBAU.einsatz.sprungAlle, doppelt = id === 'einsatz' ? (Math.floor(stufe / alle) + 1) * alle : 0, neu = naechstesNeues(d.id, id, stufe);
+  const alle = AUSBAU.einsatz.sprungAlle, doppelt = id === 'einsatz' ? (Math.floor(stufe / alle) + 1) * alle : 0, neu = raum.atmosphaere && naechstesNeues(d.id, id, stufe);
   if (!neu) return doppelt ? [`, ×2 ab ${doppelt}`, `Ab Stufe ${doppelt} verdoppelt sich der Einsatz`] : ['', ''];
   return [`, neu ab ${neu.ab}`, `Ab Stufe ${neu.ab}: ${neu.name}${!doppelt ? '' : doppelt === neu.ab ? ', und der Einsatz verdoppelt sich' : `. Ab Stufe ${doppelt} verdoppelt sich der Einsatz`}`];
 }
@@ -554,7 +554,7 @@ export function dreckText(s, i) { // ganzer Satz für die Meldungen
   return { eingang: `${weniger} VIP-Gäste`, toiletten: `${weniger} Zufriedenheit` }[ZIMMER[i].id] ?? `${weniger} Gäste, sie bleiben ${zahl(DRECK.bleiben * n * 100)} % kürzer`;
 }
 function dreckKurz(s, i) {
-  const n = sp.dreckstufe(s, i), minus = (anteil) => `−${zahl(anteil * n * 100)} %`;
+  const n = sp.dreckstufe(s, i), minus = (anteil) => `−${zahl(anteil * n * 100)}\u00a0%`;
   if (!n) return 'Gäste fühlen sich wohl';
   return { eingang: `VIP-Gäste: ${minus(DRECK.gaeste)}`, toiletten: `Kundenzufriedenheit: ${minus(DRECK.gaeste)}` }[ZIMMER[i].id] ?? `Neue Gäste: ${minus(DRECK.gaeste)}, ${ZIMMER[i].art === 'spiel' ? 'Spielzeit' : 'Aufenthalt'}: ${minus(DRECK.bleiben)}`;
 }
@@ -722,6 +722,7 @@ export function zeitungZeigen(artikel) {
 // Nach dem Zurücksetzen fängt auch die Liste neu an
 export function meldungenLeeren() {
   meldungen.length = ungelesen = 0;
+  $('meldungen').replaceChildren(); // auch die sichtbaren, ihre Knöpfe führten sonst in Zimmer, die es nicht mehr gibt
   meldungenZeichnen();
 }
 

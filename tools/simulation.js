@@ -2,7 +2,8 @@
 //   node tools/simulation.js          Ablauf mit zwei Spielweisen (rechnet mit erwarteten Einnahmen)
 //   node tools/simulation.js faktor   vergleicht Preisfaktoren für weitere Automaten und Tische
 import * as sp from '../js/spiel.js';
-import { ZIMMER, START_ZIMMER, RATEN, HAUSVORTEIL, AUSBAU } from '../js/balance.js';
+import { ZIMMER, START_ZIMMER, RATEN, HAUSVORTEIL, AUSBAU, DIA } from '../js/balance.js';
+import { zahl } from '../js/zahlen.js';
 import { fileURLToPath } from 'node:url';
 
 export function zufall(seed) { // mulberry32
@@ -71,7 +72,13 @@ export const spielweisen = {
   },
 };
 
-// Schnell: rechnet Sekunde für Sekunde mit erwarteten statt gewürfelten Einnahmen.
+// Was ein Besuch des Diamant-VIPs im Schnitt bringt: Er spielt dort, wo die Einsätze am höchsten sind.
+function diaBesuch(s) {
+  const i = s.zimmer.reduce((best, _, k) => (sp.istSpiel(k) && sp.einsatz(s, k) > sp.einsatz(s, best) ? k : best), 0);
+  return sp.einsatz(s, i) * sp.vipFaktor(s) * DIA.mal * s.zimmer[i].hausvorteil * sp.rundenJeGast(s, i);
+}
+
+// Schnell: rechnet Sekunde für Sekunde mit erwarteten statt gewürfelten Einnahmen. Der Diamant-VIP kommt nach Plan, danach kommen eine Weile mehr Gäste.
 export function durchspielen(name, stunden = 4) {
   const s = sp.neuerSpielstand(), marken = {}, { alle, waehlen } = spielweisen[name];
   let ziel = null, kaeufe = 0, laengstePause = 0, letzter = 0;
@@ -84,7 +91,9 @@ export function durchspielen(name, stunden = 4) {
       if (marken.rivaleStart === undefined) { marken.rivaleStart = s.zeit; marken.staerkeStart = sp.staerke(s); }
       if (s.rivale.anteil >= 100) { s.rivale.besiegt = true; marken.sieg = s.zeit; s.zimmer.forEach((z, i) => sp.setzeHausvorteil(s, i, 0.08)); }
     }
-    const e = sp.erwarteteEinnahmen(s);
+    const da = s.zeit > 0 && s.zeit % DIA.alle === 0, e = sp.erwarteteEinnahmen(s) + (da ? diaBesuch(s) : 0);
+    s.dia.bonus = da ? DIA.bonus.dauer : Math.max(0, s.dia.bonus - 1);
+    if (da) marken.dia ??= e / sp.erwarteteEinnahmen(s);
     sp.putzen(s, 1);
     s.kasse += e;
     s.statistik.verdient += e;
@@ -109,7 +118,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const name of Object.keys(spielweisen)) {
     const { s, marken: m, kaeufe, laengstePause } = durchspielen(name, Number(process.argv[2]) || 3);
     console.log(`${name.padEnd(11)} Faktor ${AUSBAU.einheit.wachstum}  Raten ${[1, 2, 3].map((n) => min(m[`rate${n}`])).join('')}  ${ZIMMER.slice(START_ZIMMER).map((z) => z.name).join('/')} ${ZIMMER.slice(START_ZIMMER).map((_, k) => k + START_ZIMMER + 1).map((n) => min(m[`zimmer${n}`])).join('')}  Rivale ${min(m.rivaleStart)} bis ${min(m.sieg)} min`);
-    console.log(`  neues Zimmer bringt sofort ${ZIMMER.slice(START_ZIMMER).map((_, k) => k + START_ZIMMER + 1).map((n) => (m[`anteil${n}`] * 100).toFixed(0) + ' %').join(', ')} dazu, Stärke am Anfang ${m.staerkeStart?.toFixed(0)}, ${kaeufe} Käufe, längste Pause ${min(laengstePause)} min`);
+    console.log(`  neues Zimmer bringt sofort ${ZIMMER.slice(START_ZIMMER).map((_, k) => k + START_ZIMMER + 1).map((n) => (m[`anteil${n}`] * 100).toFixed(0) + ' %').join(', ')} dazu, Stärke am Anfang ${m.staerkeStart?.toFixed(0)}, ${kaeufe} Käufe, längste Pause ${min(laengstePause)} min, der erste Diamant-VIP bringt so viel wie ${zahl(m.dia)} Sekunden sonst`);
     console.log('  Ende:', s.zimmer.map((z) => `${z.einheiten} (E${z.stufen.einsatz} W${z.stufen.werbung} G${z.stufen.getraenke} P${z.stufen.personal})`).join('  '), sp.erwarteteEinnahmen(s).toExponential(1), '$/s');
   }
 }

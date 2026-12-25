@@ -8,7 +8,8 @@ register(`data:text/javascript,${encodeURIComponent(`export const resolve = (nam
 const nichts = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nichts), apply: () => nichts, set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => nichts }) };
 const THREE = await import(three);
-const { sammler, einfaerben, STOFF, licht, rund, drehteil, vorne } = await import('../js/teile/bausatz.js');
+const { sammler, einfaerben, STOFF, licht, leuchtzeit, rund, drehteil, vorne } = await import('../js/teile/bausatz.js');
+const { DARUNTER } = await import('../js/teile/automatenbild.js');
 
 const netze = (g) => { const n = []; g.traverse((o) => { if (o.isMesh) n.push(o); }); return n; };
 
@@ -60,7 +61,7 @@ test('Bausatz: umfärben rechnet nur die Farben des Lacks neu, die Form teilen s
 });
 
 const { automatHolen } = await import('../js/teile/automaten.js');
-const { GENERATIONEN } = await import('../js/balance.js');
+const { GENERATIONEN, SYMBOLE } = await import('../js/balance.js');
 const alle = Object.keys(GENERATIONEN).flatMap((id) => GENERATIONEN[id].namen.flatMap((name, gen) => [false, true].map((eigen) => ({ was: `${name}${eigen ? ', eigener' : ''}`, spiel: id === 'crash' ? 'crash' : 'automat', gen, eigen }))));
 const dreiecke = (g) => netze(g).reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0);
 
@@ -79,16 +80,60 @@ test('Automaten: in der Reihe schmal, niedrig genug für das Schild und sparsam,
   }
 });
 
-test('Automaten: jeder hat Hebel und Anzeige, und jede Generation ist grösser oder prächtiger als die erste', () => {
+// Woran man eine Generation erkennt: wie ihre Anzeige gemalt wird, ob sie am Boden leuchtet, ob sich etwas bewegt und wie gross sie ist
+const MERKMALE = {
+  automat: [['fenster', 0, false], ['schirm', 0, false], ['walzen', 1, false], ['neon', 1, false], ['walzen', 1, false], ['walzen', 1, true]],
+  crash: [['riss', 0, false], ['schirm', 0, true], ['schirm', 1, false], ['neon', 1, false], ['schirm', 1, false], ['schirm', 1, true]],
+};
+test('Automaten: jeder hat Hebel und Anzeige, jede Generation sieht anders aus, die erste ist klein und schlicht', () => {
   for (const { was, spiel, gen, eigen } of alle) {
-    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, eigen, trabanten: 0 });
+    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, eigen, trabanten: 0 }), [art, leuchten, bewegt] = MERKMALE[spiel][gen], hoch = new THREE.Box3();
+    a.g.updateMatrixWorld(true);
+    for (const n of netze(a.g)) if (!n.userData.schein) hoch.expandByObject(n);
+    assert.equal(a.art, art, `${was}: Anzeige`);
+    assert.equal(netze(a.g).filter((n) => n.userData.schein).length, leuchten, `${was}: Lichtschein am Boden`);
+    assert.equal(!!a.bewegen, bewegt, `${was}: bewegt sich`);
+    assert.equal(!!a.tafel, eigen && gen === 3, `${was}: Leuchttafel`);
+    assert.ok(Math.abs(hoch.max.y - a.hoehe) < 0.15, `${was}: ${hoch.max.y.toFixed(2)} m hoch, gemeldet ${a.hoehe.toFixed(2)}`);
+    assert.ok(gen ? a.hoehe > 2.4 : a.hoehe < 2, `${was}: ${a.hoehe}`);
     let oben = a.hebel;
     while (oben?.parent) oben = oben.parent;
     assert.equal(oben, a.g, `${was}: Hebel hängt am Automaten`);
     assert.ok(a.anzeige?.isMesh && a.anzeige.geometry.attributes.uv, `${was}: Anzeige`);
-    assert.ok(['fenster', 'schirm', 'riss', 'walzen', 'neon'].includes(a.art), `${was}: ${a.art}`);
-    assert.ok(a.hoehe > 1.5 && a.hoehe < 4.2, `${was}: Höhe ${a.hoehe}`);
   }
+  for (const spiel of ['automat', 'crash']) for (const eigen of [false, true]) {
+    const formen = [0, 1, 2, 3, 4, 5].map((generation) => netze(automatHolen({ generation, farbe: 1, spiel, eigen }).g).map((n) => n.geometry.attributes.position.count).join());
+    assert.equal(new Set(formen).size, 6, `${spiel}, eigen ${eigen}: sechs verschiedene Modelle`);
+  }
+});
+
+test('Automaten: mit jeder weiteren Verdopplung kreisen mehr kleine Diamanten, aber nur um den grossen', () => {
+  for (const spiel of ['automat', 'crash']) {
+    const viele = (generation, trabanten) => dreiecke(automatHolen({ generation, farbe: 1, spiel, eigen: false, trabanten }).g), [ohne, zwei, zwoelf] = [0, 2, 12].map((n) => viele(5, n));
+    assert.ok(ohne < zwei && zwei < zwoelf, `${ohne}, ${zwei}, ${zwoelf}`);
+    assert.ok(Math.abs((zwoelf - ohne) / (zwei - ohne) - 6) < 0.01, 'zwölf sind sechsmal so viele wie zwei');
+    assert.equal(viele(4, 12), viele(4, 0), 'Gold hat keine');
+  }
+});
+
+test('Lichter: Lauflicht, Balken und Farbwechsel laufen im Shader mit der gemeinsamen Uhr', () => {
+  const s = sammler(), g = new THREE.Group();
+  s.put(licht(0xffffff, 'lauf', 1), new THREE.BoxGeometry(1, 1, 1));
+  s.fertig(g);
+  const [netz] = netze(g), shader = { uniforms: {}, vertexShader: THREE.ShaderLib.basic.vertexShader, fragmentShader: THREE.ShaderLib.basic.fragmentShader };
+  netz.material.onBeforeCompile(shader);
+  assert.deepEqual([...netz.geometry.attributes.takt.array.slice(0, 2)], [1, 1], 'Art und Wert stehen an jeder Ecke');
+  assert.match(shader.vertexShader, /attribute vec2 takt;[\s\S]*uniform float zeit;[\s\S]*takt\.x > 0\.5[^;]*floor\(zeit/, 'Three.js hat die Stellen zum Einsetzen noch');
+  leuchtzeit(12.5);
+  assert.equal(shader.uniforms.zeit.value, 12.5);
+});
+
+test('Walzen: Was unter der Gewinnlinie steht, wirkt nie wie ein knapp verpasster Gewinn', () => {
+  const ids = SYMBOLE.map((s) => s.id);
+  assert.deepEqual(Object.keys(DARUNTER).sort(), [...ids].sort());
+  assert.equal(new Set(Object.values(DARUNTER)).size, ids.length, 'jedes hat ein anderes darunter: drei gleiche unten gibt es nur bei drei gleichen auf der Linie');
+  const felder = Object.fromEntries(SYMBOLE.map((s) => [s.id, s.felder])), ueberSieben = ids.find((id) => DARUNTER[id] === 'sieben');
+  assert.ok(felder[ueberSieben] <= 2, `die Sieben steht nur unter einem seltenen Symbol, nicht unter ${ueberSieben}`);
 });
 
 test('Automaten: zwei gleiche teilen sich alle Formen, auch Podest und kleine Diamanten', () => { // sonst wächst der Speicher mit jedem Zimmerwechsel
@@ -132,11 +177,17 @@ test('Funken: dreissig Geräte auf einmal sprengen den Vorrat nicht, und beim Le
   assert.equal(f.g.visible, false);
 });
 
-test('Automaten: beim Bewegen dreht sich nur, was sich drehen soll, und nichts wird kaputt', () => {
+test('Automaten: beim Bewegen drehen sich nur Propeller, Diamant, UFO und die kleinen Diamanten, das Gehäuse steht still', () => {
   for (const { was, spiel, gen, eigen } of alle) {
-    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, eigen, trabanten: gen === 5 ? 4 : 0 });
-    for (let t = 0; t < 3; t += 0.5) a.bewegen?.(t);
-    a.g.updateMatrixWorld(true);
-    for (const n of netze(a.g)) assert.ok(n.matrixWorld.elements.every(Number.isFinite), was);
+    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, eigen, trabanten: gen === 5 ? 4 : 0 }), lage = () => { a.g.updateMatrixWorld(true); return netze(a.g).map((n) => [...n.matrixWorld.elements]); };
+    a.bewegen?.(0);
+    const vorher = lage();
+    a.bewegen?.(1.3);
+    const nachher = lage(), bewegt = vorher.map((m, i) => m.some((w, k) => Math.abs(w - nachher[i][k]) > 1e-6)), n = bewegt.filter(Boolean).length;
+    assert.ok(nachher.flat().every(Number.isFinite), was);
+    assert.equal(n > 0, !!a.bewegen, `${was}: ${n} Teile bewegen sich`);
+    assert.ok(n <= 3, `${was}: ${n} Teile bewegen sich`);
+    netze(a.g).forEach((netz, i) => { if (netz.name === 'anzeige' || netz.userData.schein) assert.ok(!bewegt[i], `${was}: ${netz.name} steht still`); });
+    assert.ok(!bewegt[0], `${was}: das Gehäuse steht still`);
   }
 });

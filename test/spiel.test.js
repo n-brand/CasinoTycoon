@@ -14,7 +14,8 @@ import { zufall, durchspielen } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
 const laufen = (s, sekunden, rng) => { for (let i = 0; i < sekunden * 10; i++) sp.schritt(s, 0.1, rng); };
-const putzen = (s) => { for (const z of s.zimmer) Object.assign(z, { dreck: 0, putzkraft: true }); }; // überall sauber, für Tests, in denen es nicht um Dreck geht (siehe dreck.test.js)
+// Überall sauber und kein Diamant-VIP, für Tests, die lange laufen und Einnahmen vergleichen (siehe dreck.test.js und dia.test.js)
+const alltag = (s) => { for (const z of s.zimmer) Object.assign(z, { dreck: 0, putzkraft: true }); s.dia.kommt = Infinity; };
 
 test('Auszahlungsquote ist genau 1 - Hausvorteil', () => {
   for (const h of [0.02, 0.08, 0.15, 0.25]) nah(auszahlungsquote(h), 1 - h, 1e-12, `Quote bei ${h}`);
@@ -76,6 +77,7 @@ test('Poker: Blätter werden richtig erkannt', () => {
 test('Mehr Hausvorteil bringt mehr pro Runde, aber Gäste bleiben kürzer', () => {
   const messen = (h) => {
     const s = sp.neuerSpielstand(), rng = zufall(3);
+    alltag(s);
     s.zimmer[0].einheiten = 14;
     s.zimmer[sp.nummer('bar')].einheiten = 0; // nur die Automaten zählen hier
     s.zimmer[0].hausvorteil = h;
@@ -253,7 +255,7 @@ test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => 
   const bar = sp.nummer('bar'), wc = sp.nummer('toiletten'), s = sp.neuerSpielstand();
   s.kasse = 1e12;
   while (s.zimmer.length <= bar) sp.zimmerKaufen(s);
-  putzen(s);
+  alltag(s);
   s.zimmer[wc].einheiten = 0;
   assert.equal(sp.zufriedenheit(s), 0);
   const vorher = [sp.einsatz(s, 0), sp.erwarteteEinnahmen(s, bar)];
@@ -483,6 +485,7 @@ test('Einnahmen mit VIPs entsprechen der Erwartung', () => {
   const s = sp.neuerSpielstand(), ein = sp.nummer('eingang');
   s.kasse = 1e30;
   while (s.zimmer.length <= ein) sp.zimmerKaufen(s);
+  alltag(s);
   s.zimmer[ein].stufen.getraenke = 12;
   const soll = sp.einnahmeJeRunde(s, 0);
   let ist = 0, runden = 0;

@@ -2,7 +2,7 @@
 // Jede gibt es schlank für die Reihen (eigen: false) und fein für den Automaten, an dem man selbst spielt. Front nach -z, Boden bei 0.
 import * as THREE from 'three';
 import { canvasTex } from './helfer.js';
-import { STOFF, LACKLICHT, UMGEBUNG, licht, sammler, einfaerben, zufall, rund, quader, vielflach, drehteil, rohr, rahmen, eckrahmen, versatz, glatt, vorne, kurve } from './bausatz.js';
+import { STOFF, LACKLICHT, UMGEBUNG, licht, sammler, einfaerben, zufall, rund, quader, vielflach, drehteil, rohr, rahmen, eckrahmen, versatz, glatt, vorne } from './bausatz.js';
 import { kunst, schreiben } from './automatenbild.js';
 import { gehaeuse, FRONT, bogen, LAMPE } from './gehaeuse.js';
 
@@ -80,7 +80,7 @@ function schaebig(fein, crash) {
   }
   for (const q of [-1, 1]) s.put(blech, holz(0.07, 0.54, 0.03), q * 0.34, 0.27, -0.35);
   s.put(blech, holz(0.82, 0.025, 0.7), 0, 0.555, 0);
-  let anzeige, art = 'fenster', oben;
+  let anzeige, art = 'fenster';
   if (crash) { // alter Fernseher mit Antenne, daran hängt ein Papierflieger
     k.put(blech, auflegen(rund(0.7, 0.58, 0.5, 0.05, fein ? 3 : 1), BILD.blech, (x, y, z) => [(x + 0.36 + (z + 0.25) * 0.6) / 1.1, (y + 0.3) / 0.62]), 0, 0.31, 0);
     k.put(STOFF.schwarz, rahmen(0.54, 0.45, 0.46, 0.35, 0.03, 0.05, 0.006), -0.05 + 0.02, 0.33, -0.255);
@@ -94,7 +94,6 @@ function schaebig(fein, crash) {
     flieger.setAttribute('position', new THREE.Float32BufferAttribute([...seiten, ...seiten.map((f) => [...f].reverse())].flat(2), 3)); // Papier sieht man von beiden Seiten
     flieger.computeVertexNormals();
     k.put(STOFF.papier, flieger, -0.24, 1.02, 0.02, 0.5, 0.7, 0.2);
-    oben = 1.75;
   } else { // mechanischer Automat in Grabsteinform, leicht schief und mit einer Beule
     const form = new THREE.Shape();
     form.moveTo(-0.33, 0); form.lineTo(0.33, 0); form.lineTo(0.33, 0.62); form.absarc(0, 0.62, 0.33, 0, Math.PI, false); form.lineTo(-0.33, 0);
@@ -118,7 +117,6 @@ function schaebig(fein, crash) {
     k.put(blech, auflegen(vorne(0.17, 0.105), BILD.zettel, (x, y) => [0.5 - x / 0.17, y / 0.105 + 0.5]), -0.2, 0.235, -0.2575, 0, 0, -0.09);
     k.put(STOFF.eisen, drehteil([[0.024, 0], [0.024, 0.035]], 'y', 10), 0, 0.94, -0.02);
     k.put(licht(0xffd890, 'flackern'), new THREE.SphereGeometry(0.035, fein ? 16 : 8, fein ? 12 : 6), 0, 1.0, -0.02);
-    oben = 1.68;
   }
   kiste.position.y = 0.57;
   kiste.rotation.z = -0.02;
@@ -128,7 +126,7 @@ function schaebig(fein, crash) {
   hebel.put(STOFF.eisen, drehteil([[0.045, -0.02], [0.05, 0.02]], 'x', 12));
   hebel.put(STOFF.eisen, rohr([[-0.01, 0, 0], [-0.03, 0.16, -0.01], [-0.035, 0.36, 0]], 0.012, fein ? 12 : 4, fein ? 8 : 5));
   hebel.put(STOFF.schwarz, new THREE.SphereGeometry(0.042, fein ? 18 : 8, fein ? 12 : 6), -0.035, 0.38, 0);
-  return { s, anzeige: anzeige.applyMatrix4(kiste.matrix), art, hebel, hebelort: [crash ? -0.38 : -0.36, 1.0, 0], mass: 1.08, oben: oben * 1.08 };
+  return { s, anzeige: anzeige.applyMatrix4(kiste.matrix), art, hebel, hebelort: [crash ? -0.38 : -0.36, 1.0, 0], mass: 1.08 };
 }
 
 // ---- 2 Klassiker und Propeller: das Modell, mit dem das Casino angefangen hat ----
@@ -171,7 +169,7 @@ function klassisch(fein, crash) {
   hebel.put(STOFF.chrom, new THREE.CylinderGeometry(0.06, 0.06, 0.08, fein ? 20 : 10).rotateZ(Math.PI / 2));
   hebel.put(STOFF.chrom, new THREE.CylinderGeometry(0.017, 0.017, 0.5, fein ? 10 : 6), -0.04, 0.25, 0);
   hebel.put(STOFF.rot, new THREE.SphereGeometry(0.055, fein ? 18 : 10, fein ? 14 : 7), -0.04, 0.52, 0);
-  const v = { s, anzeige: vorne(0.56, 0.42).translate(0, 0, -0.028).applyMatrix4(schirm.matrix), art: 'schirm', hebel, hebelort: [-B / 2 - 0.05, 1.1, 0.02], mass: 1.25, oben: 2.55, beweglich: [] };
+  const v = { s, anzeige: vorne(0.56, 0.42).translate(0, 0, -0.028).applyMatrix4(schirm.matrix), art: 'schirm', hebel, hebelort: [-B / 2 - 0.05, 1.1, 0.02], mass: 1.25, beweglich: [] };
   if (crash) { // Doppeldecker auf einem Ständer, der Propeller dreht
     const rot = { farbe: 0xc8202a, metall: 0.2, rau: 0.35 }, creme = { farbe: 0xf3e4bd, metall: 0, rau: 0.6 }, f = sammler(), lage = new THREE.Group(), n = fein ? 18 : 9;
     s.put(STOFF.chrom, rohr([[0, 1.95, 0.06], [0, 2.08, 0.06], [0, 2.14, 0.04]], 0.012, 5, 6));
@@ -194,7 +192,6 @@ function klassisch(fein, crash) {
     halter.rotation.copy(lage.rotation);
     halter.add(dreht);
     v.beweglich.push([halter, (o, t) => { o.children[0].rotation.z = t * 14; }]);
-    v.oben = 2.95;
   }
   return v;
 }
@@ -220,7 +217,7 @@ function lichter(fein, crash) {
     s.put(licht(0xfff9e6, 'lauf', 1), drehteil([[0.026, 0.056], [0.026, 0.088]], 'y', n), 0, 2.036, 0.02);
     s.put(STOFF.chrom, drehteil([[0.028, 0.086], [0.028, 0.093], [0.016, 0.101], [0, 0.103]], 'y', n), 0, 2.036, 0.02);
   }
-  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, oben: crash ? 2.95 : 2.75, beweglich: [], schein: [bodenschein(0xffb060, 2.4, 0.22)] };
+  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, beweglich: [], schein: [bodenschein(0xffb060, 2.4, 0.22)] };
 }
 
 // ---- 4 Neon und Neonrakete ----
@@ -242,7 +239,7 @@ function neon(fein, crash) {
     zeichnen([[0.13, 0.42], [0, 0.425], [-0.13, 0.42], [-0.1, 0.33], [0, 0.17], [0.03, 0.02]], 0.02, licht(CYAN));
     zeichnen([[0.17, 0.465], [0, 0.472], [-0.18, 0.465], [-0.14, 0.32], [-0.03, 0.16], [0, 0.02]], 0.012, licht(PINK, 'bunt', 0.9));
   }
-  const v = { s, ...rest, art: 'neon', mass: 1.25, oben: fein ? 4.05 : 2.95, beweglich: [], schein: [bodenschein(PINK, 2.6, 0.6), hof(CYAN, 0.75, 0.5, 0, y0 + 0.22 * k, 0.05)] };
+  const v = { s, ...rest, art: 'neon', mass: 1.25, beweglich: [], schein: [bodenschein(PINK, 2.6, 0.6), hof(CYAN, 0.75, 0.5, 0, y0 + 0.22 * k, 0.05)] };
   if (fein) { // Anzeigeturm und zwei Lichtsäulen
     s.put(schwarz, new THREE.CylinderGeometry(0.66, 0.66, 0.92, 26, 1, false, Math.PI - 0.66, 1.32), 0, 2.52, 0.475);
     const rand = [];
@@ -290,7 +287,7 @@ function gold(fein, crash) {
   const r = zufall(19), muenze = fein ? drehteil([[0, -0.003], [0.026, -0.003], [0.028, 0], [0.026, 0.003], [0, 0.003]], 'y', 16) : drehteil([[0.028, -0.004], [0.028, 0.004], [0, 0.005]], 'y', 6);
   for (let i = 0; i < (fein ? 60 : 14); i++) { const a = r() * Math.PI, w = Math.sqrt(r()) * 0.12; s.put(i % 5 ? GOLD : TIEFGOLD, muenze, Math.cos(a) * w * 1.5, 0.17 + (1 - w / 0.12) * 0.09 * r(), -0.34 - Math.sin(a) * w, (r() - 0.5) * 1.3, r() * 3, (r() - 0.5) * 1.3); }
   for (let i = 0; i < (fein ? 150 : 18); i++) { const a = r() * Math.PI, w = Math.sqrt(r()) * (fein ? 0.4 : 0.2), h = Math.max(0, 0.1 - w * 0.25) * r(), kipp = h > 0.02 ? 1.4 : 0.12; s.put(i % 5 ? GOLD : TIEFGOLD, muenze, Math.cos(a) * w * 1.3, 0.006 + h, (fein ? -0.55 : -0.44) - Math.sin(a) * w * 0.75, (r() - 0.5) * kipp, r() * 3, (r() - 0.5) * kipp); }
-  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, oben: fein ? 3.3 : 3.0, beweglich: [], schein: [bodenschein(0xffb53a, 2.6, 0.45)] };
+  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, beweglich: [], schein: [bodenschein(0xffb53a, 2.6, 0.45)] };
 }
 
 // ---- 6 Diamant und UFO ----
@@ -345,7 +342,7 @@ function diamant(fein, crash) {
   } else brillant(stueck, R, 12, fein);
   stueck.fertig(oben);
   oben.position.y = y0;
-  const v = { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, oben: fein ? 4.1 : 3.05, beweglich: [[oben, (o, t) => { o.rotation.y = t * (crash ? 0.5 : 0.8); o.position.y = y0 + Math.sin(t * 1.4) * (fein ? 0.035 : 0.015); }]], schein: [bodenschein(0x5ac8ff, 2.8, 0.6), hof(0x9fe0ff, fein ? 2 : 0.8, 0.5, 0, y0, 0.1)], trabant: { y: y0, weit: fein ? 0.52 : 0.26, gross: fein ? 0.05 : 0.036, ecken: fein ? 8 : 5 } };
+  const v = { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, beweglich: [[oben, (o, t) => { o.rotation.y = t * (crash ? 0.5 : 0.8); o.position.y = y0 + Math.sin(t * 1.4) * (fein ? 0.035 : 0.015); }]], schein: [bodenschein(0x5ac8ff, 2.8, 0.6), hof(0x9fe0ff, fein ? 2 : 0.8, 0.5, 0, y0, 0.1)], trabant: { y: y0, weit: fein ? 0.52 : 0.26, gross: fein ? 0.05 : 0.036, ecken: fein ? 8 : 5 } };
   return v;
 }
 
@@ -367,8 +364,9 @@ function podest() { // der eigene Automat steht auf einer beleuchteten Bühne
   return s.fertig(g);
 }
 const vorlage = (generation, spiel, eigen) => einmal(`${generation}/${spiel}/${eigen}`, () => {
-  const { s, hebel, ...v } = BAUEN[generation](eigen, spiel === 'crash');
-  return { beweglich: [], schein: [], ...v, koerper: s.fertig(new THREE.Group()), hebel: hebel.fertig(new THREE.Group()) };
+  const { s, hebel, ...v } = BAUEN[generation](eigen, spiel === 'crash'), koerper = s.fertig(new THREE.Group()), hoch = new THREE.Box3().setFromObject(koerper);
+  for (const [o] of v.beweglich ?? []) hoch.expandByObject(o);
+  return { beweglich: [], schein: [], ...v, koerper, hoehe: hoch.max.y * v.mass, hebel: hebel.fertig(new THREE.Group()) };
 });
 const steinring = ({ weit, gross, ecken }, viele) => einmal(`ring/${weit}/${viele}`, () => {
   const s = sammler();
@@ -396,5 +394,5 @@ export function automatHolen({ generation, farbe, spiel, eigen = false, trabante
   if (tafel) innen.add(tafel);
   g.add(innen);
   if (eigen) { g.add(einmal('podest', podest).clone()); innen.position.y = 0.085; }
-  return { g, hebel, anzeige, art: v.art, tafel, hoehe: v.oben, bewegen: tun.length ? (t) => { for (const f of tun) f(t); } : null, dehnen(breit, hoch) { innen.scale.set(v.mass * breit, v.mass * hoch, v.mass * breit); } };
+  return { g, hebel, anzeige, art: v.art, tafel, hoehe: v.hoehe, bewegen: tun.length ? (t) => { for (const f of tun) f(t); } : null, dehnen(breit, hoch) { innen.scale.set(v.mass * breit, v.mass * hoch, v.mass * breit); } };
 }
