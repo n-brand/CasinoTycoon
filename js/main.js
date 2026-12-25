@@ -3,7 +3,8 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
-import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA } from './balance.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN } from './balance.js';
+import { generation } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
 import { zahl } from './zahlen.js';
 
@@ -42,8 +43,14 @@ function zimmerFreischalten() {
 anzeige.aufbauen({
   neuZeichnen: zeichnen,
   kaufen(i, id, menge) {
+    const zimmer = ZIMMER[i].id, vorher = generation(zimmer, stand.zimmer[i].stufen);
     if (!sp.kaufen(stand, i, id, menge)) return;
-    ton('kauf');
+    const jetzt = generation(zimmer, stand.zimmer[i].stufen);
+    if (jetzt > vorher) { // im Büro sieht man es nicht, darum mit Knopf
+      const { mehrzahl, namen } = GENERATIONEN[zimmer];
+      ton('schulden');
+      anzeige.melden(`Neue ${mehrzahl}: ${namen[jetzt]}`, anzeige.raumZuSehen(i) ? undefined : { knopf: 'Anschauen', klick() { stand.aktuell = i; zeichnen(); } });
+    } else ton('kauf');
     sichern();
     zeichnen();
   },

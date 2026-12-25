@@ -241,6 +241,15 @@ test('Umgebung lesen: Möbel und Stehende kommen aus dem gebauten Raum, Teppich 
   for (const [x, z] of [[1.8, 0], [0, 1], [-3, 0], [3, 0], [0, 2.5], [0, -1.1]]) assert.ok(!am(x, z), `frei bei ${x}, ${z}`);
 });
 
+test('Umgebung: ein Gerät mit eigenem Umriss zählt als einfaches Rechteck, seine vielen Teile werden nicht gelesen', () => {
+  const teil = { visible: true, isMesh: true, userData: {}, children: [], get geometry() { throw new Error('Teile gelesen'); } };
+  const automat = { visible: true, userData: { umriss: [-0.5, -0.8, 0.5, 0.4] }, children: [teil], matrixWorld: { elements: [0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 2, 0, 1, 1] } }; // bei (2, 1), um 90 Grad gedreht: vorne (-z) zeigt nach -x
+  const { moebel } = umgebungLesen({ visible: true, userData: {}, children: [automat], matrixWorld: automat.matrixWorld }), x = moebel.map((m) => m[0]), z = moebel.map((m) => m[1]);
+  const nah = (a, b) => assert.ok(Math.abs(a - b) < 0.06, `${a} statt ${b}`);
+  nah(Math.min(...x), 1.2); nah(Math.max(...x), 2.4); nah(Math.min(...z), 0.5); nah(Math.max(...z), 1.5);
+  for (let a = 1.25; a < 2.4; a += 0.1) for (let b = 0.55; b < 1.5; b += 0.1) assert.ok(moebel.some(([mx, mz]) => Math.abs(mx - a) <= 0.1 && Math.abs(mz - b) <= 0.1), `Lücke bei ${a}, ${b}`);
+});
+
 test('Niemand hängt fest: ist der Platz dauerhaft besetzt, geht es nach ein paar Sekunden trotzdem weiter', () => {
   const leute = leuteBauen([-5, -3, 5, 3]), a = mensch(-4, 0), stur = mensch(3, 0);
   leute.schicken(stur, [p(3, 0)], { gleich: true });

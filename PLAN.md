@@ -6,6 +6,8 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr mit „Gestern“, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg, und man kann ihr folgen.
 
+Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln (Teil 1 von `docs/ausbau-sichtbar.md`).
+
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
 - Übliche Incrementals verteuern einzelne Stufen um 1.07 bis 1.15 und ganze neue Einnahmequellen um rund 12 (AdVenture Capitalist). Quellen: https://www.kongregate.com/en/pages/the-math-of-idle-games-part-i und https://github.com/ac2522/IdleFramework/blob/main/IDLE_GAME_MECHANICS_RESEARCH.md
@@ -15,6 +17,7 @@ Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnd
 
 Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, keine neuen Räume oder grossen Mechaniken. Das Spiel soll simpel, aber gut sein, darum ist auch der Parkplatz vorerst raus. Echte Karten und Rouletteergebnisse auf den 3D-Tischen braucht es nicht.
 
+- Ausbau sichtbar machen (`docs/ausbau-sichtbar.md`), nach Teil 1: 2 Wände, Boden, Licht, Werbung, Getränke und Personal, 3 Tische, 4 Bar, Toiletten und Eingang. Jeder Teil wird angesehen, bevor der nächste beginnt
 - Selbst spielen ist bei Blackjack und Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: Poker mit Karten tauschen, Blackjack mit Verdoppeln und Teilen
 - Ziel für das späte Spiel, wenn die Räume voll sind
 - Tempo selbst testen, auf einem echten Handy testen

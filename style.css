@@ -248,6 +248,9 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   [data-fenster=ausbauen] .mitte { justify-self: start; } [data-fenster=ausbauen] #raumleiste small { display: none; } [data-fenster=ausbauen] #raumleiste .bild { grid-row: auto; } /* macht dem Fenster rechts Platz */
 }
 @media (min-width: 821px) { [data-fenster=ausbauen] .halle.flach { right: 484px; } }
+/* Meldungen stehen zwischen dem Ziel links und „Ausbauen“ rechts, ist dort kein Platz, unter dem Raum. So sieht man die Geräte, die sich gerade verändern. */
+@media (min-width: 1200px) { [data-fenster=ausbauen] #meldungen { left: calc(50vw - 66px); width: min(480px, calc(100vw - 840px)); } }
+@media (min-width: 821px) and (max-width: 1199px) { [data-fenster=ausbauen] #meldungen { top: auto; bottom: calc(var(--unten) + 116px); left: calc((100vw - 476px) / 2); width: min(480px, calc(100vw - 500px)); } }
 @media (max-width: 1100px) {
   #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 64px); max-height: calc(100dvh - var(--oben) - 64px - var(--unten) - 116px); }
   #fenster-spielen { width: min(440px, calc(100vw - 2 * var(--rand))); } .spielspalten { grid-template-columns: minmax(0, 1fr); }

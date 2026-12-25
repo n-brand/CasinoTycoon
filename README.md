@@ -20,7 +20,7 @@ Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 
 ## Bedienung
 
-- Die Halle füllt den Bildschirm, die Kamera pendelt langsam. Mit dem Ausbau kommt Deko dazu.
+- Die Halle füllt den Bildschirm, die Kamera pendelt langsam. Mit dem Ausbau kommt Deko dazu, und die Automaten werden immer prächtiger, von der verbeulten Blechkiste bis zum Diamanten.
 - „Räume“ unten links wechselt das Zimmer, im „Büro“ lässt sich jedes Zimmer verwalten.
 - Unten in der Mitte stehen immer die Werte des gezeigten Zimmers: Einnahmen pro Minute, Preis und Dauer einer Runde, Anzahl Automaten oder Tische und Gäste. Rechts daneben sind Hausvorteil, Selbst spielen und Ausbauen. Beim Ausbauen bleibt der Raum neben dem Fenster zu sehen, so siehst du sofort, was dazukommt.
 - Ein Klick auf eine Person, und du folgst ihr: Sie kommt durch den Eingang, geht von Zimmer zu Zimmer und wieder nach Hause, die Ansicht wechselt mit. Links steht, was sie gerade macht und wie viel sie gewonnen oder verloren hat.

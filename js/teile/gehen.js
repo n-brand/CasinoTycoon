@@ -48,6 +48,7 @@ function haufenBauen() { // kleinstes f zuerst
 
 // Was in einem gebauten Raum im Weg steht, von oben gesehen: alles zwischen Knöchel und Kopf als Kästchen von 10 cm, dazu die Orte stehender Menschen
 // (userData.mensch). Liest die Three.js-Objekte nur. Neue Möbel und Deko werden dadurch von selbst umgangen.
+// Geräte aus vielen kleinen Teilen geben dafür nur ein Rechteck an (userData.umriss: [x0, z0, x1, z1]), das geht viel schneller.
 export function umgebungLesen(wurzel) {
   const felder = new Set(), steht = [], a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0];
   const feld = (x, z) => felder.add((Math.round(x * 10) + 2048) * 4096 + Math.round(z * 10) + 2048);
@@ -75,6 +76,11 @@ export function umgebungLesen(wurzel) {
     if (!o.visible) return;
     const e = o.matrixWorld.elements;
     if (o.userData.mensch) { steht.push({ x: e[12], z: e[14] }); return; }
+    if (o.userData.umriss) {
+      const [x0, z0, x1, z1] = o.userData.umriss, nx = Math.ceil((x1 - x0) * 10), nz = Math.ceil((z1 - z0) * 10);
+      for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * k / nz; feld(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]); }
+      return;
+    }
     if (o.isMesh) netzLesen(o.geometry, e);
     o.children.forEach(lesen);
   };

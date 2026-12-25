@@ -6,6 +6,7 @@ import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { VERBESSERUNGSBILD, gastBild } from './symbole.js';
+import { naechstesNeues } from './aussehen.js';
 import { zahl, geld, kosten, prozent, dauer, faktorText, datum } from './zahlen.js';
 
 export { geld } from './zahlen.js';
@@ -85,6 +86,9 @@ const knopfBauen = (eltern, klick, klasse = '') => {
 
 // ---- Fenster ----
 const UEBER_ALLEM = ['raeume', 'verwalten', 'erfolge']; // verdunkeln die Halle, die anderen stehen daneben
+const daneben = (id) => id === 'verwalten' && nurZimmer; // „Ausbauen“ steht neben dem Raum, damit man sieht, was sich verändert
+const verdunkelt = () => UEBER_ALLEM.includes(offen) && !daneben(offen);
+export const raumZuSehen = (i) => stand?.aktuell === i && !verdunkelt();
 function fensterSchliessen(zurueck = true) {
   if (!offen) return;
   $(`fenster-${offen}`).hidden = $('abdunkeln').hidden = true;
@@ -102,12 +106,11 @@ function fensterOeffnen(id, knopf) {
   oeffner = knopf;
   const el = $(`fenster-${id}`);
   el.hidden = false;
-  const daneben = id === 'verwalten' && nurZimmer; // „Ausbauen“ steht neben dem Raum, damit man sieht, was sich verändert
-  $('abdunkeln').hidden = daneben || !UEBER_ALLEM.includes(id);
-  document.body.dataset.fenster = daneben ? 'ausbauen' : id;
+  $('abdunkeln').hidden = !verdunkelt();
+  document.body.dataset.fenster = daneben(id) ? 'ausbauen' : id;
   knopf.setAttribute('aria-expanded', 'true');
   aktion.neuZeichnen();
-  if (daneben) raum.platzMachen(innerWidth > 820 ? el.offsetWidth + 14 : 0, innerWidth > 820 ? 0 : el.offsetHeight);
+  if (daneben(id)) raum.platzMachen(innerWidth > 820 ? el.offsetWidth + 14 : 0, innerWidth > 820 ? 0 : el.offsetHeight);
   if (id === 'spielen') raum.eigenerAutomat(true, innerWidth > 820 ? Math.max(0, el.offsetWidth - 340) / 2 : 0); // Mitte zwischen Ziel links und Fenster rechts
   if (id === 'meldungen') { ungelesen = 0; meldungenZeichnen(); }
   el.focus({ preventScroll: true });
@@ -528,6 +531,13 @@ function ausbauText(s, i, id, anzahl) {
   return [zweck, wert({ werbung: d.id === 'parkplatz' ? 'Autos' : 'Neue Gäste', getraenke: d.id === 'bar' ? 'Getränke je Gast' : 'Spielzeit', personal: 'Tempo' }[id], (n) => genau(sp.wirkung(id, n) - 1))];
 }
 
+// Wann eine Verbesserung das nächste Mal etwas Neues bringt: kurz neben der Stufe, genau beim Darüberfahren
+function naechsterSprung(d, id, stufe) {
+  const alle = AUSBAU.einsatz.sprungAlle, doppelt = id === 'einsatz' ? (Math.floor(stufe / alle) + 1) * alle : 0, neu = naechstesNeues(d.id, id, stufe);
+  if (!neu) return doppelt ? [`, ×2 ab ${doppelt}`, `Ab Stufe ${doppelt} verdoppelt sich der Einsatz`] : ['', ''];
+  return [`, neu ab ${neu.ab}`, `Ab Stufe ${neu.ab}: ${neu.name}${!doppelt ? '' : doppelt === neu.ab ? ', und der Einsatz verdoppelt sich' : `. Ab Stufe ${doppelt} verdoppelt sich der Einsatz`}`];
+}
+
 function ausbauZeichnen(s, i) {
   const z = s.zimmer[i], d = ZIMMER[i], ausbau = ausbauStand(s);
   setzen($('ausbauTitel'), d.name);
@@ -543,7 +553,7 @@ function ausbauZeichnen(s, i) {
     const [zweck, wirkung] = ausbauText(s, i, id, a?.anzahl ?? 0);
     setzen(zeile.text, zweck);
     setzen(zeile.wirkung, wirkung);
-    let stufe = id === 'einheit' && !d.kauf ? `${z.einheiten} von ${sp.plaetze(s, i)} Plätzen` : `Stufe ${{ einheit: z.einheiten, vergroessern: z.groesse + 1 }[id] ?? z.stufen[id]}`;
+    let genau = '', stufe = id === 'einheit' && !d.kauf ? `${z.einheiten} von ${sp.plaetze(s, i)} Plätzen` : `Stufe ${{ einheit: z.einheiten, vergroessern: z.groesse + 1 }[id] ?? z.stufen[id]}`;
     if (a && id !== 'vergroessern') {
       const plus = ruhigerWert(id, `${i}/${a.anzahl}/${ausbau}`, () => sp.bringtAusbau(s, i, id, a.anzahl));
       zeile.geld.classList.toggle('nichts', !(plus > 0));
@@ -552,8 +562,9 @@ function ausbauZeichnen(s, i) {
     if (sperre === 'max') stufe = ''; // „Max.“ steht schon auf dem Knopf
     else if (sperre === 'platz') stufe += ', erst vergrössern';
     else if (d.id === 'eingang' && id === 'getraenke' && sp.vipRang(s) < VIP.raenge) stufe += `, VIP-Eingang ${sp.vipRang(s) ? 'wächst' : 'kommt'} ab ${(sp.vipRang(s) + 1) * VIP.rangAlle}`;
-    else if (id === 'einsatz') stufe += `, ×2 ab ${(Math.floor(z.stufen.einsatz / AUSBAU.einsatz.sprungAlle) + 1) * AUSBAU.einsatz.sprungAlle}`;
+    else if (stufen) { const [kurz, lang] = naechsterSprung(d, id, z.stufen[id]); stufe += kurz; genau = lang; }
     setzen(zeile.stufe, stufe);
+    if (zeile.stufe.title !== genau) zeile.stufe.title = genau;
     setzen(zeile.knopf, sperre === 'max' ? 'Max.' : sperre ? 'Voll' : `${stufen && a.anzahl > 1 ? `${a.anzahl}× ` : ''}${geld(a.preis)}`);
     zeile.knopf.disabled = !a || s.kasse < a.preis;
     zeile.knopf.setAttribute('aria-label', a ? `${name} für ${geld(a.preis)}` : name);
@@ -679,7 +690,7 @@ export function zeichnen(s) {
   zielZeichnen(s);
   gesternZeichnen(s);
   leisteZeichnen(s);
-  raum.zeichnen(s);
+  raum.zeichnen(s, verdunkelt());
   folgenZeichnen(s); // nach dem Raum, denn es kommt darauf an, wer zu sehen ist
   if (offen === 'raeume') raeumeZeichnen(s);
   else if (offen === 'verwalten') verwaltenZeichnen(s);
