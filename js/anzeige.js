@@ -325,7 +325,7 @@ function kopfZeichnen(s) {
   $('gaesteBonus').hidden = !s.dia.bonus;
   if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Gute Bewertung in der Zeitung: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
   const { da, unbekannt, wann } = sp.diaNaechster(s);
-  setzen($('diaWann'), da ? 'Ist da' : unbekannt ? 'Unbekannt' : wann < 60 ? 'Gleich' : `In ${Math.ceil(wann / 60)} min`);
+  setzen($('diaWann'), da ? 'Ist da' : unbekannt ? 'Unbekannt' : wann < 60 ? 'Gleich' : `${Math.ceil(wann / 60)} min`);
   $('diaUhr').title = da ? 'Der Diamant-VIP ist gerade hier' : unbekannt ? 'Wann der nächste Diamant-VIP kommt, weiss man erst, wenn die Zeitung über den letzten geschrieben hat' : `Der nächste Diamant-VIP kommt in ${dauer(wann)}`;
   const tag = String(sp.spieltag(s));
   setzen($('uhrzeit'), uhrText(s)); // in Zehnerschritten, damit die Uhr ruhig bleibt
@@ -564,7 +564,7 @@ function schmutzZeichnen(s) {
   $('schmutz').hidden = !n || s.zimmer[i].putzkraft;
   if ($('schmutz').hidden) return;
   setzen($('schmutzStufe'), DRECK.namen[n]);
-  setzen($('schmutzFolge'), dreckKurz(s, i));
+  setzen($('schmutzFolge'), dreckKurz(s, i).replace(', ', '\n'));
   setzen($('schmutzKnopf'), `Putzkraft, ${lohnText(s, i)}`);
   $('schmutzKnopf').title = 'Eine Putzkraft für dieses Zimmer einstellen';
 }

@@ -39,7 +39,7 @@ button:disabled { cursor: default; }
 .geldbox > div { display: flex; align-items: center; gap: 8px; } .geldbox .bild { width: 40px; height: 40px; } .geldbox .wert .bild { width: 26px; height: 26px; }
 .geldbox b { font-size: 1.1rem; white-space: nowrap; }
 .geldbox .kasse { min-width: 8rem; } .geldbox .kasse b { font-size: 1.65rem; line-height: 1.1; color: var(--messing); }
-.uhr { position: fixed; z-index: 40; top: var(--oben); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 18px 7px 14px; }
+.uhr { position: fixed; z-index: 40; top: var(--oben); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 5px 18px 6px 14px; }
 .uhr .linie { width: 26px; height: 26px; color: var(--messing); }
 .uhr b { display: block; font-size: 1.45rem; line-height: 1.1; letter-spacing: .03em; } #datum { display: block; font-size: .8rem; color: var(--leise); white-space: nowrap; }
 .diauhr { display: grid; grid-template-columns: 26px auto; align-items: center; column-gap: 7px; padding-left: 12px; border-left: 1px solid var(--linie); } .diauhr .bild { grid-row: span 2; width: 26px; height: 26px; } .uhr .diauhr b { font-size: 1rem; letter-spacing: 0; white-space: nowrap; } .diauhr small { font-size: .74rem; line-height: 1.2; color: var(--leise); white-space: nowrap; }
@@ -66,7 +66,7 @@ button:disabled { cursor: default; }
 
 /* Dreckiges Zimmer ohne Putzkraft. In „Ausbauen“ steht dasselbe schon oben. */
 [data-fenster=ausbauen] .schmutz { display: none; }
-.schmutz { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 8px 7px 11px; border: 1px solid #a9793b; border-radius: 10px; background: var(--glas); } .schmutz .bild { height: 30px; } .schmutz b, .schmutz small { display: block; line-height: 1.25; } .schmutz small { font-size: .82rem; color: var(--leise); } .schmutz button { min-height: 38px; padding: 4px 12px; font-size: .92rem; white-space: nowrap; }
+.schmutz { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 8px 7px 11px; border: 1px solid #a9793b; border-radius: 10px; background: var(--glas); } .schmutz .bild { height: 30px; } .schmutz b, .schmutz small { display: block; line-height: 1.25; } .schmutz small { font-size: .82rem; color: var(--leise); white-space: pre-line; } .schmutz button { min-height: 38px; padding: 4px 12px; font-size: .92rem; white-space: nowrap; }
 
 .gestern { position: fixed; z-index: 10; top: calc(var(--oben) + 58px); right: var(--rand); width: 290px; background: var(--glas); border: 1px solid var(--linie); border-radius: 10px; }
 #gesternKnopf { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; padding: 8px 10px 8px 15px; border: 0; background: none; text-align: left; }
@@ -246,6 +246,8 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 /* ---- Kleinere Bildschirme ---- */
 /* Die unterste Zeile muss auch mit den längsten Beträgen passen: Erst fallen Nebensachen weg, dann werden die Knöpfe schmaler, zuletzt bekommen die Werte eine eigene Zeile. */
 @media (max-width: 1720px) { .kachel b + span { display: none; } }
+@media (max-width: 1480px) { .uhr { left: auto; right: calc(var(--rand) + 222px); transform: none; } } /* neben den Knöpfen statt in der Mitte, damit links die Beträge Platz haben */
+@media (max-width: 960px) { .uhr { gap: 8px; padding-inline: 10px 12px; } .diauhr { column-gap: 5px; padding-left: 9px; } .diauhr small { display: none; } .diauhr .bild { grid-row: auto; width: 20px; height: 20px; } }
 @media (min-width: 1341px) and (max-width: 1590px) { #raumleiste .werbung:nth-child(5) { display: none; } }
 @media (min-width: 1341px) and (max-width: 1500px) { #raumleiste small { display: none; } #raumleiste > div { min-height: 34px; } #raumleiste .bild { grid-row: auto; } }
 @media (min-width: 1341px) and (max-width: 1450px) { #raumleiste > div { padding: 0 8px; } #raumleiste b { font-size: .93rem; } .kachel { gap: 9px; padding: 8px 14px 8px 10px; } .kachel .bild { width: 38px; height: 38px; } .untenRechts .haupt { padding-inline: 16px; } }
@@ -271,7 +273,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   :root { --rand: max(8px, env(safe-area-inset-left), env(safe-area-inset-right)); --oben: calc(8px + env(safe-area-inset-top)); --unten: calc(22px + env(safe-area-inset-bottom)); }
   .geldbox { display: grid; grid-template-columns: auto; gap: 0; min-height: 50px; padding: 3px 12px 4px 46px; } .geldbox .gaeste { display: none; } .geldbox .kasse { min-width: 0; } .geldbox .kasse .bild { position: absolute; left: 8px; top: 9px; width: 32px; height: 32px; } .geldbox .kasse b { font-size: 1.25rem; } .geldbox b { font-size: .9rem; }
   .kopfknoepfe { gap: 6px; } .kopfknoepfe button { width: 42px; height: 42px; padding: 8px; } #ton { display: none; }
-  .uhr { top: calc(var(--oben) + 56px); left: var(--rand); transform: none; padding: 4px 12px; } .uhr .linie { display: none; } .uhr div { display: flex; align-items: baseline; gap: 8px; } .uhr b { font-size: 1rem; } #datum .lang { display: none; }
+  .uhr { top: calc(var(--oben) + 56px); right: auto; left: var(--rand); transform: none; padding: 4px 10px; } .uhr .linie { display: none; } .uhr div { display: flex; align-items: baseline; gap: 8px; } .uhr b { font-size: 1rem; } #datum .lang { display: none; }
   .gestern { z-index: 12; top: calc(var(--oben) + 52px); width: auto; background: var(--wand2); } #gesternKnopf { min-height: 34px; padding: 3px 6px 3px 12px; } #gesternKnopf svg { width: 18px; height: 18px; } #gesternInhalt { width: min(290px, calc(100vw - 2 * var(--rand))); }
   .links { top: calc(var(--oben) + 94px); right: var(--rand); width: auto; } .folgen { position: fixed; left: var(--rand); right: var(--rand); bottom: calc(var(--unten) + 162px); gap: 1px 11px; padding-block: 6px 3px; }
   .fusszeile { grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 7px; } .mitte { order: -2; justify-self: stretch; } .untenRechts { order: -1; justify-self: stretch; gap: 7px; } .untenRechts > * { flex: 1; padding-inline: 8px !important; font-size: .93rem !important; white-space: nowrap; }
@@ -289,4 +291,5 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #meldungen { top: calc(var(--oben) + 96px); }
   .halle.flach { inset: calc(var(--oben) + 230px) var(--rand) calc(var(--unten) + 146px); }
 }
+@media (max-width: 380px) { #datum { display: none; } }
 @media (prefers-reduced-motion: reduce) { .balken i, #gesternKnopf svg, #zielKlappe svg { transition: none; } #meldungen div { animation: none; } }
