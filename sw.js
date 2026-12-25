@@ -3,7 +3,7 @@ const SPEICHER = 'casinotycoon-21';
 const DATEIEN = [
   './', 'index.html', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'js/main.js', 'js/anzeige.js', 'js/symbole.js', 'js/ton.js', 'js/musik.js', 'js/klavier.js', 'js/spiel.js', 'js/automat.js', 'js/balance.js', 'js/aussehen.js', 'js/erfolge.js', 'js/speicher.js', 'js/zahlen.js', 'js/zeitung.js', 'js/spiele.js', 'js/selbstspielen.js',
-  'js/raum2d.js', 'js/halle.js', 'js/teile/helfer.js', 'js/teile/bausatz.js', 'js/teile/automatenbild.js', 'js/teile/gehaeuse.js', 'js/teile/automaten.js', 'js/teile/funken.js', 'js/teile/figur.js', 'js/teile/kopf.js', 'js/teile/form.js', 'js/teile/leute.js', 'js/teile/haltung.js', 'js/teile/gehen.js', 'js/teile/einrichtung.js',
+  'js/raum2d.js', 'js/halle.js', 'js/teile/helfer.js', 'js/teile/bausatz.js', 'js/teile/automatenbild.js', 'js/teile/gehaeuse.js', 'js/teile/automaten.js', 'js/teile/funken.js', 'js/teile/dreck.js', 'js/teile/figur.js', 'js/teile/kopf.js', 'js/teile/form.js', 'js/teile/leute.js', 'js/teile/haltung.js', 'js/teile/gehen.js', 'js/teile/einrichtung.js',
   'lib/three.module.min.js', 'lib/OrbitControls.js', 'lib/BufferGeometryUtils.js',
 ];
 

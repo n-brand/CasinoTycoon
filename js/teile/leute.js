@@ -74,6 +74,12 @@ export const FIG_PERSONAL = {
     { rolle: 'personal', kleidung: 'anzug', frau: true, oberteil: 0x6a1420, hose: 0x15161a, haar: 0x3a2414, frisur: 'dutt', lippen: 0xb0303a, schild: true, groesse: 0.96 },
     { rolle: 'personal', kleidung: 'anzug', haut: 0xc68a60, oberteil: 0x6a1420, hose: 0x15161a, haar: 0x0e0a08, frisur: 'kurz', krawatte: 0x2a2c30, schild: true },
   ],
+  putzkraft: [ // je Zimmer jemand anderes
+    { rolle: 'putzkraft', kleidung: 'tshirt', oberteil: 0x2f8f8a, hose: 0x2b3a44, haut: OLIV, haar: DUNKELBRAUN, frisur: 'kurz', bart: 'schnauz', schuhart: 'turnschuh', schuhe: 0xf1ede4, mopp: true, handschuhe: 0xf2c53d, tempo: 0.8 },
+    { rolle: 'putzkraft', kleidung: 'tshirt', frau: true, oberteil: 0x2f8f8a, hose: 0x2b3a44, haut: GEBRAEUNT, haar: RABENSCHWARZ, frisur: 'dutt', schuhart: 'turnschuh', schuhe: 0xf1ede4, mopp: true, handschuhe: 0xf2c53d, tempo: 0.8, groesse: 0.97 },
+    { rolle: 'putzkraft', kleidung: 'tshirt', oberteil: 0x2f8f8a, hose: 0x2b3a44, haut: DUNKEL, haar: 0x0e0a08, frisur: 'stoppel', bart: 'voll', schuhart: 'turnschuh', schuhe: 0xf1ede4, mopp: true, handschuhe: 0xf2c53d, tempo: 0.8 },
+    { rolle: 'putzkraft', kleidung: 'tshirt', frau: true, oberteil: 0x2f8f8a, hose: 0x2b3a44, haut: ROSIG, haar: BLOND, frisur: 'zopf', schuhart: 'turnschuh', schuhe: 0xf1ede4, mopp: true, handschuhe: 0xf2c53d, tempo: 0.8, groesse: 0.96 },
+  ],
   security: [
     { rolle: 'security', kleidung: 'uniform', oberteil: 0x1b2c4f, hose: 0x1b2c4f, schuhe: 0x0b0b0c, krawatte: 0x0c0e12, haar: DUNKELBRAUN, frisur: 'stoppel', hut: 'dienst', schulter: 1.12 },
     { rolle: 'security', kleidung: 'uniform', haut: GEBRAEUNT, oberteil: 0x1b2c4f, hose: 0x1b2c4f, schuhe: 0x0b0b0c, krawatte: 0x0c0e12, haar: 0x0e0a08, frisur: 'glatze', bart: 'voll', hut: 'dienst', schulter: 1.15 },

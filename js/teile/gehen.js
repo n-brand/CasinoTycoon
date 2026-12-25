@@ -409,6 +409,9 @@ export function leuteBauen([x0, z0, x1, z1]) {
       m.auftrag = { weg: weg.map((q) => ({ x: q.x, z: q.z })), erscheint: draussen, verschwindet, seit: uhr, wieder: 0, mal: 0 };
     },
 
+    // Steht hier kein Möbel im Weg? Menschen zählen nicht.
+    begehbar({ x, z }) { const c = zelle(x, z); return c >= 0 && !belegt[c]; },
+
     // Kann hier jemand stehen bleiben? Es zählen Möbel, Stehende und wohin die anderen gerade gehen.
     frei({ x, z }) {
       const c = zelle(x, z);

@@ -1,11 +1,12 @@
 // Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
-import { SYMBOLE, ZIMMER, AUSBAU, RATEN, DIA } from './balance.js';
+import { SYMBOLE, ZIMMER, AUSBAU, RATEN, DIA, DRECK } from './balance.js';
 import { vipRang, vipFaktor, einsatz } from './spiel.js';
 import { generation, trabanten } from './aussehen.js';
 import { zahl, geld } from './zahlen.js';
 import { canvasTex } from './teile/helfer.js';
-import { leuchtzeit } from './teile/bausatz.js';
+import { leuchtzeit, zufall } from './teile/bausatz.js';
+import { dreckBauen } from './teile/dreck.js';
 import { automatHolen, GLANZ } from './teile/automaten.js';
 import { anzeigeMalen, tafelMalen, zufallssymbol, LEINWAND, TAFEL } from './teile/automatenbild.js';
 import { funkenBauen } from './teile/funken.js';
@@ -30,7 +31,7 @@ const EDEL = [['einsatz', 5, 'wandleuchten'], ['einsatz', 25, 'bilder'], ['einsa
 const DEKO = {
   spiel: [...EDEL, ['getraenke', 1, 'getraenkewagen'], ['getraenke', 5, 'sekt']],
   bar: [['einsatz', 3, 'wandleuchten'], ['einsatz', 10, 'bilder'], ['einsatz', 25, 'leuchter'], ['einsatz', 50, 'zierleiste'], ['werbung', 5, 'lauflicht'], ['getraenke', 1, 'snacks'], ['getraenke', 5, 'popcorn']],
-  toiletten: [['getraenke', 1, 'wandleuchten'], ['getraenke', 3, 'pflanze'], ['getraenke', 6, 'spiegel'], ['getraenke', 10, 'zierleiste'], ['personal', 1, 'putzwagen']],
+  toiletten: [['getraenke', 1, 'wandleuchten'], ['getraenke', 3, 'pflanze'], ['getraenke', 6, 'spiegel'], ['getraenke', 10, 'zierleiste']],
 };
 
 // Grundriss eines Zimmers. stellplaetze: [x, z, Blickrichtung x, z], bei Tischen sitzen die Gäste in Blickrichtung.
@@ -228,6 +229,7 @@ export function halleBauen(behaelter) {
   let gesehen = [], gezeichnet = null; // Aussehen je Zimmer, als man es zuletzt sah oder das Spiel begann, und der Spielstand dazu. Was im Büro dazukam, sieht man so beim nächsten Besuch entstehen.
   const funken = funkenBauen();
   szene.add(funken.g);
+  let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
   let empfang, buesche, eintreiber = [], schild, kronleuchter, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   let deko, dekoDa = '', lauflichter = [], blinkzeit = 0;
   let drinnen = [], rausNr = 0; // Personen, die nach Hause gehen und gleich herauskommen
@@ -259,6 +261,7 @@ export function halleBauen(behaelter) {
       bau.traverse((o) => { if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } else if (o.userData.form) o.geometry.dispose(); });
       for (const a of [...automaten, eigener]) a?.wegraeumen?.();
       funken.leeren();
+      schmutzWeg();
     }
     for (const f of figuren.values()) szene.remove(f.g);
     figuren.clear();
@@ -461,7 +464,7 @@ export function halleBauen(behaelter) {
       if (gast.platz < 0) warteplatz++;
     }
     for (const [id, f] of figuren) {
-      if (da.has(id) || f.geht || f.folgt) continue;
+      if (da.has(id) || f.geht || f.folgt || f.bleibt) continue;
       f.geht = true;
       if (f.sitz?.tuer?.art === 'dreh' && !ruhig.matches) { // wartet am Platz, bis die Drehtür frei ist, siehe drehtuerenBewegen
         f.automat = null;
@@ -473,6 +476,73 @@ export function halleBauen(behaelter) {
       // Am Eingang erst den Weg vor die Tür zu Ende gehen: Das Spiel ist oft schneller als die Figur, und die Abkürzung führte durch die Mauer.
       figurSchicken(f, ...(f.sitz?.ende ? [...(f.unterwegs ? [f.sitz.ort] : []), ...f.sitz.ende] : [...gangWeg(f.sitz).reverse(), treffpunkt, tuer]));
     }
+  }
+
+  // ---- Dreck und Putzkraft: Die Putzkraft geht von Fleck zu Fleck, und wo sie wischt, verschwindet er. ----
+  function schmutzWeg() {
+    if (!schmutz) return;
+    szene.remove(schmutz.g);
+    schmutz.wegraeumen();
+    schmutz = null;
+  }
+  // Freie Stellen am Boden, für jedes Zimmer immer dieselben. Neu gesucht wird nur, wenn sich an den Möbeln etwas ändert.
+  function schmutzLegen(nr) {
+    const { breite: W, tiefe: D, spiel, id } = plan, aussen = spiel === 'eingang', [x0, z0, x1, z1] = aussen ? [-W / 2 + 0.3, -D / 2 + 1.5, W / 2 - 0.3, -D / 2 + GEHWEG - 0.5] : [-W / 2 + 0.45, -D / 2 + 0.6, W / 2 - 0.45, D / 2 - 0.45];
+    const r = zufall(nr * 97 + 5), orte = [], viele = Math.min(60, Math.round((x1 - x0) * (z1 - z0) * (id === 'toiletten' ? 0.62 : 0.46)));
+    for (let k = 0; k < 900 && orte.length < viele; k++) {
+      const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0);
+      if (leute.begehbar({ x, z }) && orte.every(([a, b]) => Math.hypot(a - x, b - z) > 0.75)) orte.push([x, z]);
+    }
+    const ecken = aussen ? [[W / 2 - 0.4, -D / 2 + 0.7]] : [[-W / 2 + 0.55, D / 2 - 0.45], [-W / 2 + 0.5, -D / 2 + 0.5]];
+    ecken.forEach(([x, z], k) => orte.splice(Math.round(orte.length * (0.45 + 0.3 * k)), 0, [x, z, 'sack'])); // Müllsäcke stehen erst da, wenn es schlimm ist
+    schmutzWeg();
+    schmutz = dreckBauen(orte, id, aussen ? null : { breite: W, tiefe: D, hoehe: 4.4 }, nr + 1);
+    schmutz.alle(sollDreck());
+    schmutz.waende(dreckig);
+    szene.add(schmutz.g);
+  }
+  const sollDreck = () => Math.ceil(dreckig * schmutz.orte.length - 1e-6);
+  // Wo die Putzkraft steht, um eine Stelle zu wischen: eine Mopplänge davor, am liebsten auf der Seite, von der sie kommt
+  function wischplatz([x, z], von) {
+    const ab = Math.atan2(von.x - x, von.z - z);
+    for (const w of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const ort = new THREE.Vector3(x + Math.sin(ab + w) * 0.74, 0, z + Math.cos(ab + w) * 0.74); if (leute.frei(ort)) return { ort, blick: ab + w }; }
+    return null;
+  }
+  function putzkraftAbgleichen({ putzkraft }, nr, schonDa) { // schonDa: Das Zimmer wurde gerade erst gezeigt, sie putzt also bereits
+    const f = figuren.get('putzkraft');
+    if (putzkraft && !f) {
+      const g = figurHolen(FIG_PERSONAL.putzkraft[nr % FIG_PERSONAL.putzkraft.length]), neu = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, bleibt: true, zeit: 9, fleck: -1 };
+      g.position.copy(tuer);
+      if (schonDa) { const ort = schmutz.orte.map(([x, z]) => new THREE.Vector3(x, 0, z)).find((q) => leute.frei(q)); if (ort) g.position.copy(ort); } else figurSchicken(neu, treffpunkt);
+      figuren.set('putzkraft', neu);
+      szene.add(g);
+    } else if (!putzkraft && f) { // entlassen: geht zur Tür hinaus
+      figuren.delete('putzkraft');
+      figuren.set(`weg${rausNr++}`, Object.assign(f, { geht: true, bleibt: false, wischt: false }));
+      figurSchicken(f, treffpunkt, tuer);
+    }
+  }
+  function putzenBewegen(dt) {
+    if (!schmutz) return;
+    const { da, orte } = schmutz, viele = da.filter(Boolean).length, soll = sollDreck(), f = figuren.get('putzkraft');
+    if (viele < soll) schmutz.zeigen(da.indexOf(false), true);
+    if (viele > soll + (f ? 4 : 0)) schmutz.zeigen(da.lastIndexOf(true), false); // kommt sie nicht nach, hilft das Bild etwas nach
+    if (!f) return;
+    f.wischt = !f.weg.length && !f.unterwegs;
+    if (!f.wischt) return;
+    f.zeit += dt;
+    if (viele > soll && da[f.fleck] && f.zeit > 0.6) { schmutz.zeigen(f.fleck, false); f.zeit = 9; }
+    if (da[f.fleck] ? f.zeit < 7 : f.zeit < 3.5) return;
+    // Der nächste Fleck, in einem sauberen Zimmer irgendeine Stelle
+    const { x, z } = f.g.position, wahl = orte.map(([a, b, was], k) => [k, da[k] ? Math.hypot(a - x, b - z) : was ? 99 : 50 + Math.random() * 9]).filter(([k]) => k !== f.fleck).sort((a, b) => a[1] - b[1]);
+    for (const [k] of wahl.slice(0, 6)) {
+      const platz = wischplatz(orte[k], f.g.position);
+      if (!platz) continue;
+      Object.assign(f, { fleck: k, zeit: 0, blick: platz.blick, wischt: false });
+      figurSchicken(f, platz.ort);
+      return;
+    }
+    f.zeit = 0;
   }
 
   // Leibwächter gehen mit ihrem Schützling mit, stellen sich hinter ihn und verschwinden mit ihm durch die Tür.
@@ -669,7 +739,9 @@ export function halleBauen(behaelter) {
   // Deko nach Ausbau aufstellen. Neu gebaut wird nur, wenn etwas dazukommt oder wegfällt.
   function dekoAufstellen(z) {
     const { breite: W, tiefe: D, spiel, id } = plan, liste = DEKO[id] ?? (ZIMMER.find((x) => x.id === id).art === 'spiel' ? DEKO.spiel : []);
-    const da = liste.filter(([stufe, ab]) => z.stufen[stufe] >= ab).map(([, , was]) => was), schluessel = `${da}/${spiel === 'bar' ? z.einheiten : ''}`;
+    const da = liste.filter(([stufe, ab]) => z.stufen[stufe] >= ab).map(([, , was]) => was);
+    if (z.putzkraft) da.push('putzwagen');
+    const schluessel = `${da}/${spiel === 'bar' ? z.einheiten : ''}`;
     if (schluessel === dekoDa) return;
     dekoDa = schluessel;
     deko.clear();
@@ -697,7 +769,7 @@ export function halleBauen(behaelter) {
       if (was === 'popcorn') stellen('popcornmaschine', -W / 2 + 1.75, 0, D / 2 - 1.3, 0.5);
       if (was === 'pflanze') stellen('pflanze', W / 2 - 0.65, 0, -D / 2 + 0.65);
       if (was === 'spiegel') stellen('spiegel', -W / 2 + 0.02, 1.85, D / 2 - 1.85, Math.PI / 2);
-      if (was === 'putzwagen') stellen('putzwagen', W / 2 - 1.9, 0, D / 2 - 0.75, -0.4);
+      if (was === 'putzwagen') stellen('putzwagen', ...(spiel === 'eingang' ? [-W / 2 + 1, 0, -D / 2 + 0.8, 0.3] : [W / 2 - 1.9, 0, D / 2 - 0.75, -0.4]));
     }
   }
 
@@ -734,6 +806,7 @@ export function halleBauen(behaelter) {
     }
     gaesteAbgleichen(s);
     if (nachbau) mitgegangen = 0;
+    const neuGebaut = nachbau;
     nachbau = false;
     if (automaten[0].lampe) automaten.forEach((a, i) => a.lampe.material.color.setHex(z.gaeste.some((g) => g.platz === i) ? 0xe0503f : 0x4fd06a));
     if (automaten[0].tex) {
@@ -785,9 +858,12 @@ export function halleBauen(behaelter) {
     if (dinge !== umgebung) {
       umgebung = dinge;
       leute.einrichten(umgebungLesen(bau));
+      if (plan.spiel !== 'parkplatz') schmutzLegen(s.aktuell);
       const dame = empfang?.children.find((k) => k.userData.mensch);
       if (dame !== gastgeberin?.g) gastgeberin = dame ? { g: dame, gelenke: gelenkeVon(dame) } : null;
     }
+    dreckig = z.dreck / DRECK.hoechstens;
+    if (schmutz) { schmutz.waende(dreckig); putzkraftAbgleichen(z, s.aktuell, neuGebaut); }
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);
@@ -992,6 +1068,7 @@ export function halleBauen(behaelter) {
     herauskommen();
     auftrittBewegen(dt);
     begleiterBewegen();
+    putzenBewegen(dt);
     if (figuren.size) {
       for (const f of figuren.values()) if (f.gelenke) wegAnmelden(f);
       leute.schritt(dt);

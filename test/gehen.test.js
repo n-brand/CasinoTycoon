@@ -250,6 +250,12 @@ test('Umgebung: ein Gerät mit eigenem Umriss zählt als einfaches Rechteck, sei
   for (let a = 1.25; a < 2.4; a += 0.1) for (let b = 0.55; b < 1.5; b += 0.1) assert.ok(moebel.some(([mx, mz]) => Math.abs(mx - a) <= 0.1 && Math.abs(mz - b) <= 0.1), `Lücke bei ${a}, ${b}`);
 });
 
+test('Begehbar: neben Möbeln ist Abstand für den Körper, Menschen zählen nicht, ausserhalb ist nichts', () => {
+  const leute = leuteBauen([-5, -3, 5, 3]);
+  leute.einrichten({ moebel: [[0, 0, 0.5, 0.5]], steht: [p(3, 0)] });
+  for (const [x, z, soll] of [[0, 0, false], [0.6, 0, false], [1, 0, true], [3, 0, true], [9, 0, false]]) assert.equal(leute.begehbar(p(x, z)), soll, `${x}, ${z}`);
+});
+
 test('Niemand hängt fest: ist der Platz dauerhaft besetzt, geht es nach ein paar Sekunden trotzdem weiter', () => {
   const leute = leuteBauen([-5, -3, 5, 3]), a = mensch(-4, 0), stur = mensch(3, 0);
   leute.schicken(stur, [p(3, 0)], { gleich: true });

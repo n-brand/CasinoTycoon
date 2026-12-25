@@ -23,8 +23,8 @@ const ROLLEN = {
   eintreiber: [VERSCHRAENKT, VERSCHRAENKT],
   croupier: [[0.42, 0.3, 0.12, 0.85], [0.42, 0.3, 0.12, 0.85]],
 };
-// Wer etwas trägt, hält es immer gleich, auch beim Gehen und Spielen: Waffe quer vor der Brust (beide Hände), Stock oder Tasche links
-const HALTEN = [[0.03, 0.74, 0.58, 2.245], [0.5, 1.3, 0.53, 1.65]], STOCK = [0.1, 0.15, 0.16, 0.52], TASCHE = [0.25, 0.55, 0.12, 1.25];
+// Wer etwas trägt, hält es immer gleich, auch beim Gehen und Spielen: Waffe quer vor der Brust oder Wischmopp (beide Hände), Stock oder Tasche links
+const HALTEN = [[0.03, 0.74, 0.58, 2.245], [0.5, 1.3, 0.53, 1.65]], STOCK = [0.1, 0.15, 0.16, 0.52], TASCHE = [0.25, 0.55, 0.12, 1.25], MOPP = [[0.25, 0.78, 0.08, 1.53], [0.46, 0.82, 0.08, 0.74]];
 // Kleine Gesten zwischendurch: linker Arm, rechter Arm, Kopf (Neigung, Drehung). null = bleibt wie in der Grundhaltung.
 const HUEFTE = [-0.12, 1.45, 0.7, 1.6];
 const GESTEN = {
@@ -72,14 +72,15 @@ function rockschwung({ saum }, weite) { // für die Schrittlängen dazwischen ge
   return schwingung(saum, n).map((welle, i) => welle.map((x, k) => x + (mehr[i][k] - x) * t));
 }
 
-// Was die Figur trägt, steht in figur.js: merkmale { groesse, rock, stock, tasche, umhang, bewaffnet }. rock: { saum: Höhe, bund: Höhe der Naht zum Oberteil, platz: so weit reicht er im Stehen vorne und hinten }.
-const leer = (f) => ({ wer: f.g?.userData.merkmale ?? f, takt: Math.random(), gang: 0, spiel: 0, uhr: Math.random() * 9, wechsel: wuerfeln(0, 4), seite: Math.random() < 0.5 ? -1 : 1, blick: [0, 0], geste: null, ist: null, weite: 0, hoch: BEIN - MASSE.ansatz });
+// Was die Figur trägt, steht in figur.js: merkmale { groesse, rock, stock, tasche, umhang, bewaffnet, mopp }. rock: { saum: Höhe, bund: Höhe der Naht zum Oberteil, platz: so weit reicht er im Stehen vorne und hinten }.
+const leer = (f) => ({ wer: f.g?.userData.merkmale ?? f, takt: Math.random(), gang: 0, spiel: 0, wischen: 0, uhr: Math.random() * 9, wechsel: wuerfeln(0, 4), seite: Math.random() < 0.5 ? -1 : 1, blick: [0, 0], geste: null, ist: null, weite: 0, hoch: BEIN - MASSE.ansatz });
 
-// f.gelenke: die Gelenke, f.bewaffnet: beide Arme halten die Waffe. laeuft: Meter pro Sekunde, art: eine der ROLLEN, zug: 1 bis 0 nach jeder Runde (Hebel, Karten).
+// f.gelenke: die Gelenke, f.bewaffnet: beide Arme halten die Waffe, f.wischt: fährt mit dem Mopp hin und her. laeuft: Meter pro Sekunde, art: eine der ROLLEN, zug: 1 bis 0 nach jeder Runde (Hebel, Karten).
 export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = false } = {}) {
   const G = f.gelenke, p = f.haltung ??= leer(f), { wer } = p, bewaffnet = f.bewaffnet ?? wer.bewaffnet, geht = laeuft > 0.05, spielt = art === 'spielen' && !geht;
   p.gang = Math.min(1, Math.max(0, p.gang + (geht ? dt : -dt) * 3)); // 0 = steht, 1 = geht
   p.spiel += ((spielt ? 1 : 0) - p.spiel) * (1 - Math.exp(-dt * 7));
+  p.wischen += ((f.wischt && !geht && !ruhig ? 1 : 0) - p.wischen) * (1 - Math.exp(-dt * 5));
   if (!ruhig) p.uhr += dt;
 
   // ---- Stehen: ab und zu das Gewicht verlagern, sich umsehen, eine Geste ----
@@ -91,7 +92,7 @@ export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = fa
     const wahl = GESTEN[art] ?? [];
     p.geste = !p.geste && wahl.length && Math.random() < 0.4 ? wahl[Math.floor(Math.random() * wahl.length)] : null;
   }
-  const haelt = bewaffnet ? HALTEN : [wer.stock ? STOCK : wer.tasche ? TASCHE : null, null];
+  const haelt = bewaffnet ? HALTEN : wer.mopp ? MOPP : [wer.stock ? STOCK : wer.tasche ? TASCHE : null, null];
   const geste = geht || spielt || ruhig || bewaffnet ? null : p.geste, [links, rechts] = ROLLEN[art] ?? ROLLEN.stehen, last = ruhig || geht ? 0 : p.seite * (spielt ? 0.012 : 0.028);
   const [neigen, drehen] = ruhig || (geht && !bewaffnet) ? [0, 0] : geste?.[2] ?? p.blick; // wer bewacht, schaut sich auch im Gehen um
   const soll = [...(haelt[0] ?? geste?.[0] ?? links), ...(haelt[1] ?? geste?.[1] ?? rechts), neigen - (spielt ? 0.1 : 0), spielt ? drehen * 0.2 : drehen, last];
@@ -124,7 +125,7 @@ export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = fa
   G.huefte.position.x = verlagert * s - 0.02 * Math.sin(w) * g;
   const r = G.rumpf.rotation, k = G.kopf.rotation;
   r.x = -(0.02 + 0.028 * laeuft) * g + 0.006 * atmen * s - 0.05 * p.spiel;
-  r.y = 0.11 * Math.cos(w) * g + p.ist[9] * 0.18 * s;
+  r.y = 0.11 * Math.cos(w) * g + p.ist[9] * 0.18 * s + 0.36 * Math.sin(p.uhr * 3.4) * p.wischen;
   r.z = 0.025 * Math.sin(w) * g - verlagert * 0.9 * s;
   if (G.rock) { // Der Bund bleibt an der Hüfte, der Stoff darunter wird vorne und hinten weiter und pendelt leicht mit. Der Oberkörper neigt sich um den Bund, sonst käme dort der Rock hervor.
     const { bund = 0 } = wer.rock;
@@ -141,7 +142,7 @@ export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = fa
   k.z = -r.z * 0.7;
   for (const [name, ab, seite] of [['L', 0, -1], ['R', 4, 1]]) {
     const a = G[`arm${name}`].rotation, [ax, ay, az, e] = p.ist.slice(ab, ab + 4), fest = haelt[ab / 4] !== null, i = fest ? 1 : s, j = fest ? 0 : g;
-    const vor = seite * schwung * (!fest ? 1 : bewaffnet ? 0 : 0.08), reicht = art === 'croupier' && seite > 0 ? zug * s : 0;
+    const vor = seite * schwung * (!fest ? 1 : bewaffnet || wer.mopp ? 0 : 0.08), reicht = art === 'croupier' && seite > 0 ? zug * s : 0;
     a.x = ax * i + vor + (seite > 0 && !fest ? zug * 0.8 * p.spiel : 0) + reicht * 0.35;
     a.y = seite * (ay * i + 0.12 * j);
     a.z = seite * (az * i + 0.1 * j + (fest ? 0 : 0.006 * atmen * s));

@@ -204,6 +204,16 @@ function waffeBauen(rumpf, art, vor) {
   }
 }
 
+// Wischmopp vor dem Körper, beide Hände am Stiel. Er gehört zum Oberkörper: Dreht der sich beim Wischen, fährt der Mopp über den Boden.
+export const STIEL = [[0.05, 0.27, -0.27], [-0.02, -0.89, -0.76]]; // oben und unten, danach richten sich die Arme in haltung.js
+function moppBauen(rumpf) {
+  const [oben, unten] = STIEL.map((p) => new THREE.Vector3(...p)), weg = oben.clone().sub(unten), stiel = teil(rumpf, new THREE.CylinderGeometry(0.014, 0.014, weg.length() + 0.12, 8), 0xb07a45);
+  stiel.position.copy(unten).addScaledVector(weg, 0.53);
+  stiel.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), weg.normalize());
+  kasten(rumpf, 0x3f6f9a, 0.3, 0.035, 0.07, unten.x, unten.y + 0.03, unten.z);
+  teil(rumpf, huelle([[-0.05, 0.18, 0.085], [-0.045, 0.2, 0.105], [0, 0.165, 0.05], [0.014, 0, 0]], 14), 0xe9e4d8, unten.x, unten.y, unten.z);
+}
+
 // ---- Arme und Beine, s = -1 links, 1 rechts ----
 const rundum = (n) => Array.from({ length: n }, (_, i) => i / n * Math.PI * 2 + 0.3);
 function armBauen(rumpf, o, art, s) {
@@ -219,8 +229,8 @@ function armBauen(rumpf, o, art, s) {
     teil(unterarm, huelle(weiter(UNTERARM, 0, dick), 10), o.haut);
     if (aermel !== o.haut) teil(arm, huelle(weiter(KURZARM, 0, dick), 10), aermel);
   }
-  teil(unterarm, huelle(weiter(HAND, 0, dick), 8), o.haut);
-  teil(unterarm, huelle(DAUMEN, 6), o.haut, -s * 0.006, -0.285, -0.036 * dick).rotation.x = 0.45;
+  teil(unterarm, huelle(weiter(HAND, o.handschuhe ? 0.004 : 0, dick), 8), o.handschuhe ?? o.haut);
+  teil(unterarm, huelle(DAUMEN, 6), o.handschuhe ?? o.haut, -s * 0.006, -0.285, -0.036 * dick).rotation.x = 0.45;
   if (o.nadelstreifen) for (const w of rundum(5)) { teil(arm, streifen(weiter(ARM, 0.0085, dick), w, -0.27, 0, 0.005), o.nadelstreifen); teil(unterarm, streifen(weiter(UNTERARM, 0.0095, dick), w, -0.19, 0, 0.005), o.nadelstreifen); }
   if (s > 0) return; // Uhr, Stock und Tasche sind links, rechts wird gespielt
   if (o.uhr) teil(unterarm, huelle(weiter([[-0.232, 0.031, 0.034], [-0.216, 0.032, 0.035]], 0, dick), 10), o.uhr);
@@ -271,6 +281,7 @@ export function buildFigur(wunsch = {}) {
   if (art === 'anzug' || art === 'jacke') jackeBauen(s, o); else if (art === 'kleid') kleidBauen(s, o); else hemdBauen(s, o, art);
   zierdeBauen(s, o, rock);
   if (o.waffe) waffeBauen(rumpf, o.waffe, (o.bauch - 1) * 0.07);
+  if (o.mopp) moppBauen(rumpf);
   kopfBauen(rumpf, o);
   for (const seite of [-1, 1]) { armBauen(rumpf, o, art, seite); beinBauen(huefte, o, rockart, seite); }
   g.scale.setScalar(o.groesse);
@@ -278,7 +289,7 @@ export function buildFigur(wunsch = {}) {
   // Was haltung.js wissen muss
   g.userData = {
     rolle: o.rolle, groesse: o.groesse, tempo: o.tempo ?? 1, rock: rockart ? { saum: rockart.saum, bund: naht.bund, platz: rockart.platz } : undefined,
-    bewaffnet: o.waffe ? true : undefined, stock: o.stock === undefined ? undefined : true, tasche: o.tasche === undefined ? undefined : true, umhang: o.umhang ? true : undefined,
+    bewaffnet: o.waffe ? true : undefined, mopp: o.mopp, stock: o.stock === undefined ? undefined : true, tasche: o.tasche === undefined ? undefined : true, umhang: o.umhang ? true : undefined,
   };
   return g;
 }

@@ -8,7 +8,7 @@ register(`data:text/javascript,${encodeURIComponent(`export const resolve = (nam
 const nichts = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nichts), apply: () => nichts, set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => nichts }) };
 const THREE = await import(three);
-const { figurHolen, gelenkeVon, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER, FIG_PERSONAL } = await import('../js/teile/figur.js');
+const { figurHolen, gelenkeVon, STIEL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER, FIG_PERSONAL } = await import('../js/teile/figur.js');
 const { haltung, GELENKE } = await import('../js/teile/haltung.js');
 
 const gruppen = { Gast: GAESTE, VIP: VIPS, Diamant: [DIAMANT], Leibwächter: LEIBWAECHTER, Geldeintreiber: GELDEINTREIBER, ...FIG_PERSONAL };
@@ -40,6 +40,30 @@ test('Jede Figur hat alle Gelenke, steht auf dem Boden und ist so gross wie ein 
     assert.ok(box.max.y > 1.6 && box.max.y < 2.35, `${name}: ${box.max.y.toFixed(2)} m gross`);
     assert.ok(g.userData.mensch, `${name}: für gehen.js nicht als Mensch erkennbar`);
     g.traverse((k) => assert.ok(!k.userData.eigen, `${name}: "eigen" heisst in halle.js: beim Zimmerwechsel freigeben. Die Formen werden aber weiter gebraucht.`));
+  }
+});
+
+test('Putzkräfte: beide Hände am Stiel, und der Mopp bleibt beim Gehen und Wischen am Boden', () => {
+  assert.ok(FIG_PERSONAL.putzkraft.length >= 4 && FIG_PERSONAL.putzkraft.some((o) => o.frau) && FIG_PERSONAL.putzkraft.some((o) => !o.frau));
+  const [oben, unten] = STIEL.map((p) => new THREE.Vector3(...p)), stiel = new THREE.Line3(oben, unten), hand = new THREE.Vector3(), nah = new THREE.Vector3();
+  for (const [i, o] of FIG_PERSONAL.putzkraft.entries()) {
+    const g = figurHolen(o), f = { g, gelenke: gelenkeVon(g) };
+    let links = 9, rechts = -9;
+    for (let k = 0; k < 360; k++) {
+      f.wischt = k > 180;
+      haltung(f, 1 / 60, { laeuft: k > 60 && k < 180 ? 1.8 : 0, art: 'putzkraft' });
+      if (k < 30) continue;
+      g.updateMatrixWorld(true);
+      for (const n of ['L', 'R']) {
+        f.gelenke.rumpf.worldToLocal(f.gelenke[`unterarm${n}`].localToWorld(hand.set(0, -0.345, -0.012)));
+        const weg = stiel.closestPointToPoint(hand, true, nah).distanceTo(hand);
+        assert.ok(weg < 0.045, `Putzkraft ${i + 1}, ${n}: Hand ${(weg * 100).toFixed(1)} cm neben dem Stiel`);
+      }
+      const { x, y } = f.gelenke.rumpf.localToWorld(hand.copy(unten));
+      assert.ok(y > -0.03 && y < 0.11, `Putzkraft ${i + 1}: Mopp bei ${y.toFixed(3)} m`);
+      if (k > 240) { links = Math.min(links, x); rechts = Math.max(rechts, x); }
+    }
+    assert.ok(rechts - links > 0.35, `wischt nur ${(rechts - links).toFixed(2)} m weit`);
   }
 });
 
