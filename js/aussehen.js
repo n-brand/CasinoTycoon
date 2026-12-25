@@ -1,7 +1,7 @@
-// Welches Aussehen gehört zu welchem Ausbau? Reine Rechnung aus den Stufen, im Spielstand steht nichts davon.
-import { GENERATIONEN, TRABANTEN } from './balance.js';
+// Welches Aussehen gehört zu welchem Ausbau? Reine Rechnung aus Stufen und Grösse, im Spielstand steht nichts davon.
+import { ZIMMER, GENERATIONEN, TRABANTEN, STILE, STILFOLGE, SCHMUCK } from './balance.js';
 
-// 0 bis 5, null = dieses Zimmer hat keine Generationen
+// Geräte: 0 bis 5, null = dieses Zimmer hat keine Generationen
 export function generation(id, stufen) {
   const g = GENERATIONEN[id];
   return g ? g.ab.findLastIndex((ab) => stufen[g.durch] >= ab) : null;
@@ -12,10 +12,21 @@ export function trabanten(id, stufen) {
   return stufe < ab ? 0 : Math.min(hoechstens, (Math.floor((stufe - ab) / alle) + 1) * je);
 }
 
-// Was als Nächstes dazukommt: { ab: Stufe, name }, null = nichts mehr oder diese Verbesserung ändert das Aussehen nicht
+// Wände, Boden und Licht: 0 bis 5 je Zimmergrösse (ab 0), null = Zimmer, die sich nicht vergrössern lassen
+export const stil = (id, groesse) => STILFOLGE[ZIMMER.find((z) => z.id === id).plaetze.length]?.[groesse] ?? null;
+
+// Welche Liste in SCHMUCK gilt für diese Verbesserung in diesem Zimmer?
+const ANDERE = { bar: { getraenke: 'snacks' }, toiletten: { getraenke: 'ausstattung', personal: 'service' }, eingang: { getraenke: 'nichts', personal: 'nichts' } };
+const liste = (id, verbesserung) => SCHMUCK[ANDERE[id]?.[verbesserung] ?? verbesserung] ?? [];
+
+// Alles, was mit diesem Ausbau im Zimmer steht
+export const schmuck = (id, stufen) => ['werbung', 'getraenke', 'personal'].flatMap((v) => liste(id, v).filter(([ab]) => stufen[v] >= ab).map(([, was]) => was));
+
+// Was als Nächstes dazukommt: { ab: Stufe, name }, null = nichts mehr oder diese Verbesserung ändert das Aussehen nicht. Beim Vergrössern zählt die Grösse ab 0.
 export function naechstesNeues(id, verbesserung, stufe) {
+  if (verbesserung === 'vergroessern') { const n = stil(id, stufe + 1); return n === null ? null : { ab: stufe + 1, name: STILE[n] }; }
   const g = GENERATIONEN[id];
-  if (g?.durch !== verbesserung) return null;
+  if (g?.durch !== verbesserung) { const neu = liste(id, verbesserung).find(([ab]) => ab > stufe); return neu ? { ab: neu[0], name: neu[2] } : null; }
   const n = g.ab.findIndex((ab) => ab > stufe);
   if (n > 0) return { ab: g.ab[n], name: g.namen[n] };
   const { ab, alle, je, hoechstens } = TRABANTEN, naechste = Math.max(ab, ab + (Math.floor((stufe - ab) / alle) + 1) * alle);

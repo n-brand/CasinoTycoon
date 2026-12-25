@@ -1,4 +1,4 @@
-// Raum und Möbel. Teppich, Paneele, Theke, Hocker und Kronleuchter nach Batverse (js/gotham/casino-v2.js), auf ein Hinterzimmer verkleinert.
+// Möbel und Gebäude: Tische, Theke, Kabinen, Autos und der Eingang von aussen. Theke und Tische nach Batverse (js/gotham/casino-v2.js). Boden und Wände der Zimmer baut raum.js, was mit dem Ausbau dazukommt schmuck.js.
 import * as THREE from 'three';
 import { canvasTex, zusammenfassen } from './helfer.js';
 
@@ -18,69 +18,23 @@ function zylinder(par, ro, ru, h, farbe, x, y, z, seg = 16) {
   return o;
 }
 
-// Farben je Zimmer: Teppich, Muster, Rauten, Wand dunkel, Wand hell
-const FARBEN = {
-  buero: ['#3d2a1c', '#6b4a2e', '#54402c', '#26382f', '#3a5346'],
-  automaten: ['#5a0f1c', '#c9a23a', '#1d3a6a', '#3a1a10', '#5a2a18'],
-  blackjack: ['#1f3b2c', '#b98a4a', '#5a2c18', '#2a1a12', '#4a3220'],
-  bar: ['#5a3418', '#e0a860', '#23404a', '#2c1c14', '#6a4426'],
-  parkplatz: ['#3b3e42', '#3b3e42', '#3b3e42', '#3a2f2a', '#5b4a40'],
-  toiletten: ['#b9cdd0', '#8fb0b6', '#5f8f9a', '#6f9aa2', '#a9c6ca'],
-  roulette: ['#14264f', '#d4a640', '#7a1a2a', '#1b2036', '#2f3a5e'],
-  crash: ['#241430', '#b070e0', '#0f6a7a', '#15101c', '#33204a'],
-  poker: ['#d9cdb4', '#a07a30', '#7d2a34', '#5d5140', '#8f7f64'],
-};
-
 const asphalt = (c, w, h) => {
   c.fillStyle = '#3b3e42'; c.fillRect(0, 0, w, h);
   for (let k = 0; k < 900; k++) { const g = 45 + Math.random() * 40; c.fillStyle = `rgb(${g},${g + 2},${g + 5})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 };
-const teppich = ([grund, muster, raute]) => (c, w, h) => {
-  if (grund === '#3b3e42') return asphalt(c, w, h);
-  c.fillStyle = grund; c.fillRect(0, 0, w, h); c.strokeStyle = muster; c.lineWidth = 3;
-  for (const [x, y] of [[64, 64], [192, 192], [64, 192], [192, 64]]) {
-    c.beginPath(); c.arc(x, y, 26, 0, Math.PI * 2); c.stroke();
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2;
-      c.beginPath(); c.moveTo(x + Math.cos(a) * 26, y + Math.sin(a) * 26);
-      c.quadraticCurveTo(x + Math.cos(a + 0.3) * 44, y + Math.sin(a + 0.3) * 44, x + Math.cos(a + 0.6) * 30, y + Math.sin(a + 0.6) * 30); c.stroke();
-    }
-  }
-  c.fillStyle = raute;
-  for (const [x, y] of [[128, 0], [0, 128], [128, 128], [128, 256], [256, 128]]) {
-    c.beginPath(); c.moveTo(x, y - 18); c.lineTo(x + 18, y); c.lineTo(x, y + 18); c.lineTo(x - 18, y); c.fill();
-  }
-};
-const paneel = ([, muster, , dunkel, hell]) => (c, w, h) => {
-  const gr = c.createLinearGradient(0, 0, w, 0);
-  gr.addColorStop(0, dunkel); gr.addColorStop(0.5, hell); gr.addColorStop(1, dunkel);
-  c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = muster; c.lineWidth = 3; c.strokeRect(10, 10, w - 20, h - 20);
-};
-
-// Wände sind nur von innen sichtbar. Dreht man die Ansicht hinter eine Wand, sieht man deshalb trotzdem hinein.
-export function raumBauen({ breite: W, tiefe: D, hoehe: H, tuerZ, id }) {
-  const farben = FARBEN[id];
-  const g = new THREE.Group();
-  const boden = new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), M(0xffffff, { map: canvasTex(256, 256, teppich(farben), W / 4, D / 4), roughness: 0.95 }));
-  g.add(boden);
+// Boden und Wände des Parkplatzes, vorne offen: Dort fahren die Autos herein. Alle anderen Zimmer baut raum.js.
+export function parkplatzBauen({ breite: W, tiefe: D, hoehe: H }) {
+  const g = new THREE.Group(), fest = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.PlaneGeometry(W, D).rotateX(-Math.PI / 2), M(0xffffff, { map: canvasTex(256, 256, asphalt, W / 4, D / 4), roughness: 0.95 })));
   for (const [w, x, z, ry] of [[W, 0, -D / 2, 0], [D, -W / 2, 0, Math.PI / 2], [D, W / 2, 0, -Math.PI / 2]]) {
-    const wand = new THREE.Mesh(new THREE.PlaneGeometry(w, H), M(0xffffff, { map: canvasTex(256, 256, paneel(farben), Math.round(w / 2.2), 1), roughness: 0.8 }));
+    const wand = new THREE.Mesh(new THREE.PlaneGeometry(w, H), M(0x5b4a40, { roughness: 0.9 }));
     wand.position.set(x, H / 2, z);
     wand.rotation.y = ry;
     g.add(wand);
   }
-  const fest = new THREE.Group();
   kiste(fest, W, 0.14, 0.06, GOLD, 0, 0.07, -D / 2 + 0.03);
   for (const s of [-1, 1]) kiste(fest, 0.06, 0.14, D, GOLD, s * (W / 2 - 0.03), 0.07, 0);
-  if (id === 'parkplatz') return g.add(zusammenfassen(fest)); // Autos fahren vorne herein
-  // Tür in der rechten Wand
-  const tx = W / 2 - 0.04;
-  kiste(fest, 0.06, 2.4, 1.3, 0x1c2f2a, tx, 1.2, tuerZ);
-  for (const s of [-1, 1]) kiste(fest, 0.14, 2.5, 0.12, GOLD, tx, 1.25, tuerZ + s * 0.7);
-  kiste(fest, 0.14, 0.12, 1.52, GOLD, tx, 2.5, tuerZ);
-  zylinder(fest, 0.05, 0.05, 0.08, GOLD, tx - 0.06, 1.1, tuerZ + 0.45);
-  g.add(zusammenfassen(fest));
-  return g;
+  return g.add(zusammenfassen(fest));
 }
 
 export function schildBauen(text) {
@@ -93,23 +47,7 @@ export function schildBauen(text) {
   return new THREE.Mesh(new THREE.PlaneGeometry(5.8, 0.9), material);
 }
 
-export function kronleuchterBauen() {
-  const g = new THREE.Group();
-  zylinder(g, 0.02, 0.02, 1, GOLD, 0, 0.5, 0, 6);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.7, 0.04, 8, 32), M(GOLD));
-  ring.rotation.x = Math.PI / 2;
-  g.add(ring);
-  const kristall = new THREE.MeshBasicMaterial({ color: 0xfff0c4 });
-  for (let i = 0; i <= 12; i++) {
-    const a = (i / 12) * Math.PI * 2, mitte = i === 12;
-    const k = new THREE.Mesh(new THREE.SphereGeometry(mitte ? 0.18 : 0.07, 10, 8), kristall);
-    k.position.set(mitte ? 0 : Math.cos(a) * 0.7, mitte ? -0.25 : -0.1, mitte ? 0 : Math.sin(a) * 0.7);
-    g.add(k);
-  }
-  return zusammenfassen(g);
-}
-
-// ---- Spieltische. Front mit den Gästen nach +z, der Croupier steht bei -z. ----
+// ---- Spieltische. Front mit den Gästen nach +z, der Croupier steht bei -z. becher: Platz für ein Getränk je Gast, [x, y, z]. ----
 const FILZ = 0x0f5a32;
 const karten = (g, x, z, y) => [-0.07, 0.07].forEach((d) => { const k = kiste(g, 0.12, 0.008, 0.17, 0xf6f1e4, x + d, y, z); k.rotation.y = d * 2; });
 const stapel = (g, x, z, y, farbe, n) => zylinder(g, 0.05, 0.05, 0.022 * n, farbe, x, y + 0.011 * n, z, 14);
@@ -127,7 +65,7 @@ function blackjackTisch() {
     karten(g, Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0.9);
     stapel(g, Math.sin(a + 0.22) * 0.95, Math.cos(a + 0.22) * 0.95, 0.89, [0xc21d2b, 0x2266cc, 0x17181c][Math.round(a + 1)], 4);
   }
-  return { g, sitze: [-0.95, 0, 0.95].map((a) => [Math.sin(a) * 1.62, Math.cos(a) * 1.62]), croupier: [0, -0.42] };
+  return { g, sitze: [-0.95, 0, 0.95].map((a) => [Math.sin(a) * 1.62, Math.cos(a) * 1.62]), becher: [-0.95, 0, 0.95].map((a) => [Math.sin(a - 0.24) * 1.04, 0.895, Math.cos(a - 0.24) * 1.04]), croupier: [0, -0.42] };
 }
 function rouletteTisch() {
   const g = new THREE.Group();
@@ -149,7 +87,7 @@ function rouletteTisch() {
   rad.add(kugel);
   rad.position.set(-1.0, 1.06, 0);
   g.add(rad);
-  return { g, dreht: rad, sitze: [[-0.2, 1.2], [0.6, 1.2], [1.4, 1.2], [2.05, 0]], croupier: [0.3, -1.1] };
+  return { g, dreht: rad, sitze: [[-0.2, 1.2], [0.6, 1.2], [1.4, 1.2], [2.05, 0]], becher: [[0.1, 0.87, 0.71], [0.9, 0.87, 0.71], [1.56, 0.87, 0.71], [1.56, 0.87, 0.28]], croupier: [0.3, -1.1] };
 }
 function pokerTisch() {
   const g = new THREE.Group();
@@ -158,7 +96,7 @@ function pokerTisch() {
   for (let k = 0; k < 5; k++) kiste(g, 0.14, 0.01, 0.2, 0xf6f1e4, -0.36 + k * 0.18, 0.905, -0.1);
   const sitze = [[-1.1, 1.25], [0, 1.4], [1.1, 1.25], [-2.05, 0.2], [2.05, 0.2]];
   sitze.forEach(([x, z], i) => { karten(g, x * 0.62, z * 0.52, 0.91); stapel(g, x * 0.62 + 0.24, z * 0.52, 0.9, [0xc21d2b, 0x2266cc, 0x17181c, 0x6a2bb0, 0xd4a640][i], 3 + i); });
-  return { g, sitze, croupier: [0, -1.25] };
+  return { g, sitze, becher: sitze.map(([x, z]) => (Math.abs(x) > 2 ? [x * 0.72, 0.9, z * 0.62 + 0.22] : [x * 0.72 - 0.2, 0.9, z * 0.62])), croupier: [0, -1.25] };
 }
 function barTheke() {
   const g = new THREE.Group();
@@ -500,7 +438,7 @@ export function tischBauen(art) {
   }
   const v = tischVorlagen[art], g = v.fest.clone(), dreht = v.dreht?.clone();
   if (dreht) { dreht.position.copy(v.ort); g.add(dreht); }
-  return { g, dreht, sitze: v.sitze, croupier: v.croupier };
+  return { g, dreht, sitze: v.sitze, becher: v.becher, croupier: v.croupier };
 }
 
 // ---- Toiletten ----
@@ -569,117 +507,4 @@ export function schrankeBauen() {
   return zusammenfassen(g);
 }
 
-// ---- Deko, die mit dem Ausbau dazukommt. An der Wand hängt sie bei z = 0 und zeigt nach +z. ----
 const leuchtet = (par, geo, farbe, x, y, z) => { const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: farbe })); o.position.set(x, y, z); par.add(o); return o; };
-const kugel = (par, r, farbe, x, y, z) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), M(farbe)); o.position.set(x, y, z); par.add(o); return o; };
-const gemaelde = (farbe, formen) => () => {
-  const g = new THREE.Group();
-  kiste(g, 1.16, 0.84, 0.06, GOLD, 0, 0, 0.03);
-  kiste(g, 0.96, 0.64, 0.02, farbe, 0, 0, 0.065);
-  for (const [w, h, f, x, y] of formen) kiste(g, w, h, 0.012, f, x, y, 0.08);
-  return zusammenfassen(g);
-};
-// Lampen rund ums Schild, zwei Hälften leuchten abwechselnd
-const lauflicht = (haelfte) => () => {
-  const g = new THREE.Group(), B = 3.06, H = 0.6, punkte = [];
-  for (let x = -B; x <= B + 0.01; x += 0.34) punkte.push([x, H], [x, -H]);
-  for (let y = -H + 0.3; y < H; y += 0.3) punkte.push([B, y], [-B, y]);
-  punkte.sort((a, b) => Math.atan2(a[1], a[0]) - Math.atan2(b[1], b[0]));
-  punkte.forEach(([x, y], n) => { if (n % 2 === haelfte) leuchtet(g, new THREE.SphereGeometry(0.06, 10, 8), 0xffe2a0, x, y, 0.05); });
-  return zusammenfassen(g);
-};
-const DEKOTEILE = {
-  wandleuchte() {
-    const g = new THREE.Group();
-    kiste(g, 0.13, 0.36, 0.05, GOLD, 0, 0, 0.03);
-    kiste(g, 0.05, 0.05, 0.2, GOLD, 0, -0.08, 0.14);
-    zylinder(g, 0.05, 0.07, 0.05, GOLD, 0, -0.05, 0.23, 12);
-    leuchtet(g, new THREE.CylinderGeometry(0.13, 0.08, 0.22, 16), 0xffe2a0, 0, 0.09, 0.23);
-    return zusammenfassen(g);
-  },
-  bild0: gemaelde(0x23404a, [[0.96, 0.2, 0x3d7a4a, 0, -0.22], [0.2, 0.2, 0xffd98a, 0.24, 0.14], [0.3, 0.24, 0x5a2c18, -0.2, -0.06]]),
-  bild1: gemaelde(0x7a1a2a, [[0.24, 0.36, 0xf3e8cf, -0.12, 0.02], [0.24, 0.36, 0xf3e8cf, 0.14, -0.03], [0.08, 0.1, 0xc13a2e, -0.12, 0.02], [0.08, 0.1, 0x141416, 0.14, -0.03]]),
-  bild2: gemaelde(0x1b2036, [[0.5, 0.05, 0xd4a640, 0, 0.12], [0.36, 0.05, 0xd4a640, 0, 0.0], [0.22, 0.05, 0xd4a640, 0, -0.12], [0.1, 0.1, 0xf3e8cf, -0.32, 0.2]]),
-  leuchter: () => kronleuchterBauen(),
-  pflanze: () => pflanzeBauen(),
-  // Ein Meter Zierleiste, wird auf die Länge der Wand gezogen
-  leiste() {
-    const g = new THREE.Group();
-    kiste(g, 1, 0.12, 0.07, GOLD, 0, 0, 0.035);
-    kiste(g, 1, 0.04, 0.11, 0xf0cf7a, 0, 0.05, 0.055);
-    return zusammenfassen(g);
-  },
-  lauflichtA: lauflicht(0),
-  lauflichtB: lauflicht(1),
-  // Gratis-Getränke: Wagen mit Flaschen und Gläsern, ab Stufe 5 mit Sekt im Kühler
-  getraenkewagen() {
-    const g = new THREE.Group();
-    for (const y of [0.32, 0.86]) kiste(g, 1.0, 0.04, 0.55, 0x6b3a20, 0, y, 0);
-    for (const x of [-0.47, 0.47]) for (const z of [-0.24, 0.24]) {
-      zylinder(g, 0.02, 0.02, 0.86, GOLD, x, 0.5, z, 8);
-      zylinder(g, 0.06, 0.06, 0.04, 0x17181c, x, 0.06, z, 14).rotation.x = Math.PI / 2;
-    }
-    for (const s of [-1, 1]) kiste(g, 0.98, 0.03, 0.03, GOLD, 0, 1.0, s * 0.25);
-    [0x3a7a3a, 0xa05a20, 0x8a1a2a, 0x2f6f9a].forEach((farbe, k) => { zylinder(g, 0.045, 0.045, 0.24, farbe, -0.36 + k * 0.13, 1.0, -0.12, 10); zylinder(g, 0.016, 0.025, 0.1, farbe, -0.36 + k * 0.13, 1.17, -0.12, 8); });
-    for (let k = 0; k < 6; k++) zylinder(g, 0.035, 0.025, 0.12, 0xdff2f6, 0.12 + (k % 3) * 0.13, 0.94, -0.08 + Math.floor(k / 3) * 0.17, 10);
-    for (let k = 0; k < 4; k++) zylinder(g, 0.05, 0.05, 0.14, [0xe8b24a, 0xd9694f, 0xf3e8cf, 0x5b9e6b][k], -0.3 + k * 0.2, 0.41, 0, 12);
-    return zusammenfassen(g);
-  },
-  sekt() {
-    const g = new THREE.Group();
-    zylinder(g, 0.13, 0.1, 0.2, 0xd8dde4, -0.28, 0.98, 0.12, 20);
-    zylinder(g, 0.05, 0.05, 0.26, 0x1f5a32, -0.28, 1.14, 0.12, 12).rotation.z = 0.25;
-    zylinder(g, 0.02, 0.03, 0.12, GOLD, -0.33, 1.32, 0.12, 10).rotation.z = 0.25;
-    for (const x of [0.02, 0.12]) { zylinder(g, 0.03, 0.01, 0.12, 0xfff3c4, x, 0.96, 0.18, 10); zylinder(g, 0.004, 0.004, 0.08, 0xdff2f6, x, 0.9, 0.18, 6); }
-    return zusammenfassen(g);
-  },
-  snackschale() {
-    const g = new THREE.Group();
-    zylinder(g, 0.16, 0.1, 0.09, 0xc13a2e, 0, 0.045, 0, 20);
-    for (let k = 0; k < 9; k++) kugel(g, 0.035, k % 3 ? 0xf0c860 : 0xd89a3a, Math.cos(k * 2.4) * 0.09 * (k % 3 ? 1 : 0.3), 0.1 + (k % 2) * 0.02, Math.sin(k * 2.4) * 0.09 * (k % 3 ? 1 : 0.3));
-    return zusammenfassen(g);
-  },
-  popcornmaschine() {
-    const g = new THREE.Group();
-    kiste(g, 0.8, 0.75, 0.6, 0xb3261e, 0, 0.375, 0);
-    for (const s of [-1, 1]) kiste(g, 0.12, 0.7, 0.02, 0xf3e8cf, s * 0.2, 0.375, 0.31);
-    kiste(g, 0.86, 0.05, 0.66, GOLD, 0, 0.78, 0);
-    for (const x of [-0.39, 0.39]) for (const z of [-0.29, 0.29]) kiste(g, 0.04, 0.75, 0.04, GOLD, x, 1.17, z);
-    for (let k = 0; k < 34; k++) kugel(g, 0.045, k % 4 ? 0xfff0b8 : 0xf6dc8a, ((k * 7) % 11 - 5) * 0.062, 0.84 + Math.floor(k / 12) * 0.06, ((k * 5) % 7 - 3) * 0.07);
-    kiste(g, 0.9, 0.1, 0.7, 0xb3261e, 0, 1.58, 0);
-    leuchtet(g, new THREE.BoxGeometry(0.6, 0.18, 0.02), 0xffe2a0, 0, 1.72, 0.34);
-    kiste(g, 0.7, 0.26, 0.02, 0x7d1420, 0, 1.72, 0.33);
-    return zusammenfassen(g);
-  },
-  // Toiletten: Spiegel aus der Ausstattung, Wagen mit Eimer und Mopp von der Reinigung
-  spiegel() {
-    const g = new THREE.Group();
-    kiste(g, 2.4, 1.1, 0.05, GOLD, 0, 0, 0.025);
-    kiste(g, 2.24, 0.94, 0.02, 0xd6ebf0, 0, 0, 0.055);
-    for (const x of [-0.8, 0, 0.8]) leuchtet(g, new THREE.SphereGeometry(0.07, 12, 8), 0xfff3d8, x, 0.66, 0.08);
-    return zusammenfassen(g);
-  },
-  putzwagen() {
-    const g = new THREE.Group();
-    kiste(g, 0.7, 0.06, 0.45, 0x3f6f9a, 0, 0.18, 0);
-    for (const x of [-0.28, 0.28]) for (const z of [-0.18, 0.18]) zylinder(g, 0.05, 0.05, 0.04, 0x17181c, x, 0.07, z, 12).rotation.x = Math.PI / 2;
-    zylinder(g, 0.2, 0.16, 0.36, 0xe8b24a, -0.12, 0.38, 0, 18);
-    zylinder(g, 0.19, 0.19, 0.02, 0x9fd3e4, -0.12, 0.54, 0, 18);
-    kiste(g, 0.04, 0.7, 0.4, 0xc9ced4, 0.33, 0.55, 0);
-    zylinder(g, 0.022, 0.022, 1.5, 0xb07a45, -0.05, 1.05, 0.05, 10).rotation.z = 0.14;
-    zylinder(g, 0.13, 0.17, 0.16, 0xf3e8cf, 0.05, 0.36, 0.05, 14);
-    return zusammenfassen(g);
-  },
-};
-const dekoVorlagen = {};
-export function dekoHolen(name) {
-  dekoVorlagen[name] ??= DEKOTEILE[name]();
-  return dekoVorlagen[name].clone();
-}
-
-function pflanzeBauen() {
-  const g = new THREE.Group();
-  zylinder(g, 0.32, 0.24, 0.5, 0xb5623c, 0, 0.25, 0);
-  for (let k = 0; k < 14; k++) { const b = kiste(g, 0.12, 1.1, 0.03, k % 2 ? 0x3d8a4a : 0x2f6f3c, Math.sin(k * 1.9) * 0.28, 1.0, Math.cos(k * 1.9) * 0.28); b.rotation.set(Math.cos(k * 1.9) * 0.5, k, -Math.sin(k * 1.9) * 0.5); }
-  return zusammenfassen(g);
-}

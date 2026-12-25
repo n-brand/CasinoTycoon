@@ -132,6 +132,24 @@ test('Putzkräfte: beide Hände am Stiel, und der Mopp bleibt beim Gehen und Wis
   }
 });
 
+test('Kellner: Das Tablett bleibt beim Stehen und Gehen waagrecht, auf Schulterhöhe und neben dem Kopf', () => {
+  const p = new THREE.Vector3(), farbe = new THREE.Color(0xd9dde4), eine = new THREE.Color();
+  for (const o of FIG_PERSONAL.kellner) {
+    const g = figurHolen(o), f = { g, gelenke: gelenkeVon(g) }, [netz] = netze(g), { color } = netz.geometry.attributes, rand = ecken(netz, f.gelenke.unterarmL).filter((i) => eine.fromBufferAttribute(color, i).getHex() === farbe.getHex());
+    assert.ok(rand.length > 50);
+    for (let k = 0; k < 200; k++) {
+      haltung(f, 1 / 60, { laeuft: k < 60 ? 0 : 1.6, art: 'kellner' });
+      if (k < 30 || k % 5) continue;
+      g.updateMatrixWorld(true);
+      const orte = rand.map((i) => netz.getVertexPosition(i, p).applyMatrix4(netz.matrixWorld).toArray()), hoehen = orte.map((q) => q[1]), schief = Math.max(...hoehen) - Math.min(...hoehen);
+      assert.ok(schief < 0.075, `${(schief * 100).toFixed(1)} cm Höhenunterschied`);
+      assert.ok(Math.min(...hoehen) > 1.2 && Math.max(...hoehen) < 1.75, `Höhe ${Math.min(...hoehen).toFixed(2)}`);
+      f.gelenke.kopf.getWorldPosition(p);
+      assert.ok(orte.every(([x, , z]) => Math.hypot(x - p.x, z - p.z) > 0.12), 'nicht durch den Kopf');
+    }
+  }
+});
+
 test('Röcke: der Bund bleibt an der Hüfte, nur der Stoff darunter gibt nach, und jede Kopie schwingt für sich', () => {
   let roecke = 0;
   for (const { name, o } of alle) {

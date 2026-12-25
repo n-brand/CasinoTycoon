@@ -3,8 +3,8 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
-import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, DRECK } from './balance.js';
-import { generation } from './aussehen.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, DRECK } from './balance.js';
+import { generation, stil } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
 import { zahl } from './zahlen.js';
 import { artikel } from './zeitung.js';
@@ -44,12 +44,12 @@ function zimmerFreischalten() {
 anzeige.aufbauen({
   neuZeichnen: zeichnen,
   kaufen(i, id, menge) {
-    const zimmer = ZIMMER[i].id, vorher = generation(zimmer, stand.zimmer[i].stufen);
+    const { id: zimmer, name, mehrzahl } = ZIMMER[i], z = stand.zimmer[i], vorher = generation(zimmer, z.stufen);
     if (!sp.kaufen(stand, i, id, menge)) return;
-    const jetzt = generation(zimmer, stand.zimmer[i].stufen);
-    if (jetzt > vorher && anzeige.hatAtmosphaere()) { // im Büro sieht man es nicht, darum mit Knopf. In 2D sehen alle Generationen gleich aus.
+    const jetzt = generation(zimmer, z.stufen), neu = jetzt > vorher ? `Neue ${mehrzahl}: ${GENERATIONEN[zimmer].namen[jetzt]}` : id === 'vergroessern' && stil(zimmer, z.groesse) !== null ? `${name}, neuer Stil: ${STILE[stil(zimmer, z.groesse)]}` : '';
+    if (neu && anzeige.hatAtmosphaere()) { // im Büro sieht man es nicht, darum mit Knopf. In 2D sieht immer alles gleich aus.
       ton('schulden');
-      anzeige.melden(`Neue ${ZIMMER[i].mehrzahl}: ${GENERATIONEN[zimmer].namen[jetzt]}`, anzeige.raumZuSehen(i) ? undefined : hingehen(i, 'Anschauen'));
+      anzeige.melden(neu, anzeige.raumZuSehen(i) ? undefined : hingehen(i, 'Anschauen'));
     } else ton('kauf');
     sichern();
     zeichnen();

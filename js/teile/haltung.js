@@ -25,6 +25,7 @@ const ROLLEN = {
 };
 // Wer etwas trägt, hält es immer gleich, auch beim Gehen und Spielen: Waffe quer vor der Brust oder Wischmopp (beide Hände), Stock oder Tasche links
 const HALTEN = [[0.03, 0.74, 0.58, 2.245], [0.5, 1.3, 0.53, 1.65]], STOCK = [0.1, 0.15, 0.16, 0.52], TASCHE = [0.25, 0.55, 0.12, 1.25], MOPP = [[0.25, 0.78, 0.08, 1.53], [0.46, 0.82, 0.08, 0.74]];
+export const TABLETT = [0.42, -0.4, 0.3, 2.1]; // links auf Schulterhöhe, figur.js legt es danach waagrecht
 // Kleine Gesten zwischendurch: linker Arm, rechter Arm, Kopf (Neigung, Drehung). null = bleibt wie in der Grundhaltung.
 const HUEFTE = [-0.12, 1.45, 0.7, 1.6];
 const GESTEN = {
@@ -72,7 +73,7 @@ function rockschwung({ saum }, weite) { // für die Schrittlängen dazwischen ge
   return schwingung(saum, n).map((welle, i) => welle.map((x, k) => x + (mehr[i][k] - x) * t));
 }
 
-// Was die Figur trägt, steht in figur.js: merkmale { groesse, rock, stock, tasche, umhang, bewaffnet, mopp }. rock: { saum: Höhe, bund: Höhe der Naht zum Oberteil, platz: so weit reicht er im Stehen vorne und hinten }.
+// Was die Figur trägt, steht in figur.js: merkmale { groesse, rock, stock, tasche, tablett, umhang, bewaffnet, mopp }. rock: { saum: Höhe, bund: Höhe der Naht zum Oberteil, platz: so weit reicht er im Stehen vorne und hinten }.
 const leer = (f) => ({ wer: f.g?.userData.merkmale ?? f, takt: Math.random(), gang: 0, spiel: 0, wischen: 0, uhr: Math.random() * 9, wechsel: wuerfeln(0, 4), seite: Math.random() < 0.5 ? -1 : 1, blick: [0, 0], geste: null, ist: null, weite: 0, hoch: BEIN - MASSE.ansatz });
 
 // f.gelenke: die Gelenke, f.bewaffnet: beide Arme halten die Waffe, f.wischt: fährt mit dem Mopp hin und her. laeuft: Meter pro Sekunde, art: eine der ROLLEN, zug: 1 bis 0 nach jeder Runde (Hebel, Karten).
@@ -92,7 +93,7 @@ export function haltung(f, dt, { laeuft = 0, art = 'stehen', zug = 0, ruhig = fa
     const wahl = GESTEN[art] ?? [];
     p.geste = !p.geste && wahl.length && Math.random() < 0.4 ? wahl[Math.floor(Math.random() * wahl.length)] : null;
   }
-  const haelt = bewaffnet ? HALTEN : wer.mopp ? MOPP : [wer.stock ? STOCK : wer.tasche ? TASCHE : null, null];
+  const haelt = bewaffnet ? HALTEN : wer.mopp ? MOPP : [wer.stock ? STOCK : wer.tasche ? TASCHE : wer.tablett ? TABLETT : null, null];
   const geste = geht || spielt || ruhig || bewaffnet ? null : p.geste, [links, rechts] = ROLLEN[art] ?? ROLLEN.stehen, last = ruhig || geht ? 0 : p.seite * (spielt ? 0.012 : 0.028);
   const [neigen, drehen] = ruhig || (geht && !bewaffnet) ? [0, 0] : geste?.[2] ?? p.blick; // wer bewacht, schaut sich auch im Gehen um
   const soll = [...(haelt[0] ?? geste?.[0] ?? links), ...(haelt[1] ?? geste?.[1] ?? rechts), neigen - (spielt ? 0.1 : 0), spielt ? drehen * 0.2 : drehen, last];

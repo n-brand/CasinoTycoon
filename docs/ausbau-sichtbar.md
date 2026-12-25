@@ -1,6 +1,6 @@
 # Ausbau sichtbar machen
 
-Freigegeben von Nicolas am 25.12.2026, Teil 1 (Automaten und Crash) ist gebaut. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
+Freigegeben von Nicolas am 25.12.2026. Gebaut sind Teil 1 (Automaten und Crash) und Teil 2 (Stile, Werbung, Getränke, Snacks, Personal, Service). Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
 
 ## Worum es geht
 
@@ -91,6 +91,8 @@ Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 
 
 Dreck, Putzwagen und Putzkraft gehören nicht mehr zum Ausbau, sie gibt es in jedem Zimmer: `docs/dreck-und-putzkraft.md`.
 
+So ist es gebaut: Der Sektkühler steht neben dem Wagen. Auf der Vitrine steht der Schokoladenbrunnen, die Popcornmaschine weicht ihr. Croupiers und Barkeeper tragen bis Stufe 2 T-Shirt, ab 3 Weste und Fliege, ab 12 goldene Westen. Der Wachmann steht neben der Tür. Toiletten machen keine Werbung, ihr Schild richtet sich nach dem Zimmer.
+
 VIP-Betreuung und Security am Eingang bleiben wie heute. Was es an Deko schon gibt (Wandleuchten, Bilder, Kronleuchter, Zierleiste, Lauflicht, Wagen, Sekt, Popcorn), geht in diesen Tabellen auf, die alten Schwellen fallen weg. Wie viele Leute vom Personal dastehen, bleibt wie heute.
 
 Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Verbesserung ihren festen Platz, und Neues ersetzt dort das Alte:
@@ -118,7 +120,7 @@ Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Ver
 - Modelle entstehen im Code wie bisher, ohne Dateien von aussen. Automat und Glücksrad kommen aus Batverse (`js/gotham/spielautomat-modell.js`, `geraete-bau.js`, `js/fahrzeuge/modellbau.js`, `buildGluecksrad` in `js/ui/casino-spiele.js`), als Module kopiert, dort nichts ändern.
 - Jedes Gerät gibt es schlank für die Reihen. Nur der eigene Automat „für dich“ und die Nahansicht beim Selbstspielen dürfen fein sein.
 - In der Reihe höchstens 1.3 m breit (Abstand 1.35 m) und 3.2 m hoch, sonst verdecken sie das Schild. Sitzplätze, Wege und Türen bleiben, wo sie sind. Gehwege lesen neue Möbel von selbst ab.
-- Budget im vollsten Raum mit allen Gästen: höchstens 300 Zeichenaufrufe und 300'000 Dreiecke, ein Test prüft jedes Zimmer. Heute sind es bei den vollen Automaten 243 und 220'000, im vollen Roulette 139 und 243'000. Bewegte Bilder werden je Raum einmal gezeichnet, höchstens zehnmal pro Sekunde.
+- Budget im vollsten Raum mit allen Gästen: höchstens 300 Zeichenaufrufe und 300'000 Dreiecke, ein Test prüft jedes Zimmer. Nach Teil 2 sind es bei den vollen Automaten 225 und 244'000, im vollen Roulette 107 und 267'000. Tische der Teile 3 und 4 dürfen also je höchstens 4'000 Dreiecke mehr haben als heute. Bewegte Bilder werden je Raum einmal gezeichnet, höchstens zehnmal pro Sekunde.
 - Metall und Lack brauchen eine Spiegelung, eine kleine gemalte Umgebung genügt für alles.
 - Welches Aussehen gilt, rechnet eine reine Funktion aus den Stufen, mit Tests. Im Spielstand kommt nichts dazu, alte Spielstände zeigen sofort das passende Aussehen.
 

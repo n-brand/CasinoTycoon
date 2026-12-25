@@ -2,7 +2,7 @@
 // Füsse bei y 0, Blick nach -z, 1.78 m gross. Wer was trägt, steht in leute.js, wie sie sich bewegen, in haltung.js, die Köpfe in kopf.js.
 import * as THREE from 'three';
 import { mergeGeometries } from '../../lib/BufferGeometryUtils.js';
-import { MASSE, GELENKE } from './haltung.js';
+import { MASSE, GELENKE, TABLETT } from './haltung.js';
 import { kopfBauen, WEISS } from './kopf.js';
 import { mische, stufe, ton, flaeche, huelle, schnitt, weiter, abschnitt, streifen, teil, kugel, kasten, rohr, diamant, gelenk } from './form.js';
 
@@ -238,6 +238,12 @@ function armBauen(rumpf, o, art, s) {
     q.rotation.x = -STOCK_WINKEL;
     rohr(q, o.stock, 0.0105, 0.86, 0, -0.39, 0, 'y'); kugel(q, GOLD, 0.026, 0, 0.05, 0, [1, 1, 1], 8); rohr(q, GOLD, 0.0125, 0.03, 0, -0.01, 0, 'y');
   }
+  if (o.tablett) { // liegt auf der flachen Hand und in der Haltung aus haltung.js genau waagrecht
+    const q = gelenk(unterarm, 'tablett', 0, -0.35, -0.02), [vor, innen, seitlich, ellbogen] = TABLETT;
+    q.quaternion.setFromEuler(new THREE.Euler(vor, -innen, -seitlich, 'ZXY')).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ellbogen)).invert();
+    teil(q, huelle([[0.035, 0.001, 0.001], [0.03, 0.19, 0.19], [0.035, 0.205, 0.205], [0.052, 0.215, 0.215], [0.05, 0.2, 0.2], [0.042, 0.19, 0.19], [0.042, 0.001, 0.001]], 18), 0xd9dde4);
+    for (const [x, z, f] of [[-0.09, -0.06, 0xe8a13a], [0.07, -0.09, 0xd4433a], [0.1, 0.06, 0xf0d870], [-0.04, 0.1, 0xe8a13a], [0, 0, 0xffe08a]]) { teil(q, huelle([[0.045, 0.026, 0.026], [0.125, 0.033, 0.033], [0.126, 0, 0]], 8), f, x, 0, z); teil(q, huelle([[0.126, 0.034, 0.034], [0.16, 0.036, 0.036], [0.158, 0.031, 0.031]], 8), 0xe6f4fa, x, 0, z); }
+  }
   if (o.tasche !== undefined) {
     const q = gelenk(unterarm, 'tasche', 0.012, -0.36, -0.045);
     q.rotation.set(-0.5, 0.35, 0);
@@ -288,7 +294,7 @@ export function buildFigur(wunsch = {}) {
   // Was haltung.js wissen muss
   g.userData = {
     rolle: o.rolle, groesse: o.groesse, tempo: o.tempo ?? 1, rock: rockart ? { saum: rockart.saum, bund: naht.bund, platz: rockart.platz } : undefined,
-    bewaffnet: o.waffe ? true : undefined, mopp: o.mopp, stock: o.stock === undefined ? undefined : true, tasche: o.tasche === undefined ? undefined : true, umhang: o.umhang ? true : undefined,
+    bewaffnet: o.waffe ? true : undefined, mopp: o.mopp, tablett: o.tablett, stock: o.stock === undefined ? undefined : true, tasche: o.tasche === undefined ? undefined : true, umhang: o.umhang ? true : undefined,
   };
   return g;
 }

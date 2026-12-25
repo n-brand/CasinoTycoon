@@ -1,8 +1,8 @@
 // Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
-import { SYMBOLE, ZIMMER, AUSBAU, RATEN, DIA, DRECK } from './balance.js';
+import { SYMBOLE, ZIMMER, SCHMUCK, RATEN, DIA, DRECK } from './balance.js';
 import { vipRang, vipFaktor, einsatz } from './spiel.js';
-import { generation, trabanten } from './aussehen.js';
+import { generation, trabanten, stil, schmuck } from './aussehen.js';
 import { zahl, geld } from './zahlen.js';
 import { schaerfeBauen } from './schaerfe.js';
 import { canvasTex } from './teile/helfer.js';
@@ -14,7 +14,9 @@ import { funkenBauen } from './teile/funken.js';
 import { figurHolen, gelenkeVon, schattenBauen, FIG_PERSONAL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER } from './teile/figur.js';
 import { haltung } from './teile/haltung.js';
 import { leuteBauen, umgebungLesen } from './teile/gehen.js';
-import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG, dekoHolen } from './teile/einrichtung.js';
+import { raumBauen } from './teile/raum.js';
+import { schmuckBauen, putzwagenBauen, RADPLATZ } from './teile/schmuck.js';
+import { parkplatzBauen, schildBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG } from './teile/einrichtung.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
 const GEHTEMPO = 2.3, RECHTS = 0.3; // so schnell gehen Menschen, und so weit rechts halten sie sich in der Tür
@@ -28,19 +30,15 @@ const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenk
 const OBEN = new THREE.Vector3(0, 1, 0);
 const FEIN = 1.75, GROB = 0.7; // Bildpunkte je CSS-Pixel, höchstens und mindestens. Dazwischen richtet es sich nach der Grafikkarte (schaerfe.js).
 const KUERZESTES = 9; // Millisekunden je Bild: An 120- und 144-Hertz-Bildschirmen genügt jedes zweite, das spart die halbe Arbeit
+const STIMMUNG = { himmel: [0xfff1d8, 0x4a2a22, 1.7], sonne: [0xffe2b4, 1.9], hintergrund: 0x141d33 }; // Licht draussen am Eingang, drinnen bestimmt es der Stil des Zimmers
+const EINZUG = 1.1; // Sekunden, in denen die neuen Wände aus dem Boden wachsen, wenn man vergrössert
+const SCHILDLICHT = [3, 9, 12, 15, 18, 20]; // so hell strahlt das Schild, je mehr Werbung dazukam
 
-// Was im Zimmer dazukommt, wenn man es ausbaut: [Verbesserung, ab Stufe, Deko]. Nicht jede Stufe ändert etwas, dafür fällt jede Neuerung auf.
-const EDEL = [['einsatz', 5, 'wandleuchten'], ['einsatz', 25, 'bilder'], ['einsatz', 50, 'leuchter'], ['einsatz', 100, 'zierleiste'], ['werbung', 5, 'lauflicht']];
-const DEKO = {
-  spiel: [...EDEL, ['getraenke', 1, 'getraenkewagen'], ['getraenke', 5, 'sekt']],
-  bar: [['einsatz', 3, 'wandleuchten'], ['einsatz', 10, 'bilder'], ['einsatz', 25, 'leuchter'], ['einsatz', 50, 'zierleiste'], ['werbung', 5, 'lauflicht'], ['getraenke', 1, 'snacks'], ['getraenke', 5, 'popcorn']],
-  toiletten: [['getraenke', 1, 'wandleuchten'], ['getraenke', 3, 'pflanze'], ['getraenke', 6, 'spiegel'], ['getraenke', 10, 'zierleiste']],
-};
 
 // Grundriss eines Zimmers. stellplaetze: [x, z, Blickrichtung x, z], bei Tischen sitzen die Gäste in Blickrichtung.
 const ABSTAND = { parkplatz: 7.7, bar: 4.6, blackjack: 4.2, roulette: 5.4, poker: 5.4 };
-function grundriss(nr, { groesse, einheiten }, rang) {
-  const { spiel, plaetze, id } = ZIMMER[nr];
+export function grundriss(nr, { groesse, einheiten }, rang) {
+  const { spiel, plaetze, id } = ZIMMER[nr], art = stil(id, groesse); // eimer: im Hinterzimmer tropft es dort von der Decke, immer an der Rückwand neben oder zwischen den Geräten
   if (spiel === 'eingang') { // ein Portal in der Fassade, das mit jedem Kauf grösser wird
     const tor = torMass(einheiten), tiefe = 11, vip = rang ? { ...vipMass(rang), x: tor.breite / 2 + 3.6 } : null; // rechts daneben der VIP-Eingang
     return { id, spiel, tor, vip, breite: Math.max(11, tor.breite + 7) + (vip ? 5 : 0), tiefe, stellplaetze: [[0, -tiefe / 2 + 0.12, 0, 1]] };
@@ -53,11 +51,11 @@ function grundriss(nr, { groesse, einheiten }, rang) {
     const n = plaetze[groesse], spalten = Math.ceil(Math.sqrt(n)), reihen = Math.ceil(n / spalten);
     const breite = Math.max(11, spalten * ABSTAND[spiel] + 2.4), tiefe = reihen * 3.7 + 5.4 + (spiel === 'bar' ? 0.4 : 0);
     const stellplaetze = Array.from({ length: n }, (_, k) => [((k % spalten) - (spalten - 1) / 2) * ABSTAND[spiel], -tiefe / 2 + (spiel === 'bar' ? 2.5 : 2.3) + Math.floor(k / spalten) * 3.7, 0, 1]);
-    return { id, spiel, breite, tiefe, stellplaetze, gang: ABSTAND[spiel] / 2 + 0.1 };
+    return { id, spiel, stil: art, breite, tiefe, stellplaetze, gang: ABSTAND[spiel] / 2 + 0.1, eimer: [0, -tiefe / 2 + 0.42] };
   }
   // Automaten: erst die Rückwand von der Mitte aus, dann abwechselnd links und rechts
   const breite = 8.8 + groesse + (spiel === 'wc' ? 0.8 : 0), tiefe = 9 + groesse * 0.55, hinten = Math.floor((breite - 3.5) / 1.35), seite = Math.floor((tiefe - 7) / 1.5) + 1;
-  return { id, spiel, breite, tiefe, stellplaetze: [
+  return { id, spiel, stil: art, breite, tiefe, eimer: [-hinten * 0.675 - 0.46, -tiefe / 2 + 0.4], waschtisch: spiel === 'wc' ? [-breite / 2 + 2.6, tiefe / 2 - 1.85] : undefined, stellplaetze: [
     ...Array.from({ length: hinten }, (_, k) => (k - (hinten - 1) / 2) * 1.35).sort((a, b) => Math.abs(a) - Math.abs(b)).map((x) => [x, -tiefe / 2 + 0.7, 0, 1]),
     ...Array.from({ length: seite }, (_, k) => -tiefe / 2 + 2.75 + k * 1.5).flatMap((z) => [[-breite / 2 + 0.7, z, 1, 0], [breite / 2 - 0.7, z, -1, 0]]),
   ] };
@@ -71,6 +69,7 @@ function automatBauen([x, z, dx, dz], farbe, spiel, aussehen, eigen = false) {
   g.rotation.y = Math.atan2(-dx, -dz);
   g.userData.umriss = eigen ? UMRISS.eigen : UMRISS.reihe;
   const a = {
+    becher: [[x - dz * 0.675 + dx * 0.62, 0, z + dx * 0.675 + dz * 0.62]], // rechts vorne, zwischen zwei Geräten
     g, tex, walzen: [zufallssymbol(), zufallssymbol(), zufallssymbol()], zug: 0, gastId: null,
     sitze: [{ ort: new THREE.Vector3(x + dx * 1.2, 0, z + dz * 1.2), blick: Math.atan2(dx, dz) }], hebelArm: true,
     text: spiel === 'crash' ? 'Crash' : undefined, gemalt: { zeile: eigen ? 'für dich' : 'frei', an: eigen },
@@ -125,18 +124,26 @@ const leibwaechterBauen = (n) => figurHolen(LEIBWAECHTER[n % LEIBWAECHTER.length
 // Türsteher neben dem VIP-Eingang: angezogen wie die Leibwächter, aber ohne Waffe
 const TUERSTEHER = LEIBWAECHTER.slice(0, 2).map((o) => ({ ...o, rolle: 'security', waffe: undefined }));
 
+// Was das Personal trägt: erst das T-Shirt vom Haus, ab 3 Weste und Fliege, ganz am Schluss Gold
+const KLEIDER = ['aushilfe', 'croupier', 'gala'], kleiderstufe = (personal) => (personal < 3 ? 0 : personal < 12 ? 1 : 2);
+
 function spieltischBauen([x, z], spiel, nr, spur) {
-  const { g, dreht, sitze, croupier } = tischBauen(spiel);
+  const { g, dreht, sitze, becher = [], croupier } = tischBauen(spiel);
   g.position.set(x, 0, z);
-  if (croupier) {
-    const c = figurHolen(FIG_PERSONAL.croupier[nr % FIG_PERSONAL.croupier.length]);
-    c.position.set(croupier[0], 0, croupier[1]);
-    c.rotation.y = Math.PI;
-    g.add(c);
-  }
   const gang = ABSTAND[spiel] / 2 + 0.1;
   return {
-    g, dreht, hoehe: 2.1, zug: 0, malen() {},
+    g, dreht, hoehe: 2.1, zug: 0, malen() {}, becher: becher.map(([bx, y, bz]) => [x + bx, y, z + bz]), mitarbeiter: null,
+    // Croupier oder Barkeeper in der Kleidung dieser Stufe
+    einkleiden(stufe) {
+      if (!croupier || this.kleidung === stufe) return;
+      this.kleidung = stufe;
+      const alte = this.mitarbeiter?.g, c = figurHolen(FIG_PERSONAL[KLEIDER[stufe]][nr % 3]);
+      alte?.removeFromParent();
+      c.position.set(croupier[0], 0, croupier[1]);
+      c.rotation.y = Math.PI;
+      g.add(c);
+      this.mitarbeiter = { g: c, gelenke: gelenkeVon(c), tisch: this };
+    },
     sitze: sitze.map(([sx, sz]) => {
       const ort = new THREE.Vector3(x + sx, 0, z + sz);
       if (spiel === 'parkplatz') return { ort, blick: 0, weg: [new THREE.Vector3(spur, 0, z + 3.3), new THREE.Vector3(x + sx, 0, z + 3.3)], ruhig: true };
@@ -146,12 +153,14 @@ function spieltischBauen([x, z], spiel, nr, spur) {
   };
 }
 
+// Formen, die nur für dieses Zimmer entstehen, werden beim Umbau wieder frei (freigeben). Nie für Kopien von Vorlagen.
+const nurHier = (o) => { o.traverse((n) => { if (n.isMesh) n.userData.form = true; }); return o; };
 // Das Portal mit seinen Türen. Gäste kommen davor auf dem Gehweg an und gehen dann durch ihre Tür in die Halle dahinter.
 function eingangBauen([, z], { tor, vip }) {
-  const { g, tueren } = portalBauen(tor.n), detektor = new THREE.Group(), teppich = rotTeppichBauen(tor.teppich);
+  const { g, tueren } = portalBauen(tor.n), detektor = new THREE.Group(), teppich = nurHier(rotTeppichBauen(tor.teppich));
   g.position.z = z;
   for (const t of tueren) { // die VIP-Tür kommt erst später dazu und hat keinen Detektor
-    const dreht = t.art === 'dreh', d = detektorBauen(dreht ? 1.3 : t.breite - 0.04);
+    const dreht = t.art === 'dreh', d = nurHier(detektorBauen(dreht ? 1.3 : t.breite - 0.04));
     d.position.set(t.x, 0, dreht ? t.radius + 0.95 : 1.9);
     detektor.add(d);
     t.z = z;
@@ -164,7 +173,7 @@ function eingangBauen([, z], { tor, vip }) {
   }
   let vipSitze;
   if (vip) { // eigene Tür mit violettem Teppich
-    const { g: vg, tuer } = vipEingangBauen(vip.rang), laeufer = rotTeppichBauen(vip.breite / 2, 0x5a2a86);
+    const { g: vg, tuer } = vipEingangBauen(vip.rang), laeufer = nurHier(rotTeppichBauen(vip.breite / 2, 0x5a2a86));
     vg.position.x = laeufer.position.x = tuer.x = vip.x;
     g.add(vg, laeufer);
     tueren.push(tuer);
@@ -219,10 +228,9 @@ export function halleBauen(behaelter) {
 
   const szene = new THREE.Scene();
   szene.background = new THREE.Color(0x0b1512);
-  szene.add(new THREE.HemisphereLight(0xfff1d8, 0x4a2a22, 1.7));
-  const sonne = new THREE.DirectionalLight(0xffe2b4, 1.9);
+  const himmel = new THREE.HemisphereLight(), sonne = new THREE.DirectionalLight();
   sonne.position.set(-4, 9, 8);
-  szene.add(sonne);
+  szene.add(himmel, sonne);
   const schildlicht = new THREE.PointLight(0xffa040, 0, 9, 1.4);
   schildlicht.position.set(0, 3.4, -4.2);
   szene.add(schildlicht);
@@ -235,8 +243,9 @@ export function halleBauen(behaelter) {
   const funken = funkenBauen(), schatten = schattenBauen();
   szene.add(funken.g, schatten.netz);
   let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
-  let empfang, buesche, eintreiber = [], schild, kronleuchter, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
-  let deko, dekoDa = '', lauflichter = [], blinkzeit = 0;
+  let empfang, buesche, eintreiber = [], schild, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
+  let gross = 0, huelle = null, einzug = null; // gezeigte Zimmergrösse, Boden, Wände und Licht dazu (raum.js), und wie weit neue Wände schon gewachsen sind
+  let zier = null, zierDa = '', zierListe = [], bandzeit = 0; // Werbung, Getränke und was sonst dazukam (schmuck.js)
   let drinnen = [], rausNr = 0; // Personen, die nach Hause gehen und gleich herauskommen
   let auftritt = null, fokus = null, parkend = null; // Ankunft des Diamant-VIPs, Nahblick darauf, geparkte VIP-Limousine
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
@@ -259,12 +268,16 @@ export function halleBauen(behaelter) {
     return a && { a, sitz: a.sitze[platz % je] };
   };
 
+  // Was nur für dieses Zimmer gebaut wurde, von der Grafikkarte nehmen. eigen: auch Stoff und Bilder, form: nur die Form
+  function freigeben(o) {
+    if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.emissiveMap?.dispose(); o.material.dispose(); } else if (o.userData.form) o.geometry.dispose();
+  }
   // Räumt das bisherige Zimmer weg und legt eine leere Gruppe für das nächste an.
   function neuerBau() {
     if (bau) {
       szene.remove(bau);
-      bau.traverse((o) => { o.skeleton?.dispose(); if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } else if (o.userData.form) o.geometry.dispose(); });
-      for (const a of [...automaten, eigener]) a?.wegraeumen?.();
+      bau.traverse((o) => { o.skeleton?.dispose(); freigeben(o); });
+      for (const a of [...automaten, eigener, zier]) a?.wegraeumen?.();
       funken.leeren();
       schmutzWeg();
     }
@@ -278,8 +291,9 @@ export function halleBauen(behaelter) {
     eigeneRunde = null;
     personal.length = tuersteher.length = 0;
     eintreiber = [];
-    dekoDa = '';
-    lauflichter = [];
+    huelle = einzug = zier = null;
+    zierDa = '';
+    zierListe = [];
     auftritt = fokus = parkend = null;
     drinnen = [];
   }
@@ -304,6 +318,22 @@ export function halleBauen(behaelter) {
     kamera.lookAt(blick);
   }
 
+  // Boden, Wände und Licht im Stil dieser Grösse. Kommt später das Glücksrad an die linke Wand, wird nur diese Hülle neu gebaut, alles andere bleibt stehen.
+  function huelleBauen({ breite, tiefe, id, stil: art, eimer, waschtisch }, rad) {
+    if (huelle) { bau.remove(huelle.g); huelle.g.traverse(freigeben); }
+    huelle = raumBauen({ breite, tiefe, hoehe: 4.4, tuerZ: tuer.z, id, stil: art, eimer, platz: [...(rad ? [[tiefe * RADPLATZ, 0.95]] : []), ...(waschtisch ? [[tiefe / 2 - waschtisch[1], 1.1]] : [])] });
+    huelle.rad = rad;
+    huelle.g.userData.durchlaessig = true; // für gehen.js: steht nichts im Weg
+    huelle.bewegen(leuchtuhr);
+    bau.add(huelle.g);
+    stimmungSetzen(huelle);
+  }
+  function stimmungSetzen(o) {
+    himmel.color.setHex(o.himmel[0]); himmel.groundColor.setHex(o.himmel[1]); himmel.intensity = o.himmel[2];
+    sonne.color.setHex(o.sonne[0]); sonne.intensity = o.sonne[1];
+    szene.background.setHex(o.hintergrund);
+  }
+
   function umbauen(s) {
     const plan = grundriss(s.aktuell, s.zimmer[s.aktuell], vipRang(s)), { breite: W, tiefe: D, spiel, vip } = plan;
     neuerBau();
@@ -321,23 +351,28 @@ export function halleBauen(behaelter) {
       const vorne = -D / 2 + GEHWEG;
       tuer.set(W / 2 + 3.5, 0, vorne - 1.1);
       treffpunkt.set(W / 2 - 0.5, 0, vorne - 1.1);
-      empfang = gaestelisteBauen();
+      empfang = nurHier(gaestelisteBauen());
       empfang.position.set(vip ? vip.x + vip.breite / 2 + 1.15 : W / 2 - 0.7, 0, -D / 2 + (vip ? 2.5 : 3));
       const dame = figurHolen(FIG_PERSONAL.croupier[1]);
       dame.position.z = -0.65;
       dame.rotation.y = Math.PI;
       empfang.add(dame);
       buesche = new THREE.Group();
-      for (const s of [-1, 1]) { const b = buchsbaumBauen(); b.position.set(s * (plan.tor.breite / 2 + 1), 0, -D / 2 + 0.75); buesche.add(b); }
+      for (const s of [-1, 1]) { const b = nurHier(buchsbaumBauen()); b.position.set(s * (plan.tor.breite / 2 + 1), 0, -D / 2 + 0.75); buesche.add(b); }
     }
     personalplaetze = spiel === 'eingang' ? [[1, 0.95, 2], [-1, 0.95, 2], [-1, 1.9, 2.6], [1, 1, 3.5], [-1, 1, 3.5]].map(([s, dx, dz]) => [s * (plan.tor.breite / 2 + dx), -D / 2 + dz, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
-    const aussen = spiel === 'eingang', raum = aussen ? aussenBauen(plan) : raumBauen({ breite: W, tiefe: D, hoehe: 4.4, tuerZ: tuer.z, id: plan.id });
-    szene.background.setHex(aussen ? 0x141d33 : 0x0b1512);
-    schild = schildBauen(aussen ? 'CASINO' : ZIMMER[s.aktuell].name.toUpperCase());
-    for (const o of [...raum.children, schild]) if (o.isMesh) o.userData.eigen = true; // nur für dieses Zimmer gebaut, wird danach freigegeben
-    raum.traverse((o) => { if (o.isMesh) o.userData.form = true; });
-    schild.position.set(0, aussen ? 4.25 : 3.75, -D / 2 + (aussen ? 0.16 : 0.06));
+    const aussen = spiel === 'eingang';
     schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
+    schild = null;
+    if (aussen || spiel === 'parkplatz') {
+      const raum = aussen ? aussenBauen(plan) : parkplatzBauen({ breite: W, tiefe: D, hoehe: 4.4 });
+      schild = schildBauen(aussen ? 'CASINO' : ZIMMER[s.aktuell].name.toUpperCase());
+      for (const o of [...raum.children, schild]) if (o.isMesh) o.userData.eigen = true; // nur für dieses Zimmer gebaut, wird danach freigegeben
+      nurHier(raum);
+      schild.position.set(0, aussen ? 4.25 : 3.75, -D / 2 + (aussen ? 0.16 : 0.06));
+      bau.add(raum, schild);
+      stimmungSetzen(STIMMUNG);
+    } else huelleBauen(plan, schmuck(plan.id, s.zimmer[s.aktuell].stufen).includes('gluecksrad'));
     if (aussen) { // ein Auto am Strassenrand
       const auto = autoHolen(3);
       auto.position.set(-W / 2 + 0.5, -0.14, -D / 2 + GEHWEG + 1.15);
@@ -357,13 +392,10 @@ export function halleBauen(behaelter) {
       }
     }
     const extra = spiel === 'wc' ? waschtischBauen() : spiel === 'parkplatz' ? schrankeBauen() : null;
-    extra?.traverse((o) => { if (o.isMesh) o.userData.form = true; });
+    if (extra) nurHier(extra);
     extra?.position.set(spiel === 'parkplatz' ? -W / 2 + 1.2 : -W / 2 + 2.6, 0, D / 2 - 1.85);
-    leuchter = (kronleuchter ??= kronleuchterBauen()).clone();
-    leuchter.position.set(0, 3.7, -1);
     team = new THREE.Group();
-    deko = new THREE.Group();
-    bau.add(raum, schild, leuchter, team, deko);
+    bau.add(team);
     if (extra) bau.add(extra);
     if (empfang) bau.add(empfang, buesche);
     if (spiel === 'automat' || spiel === 'crash') {
@@ -508,25 +540,38 @@ export function halleBauen(behaelter) {
     szene.add(schmutz.g);
   }
   const sollDreck = () => Math.ceil(dreckig * schmutz.orte.length - 1e-6);
-  // Wo die Putzkraft steht, um eine Stelle zu wischen: eine Mopplänge davor, am liebsten auf der Seite, von der sie kommt
-  function wischplatz([x, z], von) {
+  // Freier Platz neben einer Stelle, am liebsten auf der Seite, von der jemand kommt. weit: Abstand, für die Putzkraft eine Mopplänge
+  function platzBei([x, z], von, weit = 0.74) {
     const ab = Math.atan2(von.x - x, von.z - z);
-    for (const w of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const ort = new THREE.Vector3(x + Math.sin(ab + w) * 0.74, 0, z + Math.cos(ab + w) * 0.74); if (leute.frei(ort)) return { ort, blick: ab + w }; }
+    for (const w of [0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2, Math.PI]) { const ort = new THREE.Vector3(x + Math.sin(ab + w) * weit, 0, z + Math.cos(ab + w) * weit); if (leute.frei(ort)) return { ort, blick: ab + w }; }
     return null;
   }
-  function putzkraftAbgleichen({ putzkraft }, nr, schonDa) { // schonDa: Das Zimmer wurde gerade erst gezeigt, sie putzt also bereits
-    const f = figuren.get('putzkraft');
-    if (putzkraft && !f) {
-      const g = figurHolen(FIG_PERSONAL.putzkraft[nr % FIG_PERSONAL.putzkraft.length]), neu = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, bleibt: true, zeit: 9, fleck: -1 };
+  // Wer hier arbeitet und dabei herumgeht: kommt zur Tür herein und geht dort wieder hinaus. schonDa: Das Zimmer wurde gerade erst gezeigt, er ist also schon bei der Arbeit.
+  function angestellt(wer, soll, nr, schonDa, mehr) {
+    const f = figuren.get(wer), alle = FIG_PERSONAL[wer];
+    if (soll && !f) {
+      const g = figurHolen(alle[nr % alle.length]), neu = { g, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: false, kommt: true, bleibt: true, ...mehr };
       g.position.copy(tuer);
-      if (schonDa) { const ort = schmutz.orte.map(([x, z]) => new THREE.Vector3(x, 0, z)).find((q) => leute.frei(q)); if (ort) g.position.copy(ort); } else figurSchicken(neu, treffpunkt);
-      figuren.set('putzkraft', neu);
+      if (schonDa) { const orte = schmutz.orte.map(([x, z]) => new THREE.Vector3(x, 0, z)), ort = (wer === 'kellner' ? orte.reverse() : orte).find((q) => leute.frei(q)); if (ort) g.position.copy(ort); } else figurSchicken(neu, treffpunkt);
+      figuren.set(wer, neu);
       szene.add(g);
-    } else if (!putzkraft && f) { // entlassen: geht zur Tür hinaus
-      figuren.delete('putzkraft');
+    } else if (!soll && f) {
+      figuren.delete(wer);
       figuren.set(`weg${rausNr++}`, Object.assign(f, { geht: true, bleibt: false, wischt: false }));
       figurSchicken(f, treffpunkt, tuer);
     }
+  }
+  // Der Kellner bleibt bei einem Gast stehen, geht zum nächsten und holt zwischendurch am Wagen Nachschub.
+  function kellnerBewegen(dt) {
+    const f = figuren.get('kellner');
+    if (!f || f.weg.length || f.unterwegs || (f.wartet -= dt) > 0) return;
+    f.wartet = 1.8 + Math.random() * 1.8;
+    const gaeste = [...figuren.values()].filter((x) => x.automat && !x.weg.length && !x.unterwegs && x !== f.zuletzt), gast = ++f.runde % 5 && gaeste[Math.floor(Math.random() * gaeste.length)];
+    const ort = gast ? platzDahinter(gast.g.position, gast.blick ?? 0, f.runde) : platzBei([-plan.breite / 2 + 1.75, plan.tiefe / 2 - 1.3], f.g.position, 1.15)?.ort, zu = gast ? gast.g.position : { x: -plan.breite / 2 + 1.75, z: plan.tiefe / 2 - 1.3 };
+    if (!ort) return;
+    f.zuletzt = gast;
+    f.blick = Math.atan2(ort.x - zu.x, ort.z - zu.z);
+    figurSchicken(f, ort);
   }
   function putzenBewegen(dt) {
     if (!schmutz) return;
@@ -543,7 +588,7 @@ export function halleBauen(behaelter) {
     // Der nächste Fleck, in einem sauberen Zimmer irgendeine Stelle
     const { x, z } = f.g.position, wahl = orte.map(([a, b, was], k) => [k, da[k] ? Math.hypot(a - x, b - z) : was ? 99 : 50 + Math.random() * 9]).filter(([k]) => k !== f.fleck).sort((a, b) => a[1] - b[1]);
     for (const [k] of wahl.slice(0, 6)) {
-      const platz = wischplatz(orte[k], f.g.position);
+      const platz = platzBei(orte[k], f.g.position);
       if (!platz) continue;
       Object.assign(f, { fleck: k, zeit: 0, blick: platz.blick, wischt: false });
       figurSchicken(f, platz.ort);
@@ -737,57 +782,73 @@ export function halleBauen(behaelter) {
     }
   }
 
-  function anzahl(gruppe, n, bauen) {
-    if (gruppe.children.length === n) return;
-    gruppe.clear();
-    for (let i = 0; i < n; i++) gruppe.add(bauen(i));
+  // Wer vom Personal an der Wand steht und was er trägt: [Art, Nummer]. Vorne steht, wer die Aufsicht hat.
+  function dienst(i, stufe) {
+    if (plan.spiel === 'eingang' || plan.spiel === 'parkplatz') return ['security', i];
+    if (plan.spiel === 'wc') return i === 0 && stufe >= 12 ? ['butler', 0] : i === 2 && stufe >= 9 ? ['schuhputzer', 0] : ['aushilfe', i];
+    if (i === 0 && stufe >= 12) return ['direktor', 0];
+    if (i === 2 && stufe >= 9) return ['security', 0]; // neben der Tür
+    return stufe < 3 ? ['aushilfe', i] : [i % 3 === 0 ? 'kasse' : 'croupier', i];
+  }
+  function personalAufstellen({ stufen: { personal: stufe } }, still) {
+    const soll = Array.from({ length: Math.min(personalplaetze.length, 5, Math.ceil(stufe / 2)) }, (_, i) => dienst(i, stufe)), glitzern = (x, z) => { if (!still) funken.zuenden(x, z, 1.6, 0xffd98a, false); };
+    soll.forEach(([art, nr], i) => {
+      if (personal[i]?.wer === `${art}${nr}`) return;
+      personal[i]?.g.removeFromParent();
+      const g = figurHolen(FIG_PERSONAL[art][nr % FIG_PERSONAL[art].length]), [x, z, ry] = art === 'schuhputzer' ? [plan.breite / 2 - 1.6, plan.tiefe / 2 - 1.45, -2.2] : personalplaetze[i]; // neben seinem Stuhl
+      g.position.set(x, 0, z);
+      g.rotation.y = ry;
+      team.add(g);
+      personal[i] = { g, gelenke: gelenkeVon(g), wer: `${art}${nr}` };
+      glitzern(x, z);
+    });
+    for (const p of personal.splice(soll.length)) p.g.removeFromParent();
+    for (const a of automaten) { // Croupiers und Barkeeper ziehen sich mit um
+      const vorher = a.kleidung;
+      a.einkleiden?.(kleiderstufe(stufe));
+      if (vorher !== undefined && vorher !== a.kleidung) glitzern(a.g.position.x + a.mitarbeiter.g.position.x, a.g.position.z + a.mitarbeiter.g.position.z);
+    }
   }
 
-  // Deko nach Ausbau aufstellen. Neu gebaut wird nur, wenn etwas dazukommt oder wegfällt.
-  function dekoAufstellen(z) {
-    const { breite: W, tiefe: D, spiel, id } = plan, liste = DEKO[id] ?? (ZIMMER.find((x) => x.id === id).art === 'spiel' ? DEKO.spiel : []);
-    const da = liste.filter(([stufe, ab]) => z.stufen[stufe] >= ab).map(([, , was]) => was);
+  // Werbung, Getränke, Snacks und alles, was sonst mit dem Ausbau dazukommt. Neu gebaut wird nur, wenn sich etwas ändert. still: ohne Funken, etwa nach dem Laden
+  function schmuckAufstellen(s, still) {
+    const z = s.zimmer[s.aktuell], { breite, tiefe, spiel, id } = plan, da = schmuck(id, z.stufen);
     if (z.putzkraft) da.push('putzwagen');
-    const schluessel = `${da}/${spiel === 'bar' ? z.einheiten : ''}`;
-    if (schluessel === dekoDa) return;
-    dekoDa = schluessel;
-    deko.clear();
-    lauflichter = [];
-    const stellen = (name, x, y, zz, ry = 0) => { const o = dekoHolen(name); o.position.set(x, y, zz); o.rotation.y = ry; deko.add(o); return o; };
-    // An den Seitenwänden, rechts mit Abstand zur Tür
-    const ander = (name, y, von, abstand) => {
-      for (let zz = -D / 2 + von; zz < D / 2 - 0.9; zz += abstand) {
-        stellen(typeof name === 'function' ? name(zz) : name, -W / 2 + 0.02, y, zz, Math.PI / 2);
-        if (Math.abs(zz - tuer.z) > 1.3) stellen(typeof name === 'function' ? name(zz + 1) : name, W / 2 - 0.02, y, zz, -Math.PI / 2);
-      }
-    };
-    let bildnr = 0;
-    for (const was of da) {
-      if (was === 'wandleuchten') ander('wandleuchte', 3.35, 1.5, 2.4);
-      if (was === 'bilder') ander(() => `bild${bildnr++ % 3}`, 3.35, 2.7, 2.4);
-      if (was === 'leuchter') for (const s of [-1, 1]) stellen('leuchter', s * Math.max(2.4, W / 4), 3.85, -1);
-      if (was === 'zierleiste') {
-        stellen('leiste', 0, 4.28, -D / 2 + 0.02).scale.x = W;
-        for (const s of [-1, 1]) stellen('leiste', s * (W / 2 - 0.02), 4.28, 0, -s * Math.PI / 2).scale.x = D;
-      }
-      if (was === 'lauflicht') lauflichter = ['lauflichtA', 'lauflichtB'].map((name) => stellen(name, schild.position.x, schild.position.y, schild.position.z));
-      if (was === 'getraenkewagen' || was === 'sekt') stellen(was, -W / 2 + 1.75, 0, D / 2 - 1.3, 0.35);
-      if (was === 'snacks') plan.stellplaetze.slice(0, z.einheiten).forEach(([x, zz]) => { for (const dx of [-0.9, 0, 0.9]) stellen('snackschale', x + dx, 1.12, zz + 0.08); });
-      if (was === 'popcorn') stellen('popcornmaschine', -W / 2 + 1.75, 0, D / 2 - 1.3, 0.5);
-      if (was === 'pflanze') stellen('pflanze', W / 2 - 0.65, 0, -D / 2 + 0.65);
-      if (was === 'spiegel') stellen('spiegel', -W / 2 + 0.02, 1.85, D / 2 - 1.85, Math.PI / 2);
-      if (was === 'putzwagen') stellen('putzwagen', ...(spiel === 'eingang' ? [-W / 2 + 1, 0, -D / 2 + 0.8, 0.3] : [W / 2 - 1.9, 0, D / 2 - 0.75, -0.4]));
-    }
+    const schluessel = `${da}/${da.includes('becher') || spiel === 'bar' ? automaten.length : ''}`;
+    if (schluessel === zierDa) return;
+    const neu = still ? [] : da.filter((was) => !zierListe.includes(was));
+    zierDa = schluessel;
+    zierListe = da;
+    umgebung = -1; // neue Möbel: Wege neu ablesen
+    if (zier) { bau.remove(zier.g); zier.wegraeumen(); }
+    if (huelle && da.includes('gluecksrad') !== huelle.rad) huelleBauen(plan, !huelle.rad);
+    zier = huelle ? schmuckBauen({ da, id, stil: plan.stil, name: ZIMMER[s.aktuell].name.toUpperCase(), breite, tiefe, waschtisch: plan.waschtisch, theken: spiel === 'bar' ? plan.stellplaetze.slice(0, automaten.length) : [], becher: automaten.flatMap((a) => a.becher ?? []) })
+      : putzwagenBauen(z.putzkraft ? [-breite / 2 + 1, -tiefe / 2 + 0.8, 0.3] : null);
+    zier.bewegen(leuchtuhr, 0);
+    bandzeit = -99;
+    bau.add(zier.g);
+    for (const was of neu) for (const [x, y, zz] of zier.orte[was] ?? []) funken.zuenden(x, zz, y + 0.5, 0xffd98a, false);
+  }
+  // Auf dem Laufband stehen nur echte Zahlen aus diesem Haus
+  function laufband(s) {
+    if (!zierListe.includes('laufband') || Math.abs(s.zeit - bandzeit) < 20) return;
+    bandzeit = s.zeit;
+    const { hoechster } = s.statistik.gaeste;
+    zier.schreiben(['WILLKOMMEN', plan.spiel === 'automat' && `7 7 7 ZAHLT DEN EINSATZ × ${SYMBOLE[0].faktor}`, hoechster > 0 && `REKORD IM HAUS ${geld(hoechster)}`, `${zahl(s.statistik.besucher)} BESUCHER BISHER`, 'VIEL GLÜCK'].filter(Boolean).join('  ★  '));
   }
 
   // dunkel: Ein Fenster liegt über dem Raum. Neue Automaten wechseln erst, wenn man sie wieder sieht.
   function zeichnen(s, dunkel = false) {
-    if (s !== gezeichnet) { gezeichnet = s; gesehen = s.zimmer.map((_, i) => aussehenVon(s, i)); } // gerade geladen oder zurückgesetzt
+    const derselbe = s === gezeichnet;
+    if (!derselbe) { gezeichnet = s; gesehen = s.zimmer.map((_, i) => aussehenVon(s, i)); } // gerade geladen oder zurückgesetzt
     const z = s.zimmer[s.aktuell], eingang = ZIMMER[s.aktuell].spiel === 'eingang', schluessel = `${s.aktuell}/${eingang ? `${z.einheiten}/${vipRang(s)}` : z.groesse}`;
     if (gebaut !== schluessel) {
+      const vergroessert = derselbe && !dunkel && !ruhig.matches && gebaut.split('/')[0] === String(s.aktuell) && huelle && z.groesse > gross;
       gebaut = schluessel;
+      gross = z.groesse;
       plan = umbauen(s);
       nachbau = betreten = true;
+      if (vergroessert) { einzug = 0; huelle.g.scale.y = 0.02; }
       const { breite: W, tiefe: D } = plan;
       leute = leuteBauen(plan.spiel === 'eingang' ? [-W / 2 - 8, -D / 2 - 6, W / 2 + 7, -D / 2 + GEHWEG - 0.2] : [-W / 2, -D / 2, W / 2, D / 2]);
       umgebung = -1;
@@ -799,8 +860,6 @@ export function halleBauen(behaelter) {
       automaten.push(a);
       bau.add(a.g);
       if (a.modell && !nachbau && !ruhig.matches) a.wechsel = { t: 0, gross: true };
-      const c = a.g.children.find((k) => k.userData.mensch); // Croupier oder Barkeeper
-      if (c) a.mitarbeiter = { g: c, gelenke: gelenkeVon(c), tisch: a };
     }
     while (automaten.length > n) {
       const a = automaten.pop();
@@ -827,11 +886,24 @@ export function halleBauen(behaelter) {
       });
     }
     // Ausbau sichtbar machen
-    const licht = plan.spiel === 'eingang' ? 0.45 + 0.55 * Math.min(1, (z.stufen.getraenke + z.stufen.personal) / 20) : z.stufen.werbung / AUSBAU.werbung.max;
-    schild.material.color.setScalar(0.35 + 0.65 * licht);
-    schildlicht.intensity = 34 * licht;
-    leuchter.visible = s.raten >= 3 && plan.spiel !== 'parkplatz' && plan.spiel !== 'eingang';
-    dekoAufstellen(z);
+    const still = neuGebaut || dunkel || ruhig.matches;
+    if (schild) { // aussen
+      const licht = 0.45 + 0.55 * Math.min(1, ((z.stufen.getraenke ?? 0) + z.stufen.personal) / 20);
+      schild.material.color.setScalar(0.35 + 0.65 * licht);
+      schildlicht.intensity = 34 * licht;
+      schildlicht.color.setHex(0xffa040);
+    } else {
+      const n = SCHMUCK.werbung.filter(([ab]) => z.stufen.werbung >= ab).length;
+      schildlicht.intensity = SCHILDLICHT[n];
+      schildlicht.color.setHex(n === SCHMUCK.werbung.length ? huelle.neon : 0xffa850);
+    }
+    personalAufstellen(z, still);
+    schmuckAufstellen(s, still);
+    laufband(s);
+    if (einzug === 0) for (let k = 0; k < 18; k++) { // Licht und Funken dort, wo die neuen Wände aus dem Boden kommen
+      const { breite: W, tiefe: D } = plan, u = ((k + 0.5) / 18) * (W + 2 * D), [x, zz] = u < D ? [-W / 2, D / 2 - u] : u < D + W ? [u - D - W / 2, -D / 2] : [W / 2, u - D - W - D / 2];
+      funken.zuenden(x * 0.92, zz * 0.92, 2.6, huelle.neon, k % 2 === 0);
+    }
     if (empfang) { // Security und VIP-Bereich gibt es erst mit dem Ausbau
       for (const a of automaten) { a.detektor.visible = z.stufen.personal >= 3; a.teppich.visible = z.stufen.getraenke >= 1; }
       empfang.visible = z.stufen.getraenke >= 5;
@@ -852,18 +924,9 @@ export function halleBauen(behaelter) {
         figurSchicken(f, new THREE.Vector3(e.g.position.x, 0, -plan.tiefe / 2 + GEHWEG - 1), new THREE.Vector3(-plan.breite / 2 - 5, 0, -plan.tiefe / 2 + GEHWEG - 1));
       }
     }
-    anzahl(team, Math.min(personalplaetze.length, 5, Math.ceil(z.stufen.personal / 2)), (i) => {
-      const art = plan.spiel === 'eingang' || plan.spiel === 'parkplatz' ? 'security' : i % 3 === 0 ? 'kasse' : 'croupier', [x, z, ry] = personalplaetze[i];
-      const g = figurHolen(FIG_PERSONAL[art][i % FIG_PERSONAL[art].length]);
-      g.position.set(x, 0, z);
-      g.rotation.y = ry;
-      personal[i] = { g, gelenke: gelenkeVon(g) };
-      return g;
-    });
-    personal.length = team.children.length;
     // Kam etwas dazu oder weg, lesen die Gehenden neu ab, was im Raum steht. Was in einem Gerät mit festem Umriss steckt, zählt nicht.
     dreckig = z.dreck / DRECK.hoechstens;
-    const zaehlen = (o) => (!o.visible ? 0 : o.userData.umriss ? 1 : o.children.reduce((n, k) => n + zaehlen(k), 1)), dinge = zaehlen(bau);
+    const zaehlen = (o) => (!o.visible || o.userData.durchlaessig ? 0 : o.userData.umriss ? 1 : o.children.reduce((n, k) => n + zaehlen(k), 1)), dinge = zaehlen(bau);
     if (dinge !== umgebung) {
       umgebung = dinge;
       leute.einrichten(umgebungLesen(bau));
@@ -871,7 +934,11 @@ export function halleBauen(behaelter) {
       const dame = empfang?.children.find((k) => k.userData.mensch);
       if (dame !== gastgeberin?.g) gastgeberin = dame ? { g: dame, gelenke: gelenkeVon(dame) } : null;
     }
-    if (schmutz) { schmutz.waende(dreckig); putzkraftAbgleichen(z, s.aktuell, neuGebaut); }
+    if (schmutz) {
+      schmutz.waende(dreckig);
+      angestellt('putzkraft', z.putzkraft, s.aktuell, neuGebaut, { zeit: 9, fleck: -1 });
+      angestellt('kellner', zierListe.includes('kellner'), s.aktuell, neuGebaut, { wartet: 1, runde: 0 });
+    }
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);
@@ -1077,6 +1144,7 @@ export function halleBauen(behaelter) {
     auftrittBewegen(dt);
     begleiterBewegen();
     putzenBewegen(dt);
+    kellnerBewegen(dt);
     if (figuren.size) {
       for (const f of figuren.values()) if (f.gelenke) wegAnmelden(f);
       leute.schritt(dt);
@@ -1126,10 +1194,13 @@ export function halleBauen(behaelter) {
         if (fertig) eigeneRunde = null;
       }
     }
-    if (lauflichter.length) {
-      blinkzeit += dt;
-      const an = ruhig.matches ? -1 : Math.floor(blinkzeit / 0.5) % 2;
-      lauflichter.forEach((l, n) => { l.visible = an < 0 || an === n; });
+    huelle?.bewegen(leuchtuhr);
+    zier?.bewegen(leuchtuhr, ruhig.matches ? 0 : dt);
+    if (einzug !== null) { // neue Wände wachsen aus dem Boden und federn etwas nach, dann kommt das Schild
+      einzug += dt / EINZUG;
+      huelle.g.scale.y = einzug >= 1 ? 1 : Math.max(0.02, 1 - Math.exp(-4.5 * einzug) * Math.cos(5.5 * einzug));
+      zier.g.scale.setScalar(einzug > 0.5 ? 1 : 0.001);
+      if (einzug >= 1) einzug = null;
     }
     if (flug) {
       flug.t = Math.min(1, flug.t + dt * 1.6);

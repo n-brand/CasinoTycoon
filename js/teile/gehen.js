@@ -73,7 +73,7 @@ export function umgebungLesen(wurzel) {
     }
   }
   const lesen = (o) => {
-    if (!o.visible) return;
+    if (!o.visible || o.userData.durchlaessig) return; // Wände und Boden stehen niemandem im Weg
     const e = o.matrixWorld.elements;
     if (o.userData.mensch) { steht.push({ x: e[12], z: e[14] }); return; }
     if (o.userData.umriss) {

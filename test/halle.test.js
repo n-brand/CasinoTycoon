@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { B, behaelter, bewegung, laufen } from './buehne.js';
 import * as sp from '../js/spiel.js';
-import { ZIMMER, DRECK } from '../js/balance.js';
+import { ZIMMER, DRECK, SCHMUCK } from '../js/balance.js';
 const { halleBauen } = await import('../js/halle.js');
 const { automatHolen } = await import('../js/teile/automaten.js');
+const { figurHolen, FIG_PERSONAL } = await import('../js/teile/figur.js');
 
 const halle = halleBauen(behaelter), CRASH = sp.nummer('crash');
 function haus(aendern) { // alle Zimmer offen, sauber, Automaten und Crash gut besetzt
@@ -116,6 +117,83 @@ test('Eigene Runde während des Wechsels: Das Ergebnis steht am Ende auf dem neu
   spielen(s, 1);
 });
 
+// ---- Wände, Schmuck und Personal ----
+const huelle = () => { let g; B.szene.traverse((o) => { if (o.name.startsWith('Stil ')) g = o; }); return g; };
+const koerper = (g) => { let n; g.traverse((o) => { if (o.isSkinnedMesh) n = o.geometry; }); return n; }, kleidung = new Map(Object.entries(FIG_PERSONAL).flatMap(([art, l]) => l.map((o) => [koerper(figurHolen(o)), art])));
+const personal = () => { const da = []; B.szene.traverseVisible((o) => { if (o.userData.mensch && kleidung.has(koerper(o))) da.push(kleidung.get(koerper(o))); }); return da.sort(); };
+
+test('Vergrössern: Das Zimmer bekommt den nächsten Stil, die Wände wachsen aus dem Boden und stehen nach gut einer Sekunde gerade', () => {
+  const s = haus((x) => { Object.assign(x.zimmer[0], { groesse: 0, einheiten: 3 }); });
+  halle.zeichnen(s); spielen(s, 0.5);
+  assert.equal(huelle().name, 'Stil 0');
+  for (const groesse of [1, 2, 3, 4, 5]) {
+    s.zimmer[0].groesse = groesse;
+    const hoehen = [];
+    spielen(s, 1.4, { je: () => { if (huelle().name === `Stil ${groesse}`) hoehen.push(huelle().scale.y); } });
+    assert.ok(hoehen[0] < 0.75 && Math.max(...hoehen) < 1.3, `beginnt bei ${hoehen[0].toFixed(2)}, federt bis ${Math.max(...hoehen).toFixed(2)}`);
+    assert.equal(hoehen.at(-1), 1);
+  }
+  let klein = false;
+  const je = () => { klein ||= huelle().scale.y !== 1; };
+  s.aktuell = CRASH; spielen(s, 0.5, { je });
+  s.aktuell = 0; spielen(s, 0.5, { je });
+  assert.ok(!klein, 'beim Zimmerwechsel wächst nichts');
+  s.aktuell = CRASH; spielen(s, 0.3); s.zimmer[CRASH].groesse = 2; spielen(s, 0.5, { dunkel: true, je });
+  assert.ok(!klein && huelle().name === 'Stil 3', 'unter einem dunklen Fenster gleich fertig');
+  bewegung.matches = true;
+  try { s.zimmer[CRASH].groesse = 3; spielen(s, 0.3, { je }); assert.ok(!klein && huelle().name === 'Stil 4', 'weniger Bewegung'); } finally { bewegung.matches = false; }
+});
+
+test('Werbung, Getränke und Personal: Jede Schwelle verändert den Raum, die Stufen dazwischen nicht', () => {
+  const s = haus((x) => { x.aktuell = 4; Object.assign(x.zimmer[4], { groesse: 2, einheiten: 6 }); x.zimmer[4].gaeste.length = 0; }), z = s.zimmer[4];
+  assert.equal(ZIMMER[4].id, 'blackjack');
+  const abdruck = () => { const l = []; B.szene.traverse((o) => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.name !== '' || o.material?.isShaderMaterial) l.push(o.geometry.attributes.position.count); }); return l.join(); };
+  s.dia.kommt = Infinity;
+  spielen(s, 0.4);
+  for (const v of ['werbung', 'getraenke']) {
+    let vorher = abdruck();
+    for (let n = 1; n <= 15; n++) {
+      z.stufen[v] = n; halle.zeichnen(s); laufen(0.04);
+      const jetzt = abdruck(), schwelle = SCHMUCK[v].find(([ab]) => ab === n)?.[1];
+      if (schwelle !== 'kellner') assert.equal(jetzt !== vorher, !!schwelle, `${v} Stufe ${n}`);
+      vorher = jetzt;
+    }
+  }
+  assert.ok(personal().every((p) => p === 'aushilfe' || p === 'kellner') && personal().includes('kellner'));
+  const erwartet = { 2: ['aushilfe', 'croupier', 'aushilfe'], 3: ['kasse', 'croupier', 'croupier'], 9: ['kasse', 'security', 'croupier'], 12: ['direktor', 'security', 'gala'] };
+  for (const [n, [eins, zwei, tisch]] of Object.entries(erwartet)) {
+    z.stufen.personal = Number(n); spielen(s, 0.2);
+    const da = personal();
+    assert.ok(da.includes(eins) && (Number(n) < 9 || da.includes(zwei)), `Stufe ${n}: ${da}`);
+    assert.ok(da.filter((p) => p === tisch).length >= 6, `Stufe ${n}: an jedem Tisch ${tisch}, ${da}`);
+    assert.equal(da.filter((p) => p !== 'kellner').length, Math.min(5, Math.ceil(n / 2)) + 6, 'so viele Leute wie vorher, dazu sechs Tische');
+  }
+});
+
+test('Kellner: kommt zur Tür herein, bleibt bei verschiedenen Gästen stehen und nie auf einem Gästeplatz', () => {
+  const s = haus((x) => { x.aktuell = 4; Object.assign(x.zimmer[4], { groesse: 2, einheiten: 6 }); x.zimmer[4].stufen.getraenke = 9; }), z = s.zimmer[4], echt = Math.random;
+  let saat = 3;
+  s.dia.kommt = Infinity;
+  Math.random = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
+  try {
+    const rng = Math.random;
+    spielen(s, 12, { rng });
+    z.stufen.getraenke = 10;
+    const kellner = () => B.szene.children.find((o) => o.userData.merkmale?.rolle === 'kellner' && o.visible), halte = [];
+    let steht = 0, vorher = null;
+    spielen(s, 60, { rng, je: () => {
+      const k = kellner(); if (!k) return;
+      const { x, z: zz } = k.position;
+      steht = vorher && Math.hypot(x - vorher[0], zz - vorher[1]) < 1e-4 ? steht + 1 : 0;
+      vorher = [x, zz];
+      if (steht === 25 && !halte.some(([a, b]) => Math.hypot(a - x, b - zz) < 0.4)) halte.push([x, zz]);
+    } });
+    assert.ok(halte.length >= 5, `hält an ${halte.length} Stellen`);
+    z.stufen.getraenke = 0; spielen(s, 15, { rng });
+    assert.ok(!kellner(), 'ist gegangen');
+  } finally { Math.random = echt; }
+});
+
 test('Putzkraft: kommt herein, wischt jeden Fleck einzeln weg, dreht dann ihre Runden und geht, wenn man sie entlässt', () => {
   const s = haus((x) => { x.zimmer[0].dreck = DRECK.hoechstens; });
   spielen(s, 0.5);
@@ -140,10 +218,11 @@ test('Speicher: Zimmerwechsel, Ausbau und Dreck lassen nichts liegen', () => {
   const s = haus((x) => { x.zimmer.forEach((z, i) => { z.dreck = 3; z.putzkraft = i % 2 > 0; }); });
   const runde = () => { ZIMMER.forEach((_, i) => { s.aktuell = i; halle.zeichnen(s); laufen(0.1); }); return [B.formen.size, B.bilder.size]; };
   s.zimmer[0].stufen.einsatz = s.zimmer[CRASH].stufen.einsatz = 150;
-  runde(); runde();
-  const vorher = runde();
-  for (let k = 0; k < 4; k++) runde();
-  const nachher = runde();
+  const ausbau = (n) => { for (const z of s.zimmer) for (const v of ['werbung', 'getraenke', 'personal']) if (v in z.stufen) z.stufen[v] = Math.min(n, v === 'personal' ? 12 : 15); }, alles = () => { for (const n of [0, 3, 10, 15]) { ausbau(n); runde(); } return runde(); }; // auch der Schmuck kommt und geht
+  alles(); alles();
+  const vorher = alles();
+  alles();
+  const nachher = alles();
   assert.ok(nachher[0] <= vorher[0] && nachher[1] <= vorher[1], `Formen ${vorher[0]} -> ${nachher[0]}, Bilder ${vorher[1]} -> ${nachher[1]}`);
 });
 

@@ -44,7 +44,7 @@ FLAECHE.onBeforeCompile = (s) => {
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vGlanz.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vGlanz.x;');
 };
 // Und alle Lichter eines, das sie auf der Grafikkarte laufen lässt. So kostet das Blinken keine Rechenzeit.
-const ZEIT = { value: 0 };
+export const ZEIT = { value: 0 };
 const LICHT = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
 LICHT.onBeforeCompile = (s) => {
   s.uniforms.zeit = ZEIT;

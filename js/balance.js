@@ -113,6 +113,20 @@ export const GENERATIONEN = {
 // Nach der letzten Generation geht es weiter: kleine Diamanten, die um den grossen kreisen.
 export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };
 
+// Wie Wände, Boden und Licht aussehen, je Zimmergrösse. Zimmer mit weniger Grössen überspringen Stile, das kleinste ist immer ein Hinterzimmer, das grösste ein Palast.
+export const STILE = ['Hinterzimmer', 'Spielhalle', 'Casino', 'Neonclub', 'Goldsaal', 'Palast'];
+export const STILFOLGE = { 6: [0, 1, 2, 3, 4, 5], 5: [0, 1, 3, 4, 5], 4: [0, 2, 4, 5], 3: [0, 2, 5] };
+
+// Was mit Werbung, Getränken und Personal ins Zimmer kommt: [ab Stufe, was, Name]. Jede Verbesserung hat ihren festen Platz, Neues ersetzt dort oft das Alte. Die Bar hat Snacks statt Getränke, die Toiletten Ausstattung und Service.
+export const SCHMUCK = {
+  werbung: [[1, 'leuchtkasten', 'Leuchtkasten'], [3, 'lauflicht', 'Lauflicht ums Schild'], [6, 'laufband', 'Laufband'], [10, 'gluecksrad', 'Glücksrad'], [15, 'ledwand', 'LED-Wand mit Scheinwerfern']],
+  getraenke: [[1, 'getraenkewagen', 'Getränkewagen'], [3, 'becher', 'Becher an jedem Platz'], [6, 'sekt', 'Sektkübel'], [10, 'kellner', 'Kellner mit Tablett'], [15, 'pyramide', 'Champagner-Pyramide']],
+  snacks: [[1, 'snackschalen', 'Snackschalen'], [3, 'brezeln', 'Brezelständer'], [6, 'popcorn', 'Popcornmaschine'], [10, 'vitrine', 'Vitrine'], [15, 'schokobrunnen', 'Schokoladenbrunnen']],
+  ausstattung: [[1, 'spiegel', 'Spiegel'], [3, 'pflanze', 'Pflanze']],
+  personal: [[1, 'aushilfe', 'Aushilfe im T-Shirt'], [3, 'weste', 'Weste und Fliege'], [6, 'pult', 'Aufsichtspult'], [9, 'wache', 'Wachmann und Kameras'], [12, 'direktor', 'Direktor im Smoking']],
+  service: [[1, 'seife', 'Seife und Duft'], [3, 'blumen', 'Blumen'], [6, 'handtuecher', 'Warme Handtücher'], [9, 'schuhputzer', 'Schuhputzer'], [12, 'butler', 'WC-Butler im Frack']],
+};
+
 // Dreck, gezählt in Spieltagen ohne Putzkraft: ab 1 ist ein Zimmer dreckig, ab 2 sehr dreckig, mehr als hoechstens wird es nie. Was am Anfang offen ist, beginnt ganz oben.
 // Je Stufe kommen um gaeste weniger Leute (Eingang und Toiletten nützen dem Haus so viel weniger), und sie bleiben um bleiben kürzer. sauberIn: So viele Sekunden putzt jemand am Dreck eines Tages.
 export const DRECK = { namen: ['Sauber', 'Dreckig', 'Sehr dreckig'], hoechstens: 3, gaeste: 0.15, bleiben: 0.1, sauberIn: 40 };

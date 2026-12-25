@@ -63,8 +63,26 @@ export const GELDEINTREIBER = [
   { ...GANGSTER, haut: DUNKEL, oberteil: 0x6a717c, hose: 0x6a717c, nadelstreifen: 0xe6e8ec, hemd: 0x1c1a1e, krawatte: 0xb01c28, hutfarbe: 0x6a717c, hutband: 0xb01c28, zigarre: true, waffe: 'tommy' },
 ];
 
-// Personal: Farben wie im Casino in Batverse
+// Personal: Farben wie im Casino in Batverse. Was jemand trägt, hängt vom Ausbau ab: erst das T-Shirt vom Haus, dann Weste und Fliege, am Schluss Gold.
+const WESTE = { rolle: 'croupier', kleidung: 'weste', oberteil: 0x15161a, hose: 0x15161a, schuhe: 0x0b0b0c, fliege: 0x15161a }, HAUSHEMD = { rolle: 'croupier', kleidung: 'tshirt', oberteil: 0xc8482e, hose: JEANS, schuhart: 'turnschuh', schuhe: 0xf1ede4, schild: true };
 export const FIG_PERSONAL = {
+  aushilfe: [
+    { ...HAUSHEMD, haar: BRAUN, frisur: 'tolle', augen: 0x3f6b4a },
+    { ...HAUSHEMD, frau: true, haut: OLIV, haar: 0x3a2414, frisur: 'zopf', groesse: 0.96 },
+    { ...HAUSHEMD, haut: DUNKEL, haar: 0x0e0a08, frisur: 'stoppel', hose: 0x3a3c42 },
+  ],
+  gala: [
+    { ...WESTE, oberteil: 0xb98a2e, haar: DUNKELBRAUN, frisur: 'scheitel', schulter: 1.05 },
+    { ...WESTE, oberteil: 0xb98a2e, frau: true, haut: OLIV, haar: 0xb03a20, frisur: 'dutt', lippen: 0xa83a34, augen: 0x3f6b4a, groesse: 0.96 },
+    { ...WESTE, oberteil: 0xb98a2e, haut: DUNKEL, haar: 0x1a1a1a, frisur: 'locken' },
+  ],
+  kellner: [ // läuft mit dem Tablett von Gast zu Gast
+    { ...WESTE, rolle: 'kellner', oberteil: 0x7a1424, tablett: true, haut: ROSIG, haar: BLOND, frisur: 'scheitel', tempo: 0.8 },
+    { ...WESTE, rolle: 'kellner', oberteil: 0x7a1424, tablett: true, frau: true, haut: GEBRAEUNT, haar: RABENSCHWARZ, frisur: 'dutt', groesse: 0.97, tempo: 0.8 },
+  ],
+  direktor: [{ rolle: 'personal', kleidung: 'anzug', oberteil: 0x101116, revers: 0x34363f, hemd: 0xffffff, fliege: 0x0c0c0e, tuch: 0xb01c2c, hose: 0x101116, schuhe: 0x0b0b0c, haar: GRAU, frisur: 'scheitel', bart: 'schnauz', alter: true, schild: true, schulter: 1.08, bauch: 1.15 }],
+  butler: [{ rolle: 'personal', kleidung: 'anzug', oberteil: 0x15161a, revers: 0x2a2c34, hemd: 0xffffff, fliege: WEISS, tuch: 0xffffff, hose: 0x3a3c44, nadelstreifen: 0x6a6e78, handschuhe: 0xffffff, schuhe: 0x0b0b0c, haar: GRAU, frisur: 'kranz', alter: true, haut: ROSIG }],
+  schuhputzer: [{ rolle: 'personal', kleidung: 'hemd', oberteil: 0xe6dcc4, traeger: 0x5a3420, hose: 0x4a3a2c, hut: 'kappe', hutfarbe: 0x5a4a3a, haut: OLIV, haar: DUNKELBRAUN, frisur: 'kurz', bart: 'stoppeln', schuhe: 0x5a3420 }],
   croupier: [
     { rolle: 'croupier', kleidung: 'weste', oberteil: 0x15161a, hose: 0x15161a, schuhe: 0x0b0b0c, fliege: 0x15161a, haar: DUNKELBRAUN, frisur: 'scheitel', schulter: 1.05 },
     { rolle: 'croupier', kleidung: 'weste', frau: true, haut: OLIV, oberteil: 0x15161a, hose: 0x15161a, schuhe: 0x0b0b0c, fliege: 0x15161a, haar: 0xb03a20, frisur: 'zopf', lippen: 0xa83a34, augen: 0x3f6b4a, groesse: 0.96 },
