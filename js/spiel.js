@@ -18,7 +18,7 @@ export const neuesZimmer = (einheiten = 1) => ({
   hausvorteil: START.hausvorteil,
   dreck: 0, // Spieltage ohne Putzkraft, siehe DRECK
   putzkraft: false, // eingestellt?
-  gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz, vip, person }, beim Diamant-VIP auch dia und gebracht
+  gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz, vip, person }, beim Diamant-VIP auch dia, gebracht, runden und vorteile
   naechsterGast: 1,
   einnahmen: [], // letzte 60 Sekunden, für die Anzeige pro Minute
   heute: 0, // Einnahmen am laufenden Spieltag
@@ -41,7 +41,9 @@ export function neuerSpielstand() {
     aktionen: keineAktionen(), // restliche Sekunden je Aktion aus dem Büro
     stimmung: 0,
     offen: { betrag: 0, zimmer: 0, vorteil: 0 }, // eigener Einsatz einer laufenden Runde
-    dia: { zeit: 0, raus: 0 }, // Sekunden, seit der Diamant-VIP unterwegs ist (zeit) oder wieder abgeholt wird (raus), 0 = gerade nicht
+    // Diamant-VIP. zeit und raus: Sekunden, seit er unterwegs ist oder wieder abgeholt wird, 0 = gerade nicht. kommt: Sekunden bis zum nächsten, 0 = gerade da.
+    // artikel: Sekunden, bis die Zeitung schreibt, 0 = nichts offen. bonus: restliche Sekunden mit mehr Gästen. Der Rest ist sein letzter Besuch, note in Prozent, null = noch keiner.
+    dia: { zeit: 0, raus: 0, kommt: DIA.alle, artikel: 0, bonus: 0, note: null, vorteil: 0, dreck: 0, zufrieden: 0, gewonnen: 0, verloren: 0 },
     leute: { naechste: 1, unterwegs: [], folgt: 0 }, // Personen zwischen zwei Zimmern, und wem man gerade folgt (Nummer, 0 = niemand)
     tag: { ab: 0, gaeste: 0, ausgegeben: 0, gestern: keinGestern() }, // laufender Spieltag, gezählt ab dieser Spielzeit
     erfolge: Object.fromEntries(ERFOLGE.map((e) => [e.id, 0])), // Spieltag, an dem er erreicht wurde, 0 = noch nicht
@@ -133,7 +135,7 @@ export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, g
 // Durch den Eingang und zur Toilette geht jeder Gast im Haus ab und zu, sonst zählen Werbung und Parkplatz.
 export const gaesteProSekunde = (s, i) => trotzDreck(s, i, 'gaeste') * (ZIMMER[i].art === 'service'
   ? plaetzeImHaus(s) / HAUSWIRKUNG[i].sekundenBisBesuch
-  : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + ausAktionen(s, 'gaeste')) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
+  : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + ausAktionen(s, 'gaeste') + (s.dia.bonus > 0 ? DIA.bonus.gaeste : 0)) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
 
 export const einnahmeJeRunde = (s, i) => einsatz(s, i) * (istSpiel(i)
   ? s.zimmer[i].hausvorteil * (1 + vipAnteil(s) * (vipFaktor(s) - 1)) : ZIMMER[i].trinkgeld ? 1 + trinkgeld(s) : 1);
@@ -361,17 +363,39 @@ export function personFinden(s, id) {
   return person ? { person, zimmer: -1, gast: null } : null;
 }
 
-// ---- Diamant-VIP: Erst fährt seine Limousine vor, dann geht er hinein und spielt dort, wo die Einsätze am höchsten sind. ----
+// ---- Diamant-VIP: Er kommt nach Plan. Erst fährt seine Limousine vor, dann geht er hinein und spielt dort, wo die Einsätze am höchsten sind. ----
+// Ist er wieder weg, schreibt etwas später die Zeitung, wie es ihm gefallen hat. Eine gute Bewertung bringt mehr Gäste und den nächsten Besuch früher.
 export const diaDa = (s) => s.zimmer.flatMap((z) => z.gaeste).find((g) => g.dia) ?? null;
+const diaImHaus = (s) => s.dia.zeit > 0 || s.dia.raus > 0 || !!diaDa(s);
 export function diaRufen(s) {
-  if (s.dia.zeit > 0 || s.dia.raus > 0 || diaDa(s)) return false; // immer nur einer
+  if (diaImHaus(s)) return false; // immer nur einer
   s.dia.zeit = 1e-6;
+  s.dia.kommt = 0;
   return true;
 }
-// Die Chance hängt an nichts ausser der Zeit, kein Ausbau ändert sie.
-export const diaKommt = (s, dt, rng = Math.random) => rng() < dt / DIA.imSchnitt && diaRufen(s);
+// Wann der nächste kommt: { da: true }, { unbekannt: true } (die Zeitung ist noch nicht da) oder { wann: Sekunden }
+export const diaNaechster = (s) => (diaImHaus(s) ? { da: true } : s.dia.artikel > 0 ? { unbekannt: true } : { wann: s.dia.kommt });
+export const diaFrueher = (note) => Math.max(0, Math.floor((note - DIA.bonus.ab) / 10)) * DIA.bonus.frueher; // Sekunden
+function diaBewerten(s, i, g) { // nach der letzten Runde im Zimmer i. Beim Hausvorteil zählt der Schnitt über alle seine Runden.
+  const vorteil = g.vorteile / g.runden, dreck = dreckstufe(s, i), zufrieden = zufriedenheit(s), { note } = DIA;
+  const fair = Math.max(0, 1 - (vorteil - HAUSVORTEIL.min) / (HAUSVORTEIL.maxNachRate2 - HAUSVORTEIL.min)) ** note.streng, sauber = 1 - (dreck + dreckstufe(s, EINGANG)) / (2 * (DRECK.namen.length - 1));
+  Object.assign(s.dia, {
+    note: Math.round(note.vorteil * fair + note.sauber * sauber + note.zufrieden * Math.min(1, zufrieden)),
+    vorteil, dreck, zufrieden, gewonnen: Math.max(0, g.bilanz), verloren: Math.max(0, -g.bilanz),
+  });
+}
 function diaSchritt(s, dt, ereignisse) {
-  if (s.dia.raus > 0) s.dia.raus = s.dia.raus + dt < DIA.hinaus ? s.dia.raus + dt : 0;
+  const { dia } = s;
+  dia.bonus = Math.max(0, dia.bonus - dt);
+  if (dia.artikel > 0 && !(dia.artikel -= Math.min(dt, dia.artikel))) {
+    if (dia.note > DIA.bonus.ab) dia.bonus = DIA.bonus.dauer;
+    ereignisse.push({ art: 'dia', was: 'artikel', note: dia.note });
+  }
+  if (dia.kommt > 0 && !diaImHaus(s) && !(dia.kommt -= Math.min(dt, dia.kommt)) && diaRufen(s)) ereignisse.push({ art: 'dia', was: 'unterwegs' });
+  if (dia.raus > 0 && (dia.raus += dt) >= DIA.hinaus) {
+    Object.assign(dia, { raus: 0, artikel: DIA.artikel, kommt: DIA.alle - diaFrueher(dia.note) });
+    ereignisse.push({ art: 'dia', was: 'weg' });
+  }
   const vorher = s.dia.zeit, spielt = DIA.anfahrt + DIA.hinein;
   if (!vorher) return;
   s.dia.zeit += dt;
@@ -379,7 +403,7 @@ function diaSchritt(s, dt, ereignisse) {
   if (s.dia.zeit < spielt) return;
   const zimmer = s.zimmer.reduce((best, _, i) => (istSpiel(i) && einsatz(s, i) > einsatz(s, best) ? i : best), 0), z = s.zimmer[zimmer];
   s.dia.zeit = 0;
-  z.gaeste.unshift({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip: true, dia: true, gebracht: 0, person: { id: 0, vip: true, dia: true } }); // vorne in der Schlange
+  z.gaeste.unshift({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip: true, dia: true, gebracht: 0, runden: 0, vorteile: 0, person: { id: 0, vip: true, dia: true } }); // vorne in der Schlange
   s.statistik.dias += 1;
   s.statistik.besucher += 1;
   s.tag.gaeste += 1;
@@ -435,13 +459,14 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
     s.statistik.verdient += einnahme;
     z.einnahmen[z.einnahmen.length - 1] += einnahme;
     z.heute += einnahme;
-    if (g.dia) g.gebracht += einnahme;
+    if (g.dia) { g.gebracht += einnahme; g.runden += 1; g.vorteile += z.hausvorteil; }
     ereignisse.push({ art: 'runde', zimmer: i, gast: g, ergebnis, gewinn, einsatz: betrag, einnahme });
     if (rng() >= ende) return true;
     s.statistik.gegangen.genug += 1;
     personWeiter(s, i, g);
     if (g.dia) {
       s.dia.raus = 1e-6;
+      diaBewerten(s, i, g);
       ereignisse.push({ art: 'dia', was: 'geht', zimmer: i, betrag: g.gebracht });
     }
     return false;

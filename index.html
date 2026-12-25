@@ -18,11 +18,12 @@
 
   <header class="geldbox">
     <div class="kasse" title="Kasse" aria-label="Kasse"><span class="bild" id="geldBild"></span><b id="kasse">0 $</b></div>
-    <div class="wert" title="Einnahmen im ganzen Haus"><b><span id="proMinute">0 $</span>/min</b></div>
-    <div class="wert gaeste" title="Gäste im Haus" aria-label="Gäste im Haus"><span class="bild" id="gaesteBild"></span><b id="gaesteZahl">0</b></div>
+    <div class="wert" title="Einnahmen im ganzen Haus, die Löhne der Putzkräfte sind abgezogen"><b><span id="proMinute">0 $</span>/min</b></div>
+    <div class="wert gaeste" title="Gäste im Haus" aria-label="Gäste im Haus"><span class="bild" id="gaesteBild"></span><b id="gaesteZahl">0</b><small id="gaesteBonus" class="plus" hidden></small></div>
   </header>
 
-  <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div></div>
+  <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div>
+    <div class="diauhr" id="diaUhr"><span class="bild" id="diaBild"></span><b id="diaWann"></b><small>Diamant-VIP</small></div></div>
 
   <div class="kopfknoepfe">
     <button id="meldungenKnopf" class="klein linie" type="button" aria-label="Meldungen" title="Meldungen" aria-expanded="false"><span class="zaehler" id="meldungenZahl" hidden></span></button>
@@ -46,6 +47,8 @@
         </div>
       </div>
     </section>
+    <!-- Nur solange das gezeigte Zimmer dreckig ist und niemand putzt -->
+    <section class="schmutz" id="schmutz" aria-label="Dieses Zimmer ist dreckig" hidden><span class="bild" id="schmutzBild"></span><div><b id="schmutzStufe"></b><small id="schmutzFolge"></small></div><button id="schmutzKnopf" class="haupt" type="button"></button></section>
     <!-- Wem man folgt, erscheint nach einem Klick auf eine Person in der Halle -->
     <section class="folgen" id="folgen" aria-label="Du folgst dieser Person" hidden>
       <span class="bild" id="folgenBild"></span>
@@ -101,7 +104,7 @@
     <div class="verwaltung" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau">
       <nav class="zimmerliste" id="zimmerliste" aria-label="Zimmer verwalten"></nav>
       <div class="ausbau">
-        <div class="ausbauKopf"><h3 id="ausbauTitel"></h3><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div>
+        <div class="ausbauKopf"><h3 id="ausbauTitel"></h3><div class="kauf putzen" id="putzen"><span class="bild"></span><div><b>Putzkraft</b> <small></small><p class="wirkung"></p><p class="bringt"></p></div><button type="button"></button></div><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div>
         <div id="ausbauKarte"></div>
         <div id="verbesserungen"></div>
       </div>

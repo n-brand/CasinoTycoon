@@ -53,9 +53,15 @@ export const ZUFRIEDENHEIT = { einheit: 0.1, getraenke: { plus: 0.04, mehr: 0.00
 // Eingang: Anteil der VIPs unter den Gästen, einheit = je Grösse des Eingangs. VIPs setzen in den Spielzimmern einsatzMal so viel.
 // Der eigene VIP-Eingang kommt mit der VIP-Betreuung und wird alle rangAlle Stufen ausgebaut, höchstens raenge-mal. Jeder Ausbau erhöht einsatzMal um jeRang.
 export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, rangAlle: 3, raenge: 5, jeRang: 1, sekundenBisBesuch: 60 };
-// Diamant-VIP: kommt im Schnitt einmal in so vielen gespielten Sekunden, immer gleich wahrscheinlich. Er setzt mal so viel wie ein normaler VIP, mehr also nur über die VIP-Betreuung.
+// Diamant-VIP: kommt alle so viele gespielte Sekunden, gezählt ab der letzten Abfahrt. Er setzt mal so viel wie ein normaler VIP, mehr also nur über die VIP-Betreuung.
 // anfahrt: Sekunden vom Ruf, bis die Limousine vorfährt. hinein: Sekunden danach, bis er spielt. hinaus: So lange dauert es am Ende, bis er abgeholt ist.
-export const DIA = { imSchnitt: 45 * 60, mal: 10, anfahrt: 5, hinein: 16, hinaus: 22 };
+// artikel: So viele Sekunden nach der Abfahrt schreibt die Zeitung über ihn, erst dann weiss man, wann der nächste kommt.
+// note: höchstens so viele Punkte gibt es für wenig Hausvorteil, Sauberkeit (Eingang und sein Zimmer) und Kundenzufriedenheit (volle Punkte ab 100 %), zusammen 100.
+// bonus: Über ab Prozent kommen eine Weile mehr Gäste, und für je zehn Punkte darüber kommt der nächste frueher Sekunden früher.
+export const DIA = {
+  alle: 15 * 60, mal: 10, anfahrt: 5, hinein: 16, hinaus: 22, artikel: 60,
+  note: { vorteil: 60, sauber: 25, zufrieden: 15, streng: 1.6 }, bonus: { ab: 50, gaeste: 0.5, dauer: 300, frueher: 60 },
+};
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };
 

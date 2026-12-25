@@ -42,6 +42,7 @@ button:disabled { cursor: default; }
 .uhr { position: fixed; z-index: 40; top: var(--oben); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 18px 7px 14px; }
 .uhr .linie { width: 26px; height: 26px; color: var(--messing); }
 .uhr b { display: block; font-size: 1.45rem; line-height: 1.1; letter-spacing: .03em; } #datum { display: block; font-size: .8rem; color: var(--leise); white-space: nowrap; }
+.diauhr { display: grid; grid-template-columns: 26px auto; align-items: center; column-gap: 7px; padding-left: 12px; border-left: 1px solid var(--linie); } .diauhr .bild { grid-row: span 2; width: 26px; height: 26px; } .uhr .diauhr b { font-size: 1rem; letter-spacing: 0; white-space: nowrap; } .diauhr small { font-size: .74rem; line-height: 1.2; color: var(--leise); white-space: nowrap; }
 .kopfknoepfe { position: fixed; z-index: 40; top: var(--oben); right: var(--rand); display: flex; gap: 8px; }
 .kopfknoepfe button { position: relative; width: 46px; height: 46px; padding: 9px; background: var(--glas); }
 .zaehler { position: absolute; top: -7px; right: -7px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--messing); color: #2a1a04; font-size: .75rem; font-weight: 700; line-height: 20px; text-align: center; }
@@ -62,6 +63,10 @@ button:disabled { cursor: default; }
 .folgen .bild { height: 42px; } .folgen div > * { display: block; line-height: 1.25; } .folgen div span { font-size: .92rem; } .folgen small { grid-column: 1 / -1; font-size: .84rem; line-height: 1.3; color: var(--leise); }
 .folgen label, #folgenHin { grid-row: 3; grid-column: 1 / -1; min-height: 34px; font-size: .9rem; } .folgen label { justify-self: start; display: flex; align-items: center; gap: 8px; } .folgen input { width: 18px; height: 18px; accent-color: #b6ff4d; }
 #folgenHin { justify-self: end; padding: 3px 12px; } #folgenZu { align-self: start; width: 36px; height: 36px; min-height: 0; padding: 7px; }
+
+/* Dreckiges Zimmer ohne Putzkraft. In „Ausbauen“ steht dasselbe schon oben. */
+[data-fenster=ausbauen] .schmutz { display: none; }
+.schmutz { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 8px 7px 11px; border: 1px solid #a9793b; border-radius: 10px; background: var(--glas); } .schmutz .bild { height: 30px; } .schmutz b, .schmutz small { display: block; line-height: 1.25; } .schmutz small { font-size: .82rem; color: var(--leise); } .schmutz button { min-height: 38px; padding: 4px 12px; font-size: .92rem; white-space: nowrap; }
 
 .gestern { position: fixed; z-index: 10; top: calc(var(--oben) + 58px); right: var(--rand); width: 290px; background: var(--glas); border: 1px solid var(--linie); border-radius: 10px; }
 #gesternKnopf { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; padding: 8px 10px 8px 15px; border: 0; background: none; text-align: left; }
@@ -112,7 +117,7 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 /* „Ausbauen“ steht rechts neben dem Raum: Beim Kaufen soll man sehen, was sich verändert */
 #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 56px); left: auto; right: var(--rand); transform: none; width: 462px; max-height: calc(100dvh - var(--oben) - 56px - var(--unten) - 64px); padding: 10px 14px 8px; }
 .nurZimmer > header { margin-bottom: 4px; } .nurZimmer .ausbauKopf { margin: 0; } .nurZimmer .menge { position: absolute; top: 11px; right: 66px; }
-.nurZimmer #verbesserungen { grid-template-columns: minmax(0, 1fr); } .nurZimmer .kauf { gap: 11px; padding: 4px 0; } .nurZimmer .kauf p { font-size: .85rem; line-height: 1.25; } .nurZimmer .kauf:last-child { border: 0; }
+.nurZimmer #verbesserungen { grid-template-columns: minmax(0, 1fr); } .nurZimmer .kauf { gap: 11px; padding: 2px 0; } .nurZimmer .kauf p { font-size: .85rem; line-height: 1.2; } .nurZimmer .kauf b { line-height: 1.2; } .nurZimmer #verbesserungen .kauf:last-child { border: 0; } .nurZimmer .putzen { grid-template-columns: 42px minmax(0, 1fr) minmax(92px, auto); max-width: none; padding: 0 0 3px; border-bottom: 1px solid var(--linie); }
 [data-fenster=ausbauen] .gestern { display: none; }
 .zimmerliste { display: grid; align-content: start; gap: 5px; }
 .zimmerliste button { padding: 7px 13px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; line-height: 1.3; }
@@ -137,6 +142,7 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .zufrieden { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; margin: 8px 0; } .zufrieden i { background: var(--gut); } .zufrieden strong { font-size: 1.4rem; color: var(--gut); }
 
 .kauf { display: grid; grid-template-columns: 42px 1fr minmax(92px, auto); gap: 12px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--linie); }
+.ausbauKopf .putzen { flex: 1; grid-template-columns: 36px minmax(0, 1fr) auto; max-width: 620px; padding: 0; border: 0; } .putzen .bild { height: 36px; } .putzen button { min-height: 40px; padding: 5px 13px; white-space: nowrap; }
 .kauf .bild { height: 42px; } .kauf p { font-size: .9rem; line-height: 1.27; } .kauf b { line-height: 1.3; } .kauf small { color: var(--leise); } .kauf .wirkung { color: var(--messing); font-weight: 700; } .kauf .bringt { color: var(--gut); } .kauf .nichts { color: var(--leise); } .kauf .bringt:empty { display: none; }
 #aktionen { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 0 30px; }
 
@@ -148,6 +154,8 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 
 #fenster-meldungen { top: calc(var(--oben) + 56px); right: var(--rand); width: min(360px, calc(100vw - 2 * var(--rand))); max-height: 60dvh; overflow: auto; }
 .meldungsliste { display: grid; padding: 0; list-style: none; } .meldungsliste li { padding: 8px 0; border-bottom: 1px solid var(--linie); font-size: .93rem; line-height: 1.35; } .meldungsliste small { display: block; color: var(--leise); } #meldungenTitel { font-size: 1.15rem; margin-bottom: 4px; }
+.zeitung { margin: 6px 0 4px; padding: 9px 13px 11px; background: #f3ead6; color: #2b2418; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 2px 10px #0006; transform: rotate(-.6deg); } .zeitung header { padding-bottom: 3px; border-bottom: 3px double #2b2418; font-size: .8rem; letter-spacing: .14em; text-align: center; text-transform: uppercase; } .zeitung h3 { margin: 8px 0 6px; font: 700 1.2rem/1.2 Georgia, serif; }
+.zeitung .note { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 10px; margin-bottom: 7px; } .zeitung .note b { font-size: 1.45rem; } .zeitung .note span { grid-column: 1 / -1; font-size: .8rem; } .zeitung .balken { background: #0002; } .zeitung .balken i { background: #3a9bd8; } .zeitung .danach { margin-top: 6px; font-weight: 700; }
 [data-fenster=meldungen] .gestern { display: none; }
 #fenster-info { right: var(--rand); bottom: calc(var(--unten) + 62px); width: min(370px, calc(100vw - 2 * var(--rand))); }
 

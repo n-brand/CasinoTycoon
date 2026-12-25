@@ -3,10 +3,11 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
-import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN } from './balance.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, DRECK } from './balance.js';
 import { generation } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
 import { zahl } from './zahlen.js';
+import { artikel } from './zeitung.js';
 
 const SCHRITT = 0.1;
 const geladen = laden();
@@ -51,6 +52,12 @@ anzeige.aufbauen({
       ton('schulden');
       anzeige.melden(`Neue ${mehrzahl}: ${namen[jetzt]}`, anzeige.raumZuSehen(i) ? undefined : { knopf: 'Anschauen', klick() { stand.aktuell = i; zeichnen(); } });
     } else ton('kauf');
+    sichern();
+    zeichnen();
+  },
+  putzkraft(i, ja) {
+    sp.putzkraftSetzen(stand, i, ja);
+    ton('kauf');
     sichern();
     zeichnen();
   },
@@ -156,6 +163,8 @@ function diaMelden() {
   anzeige.melden(`Ein Diamant-VIP ist unterwegs. In ${DIA.anfahrt} Sekunden fährt er am Eingang vor.`, zeigen(sp.nummer('eingang'), 'Zum Eingang'));
 }
 function diaEreignis(e) {
+  if (e.was === 'unterwegs') diaMelden();
+  if (e.was === 'artikel') { ton('schulden'); anzeige.zeitungZeigen({ note: e.note, ...artikel({ ...stand.dia, nummer: stand.statistik.dias }) }); sichern(); }
   if (e.was === 'spielt') anzeige.melden(`Der Diamant-VIP spielt jetzt: ${ZIMMER[e.zimmer].name}.`, zeigen(e.zimmer, 'Zuschauen'));
   if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`, zeigen(sp.nummer('eingang'), 'Zum Eingang')); sichern(); }
 }
@@ -194,11 +203,11 @@ function takt() {
     letzteZeit += schritte * SCHRITT * 1000;
     if (jetzt < letzteZeit - 1000) letzteZeit = jetzt; // Uhr wurde zurückgestellt
     for (let i = 0; i < schritte; i++) {
-      if (sp.diaKommt(stand, SCHRITT)) diaMelden();
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
         if (e.art === 'runde' && e.einsatz && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
         if (e.art === 'dia') diaEreignis(e);
+        if (e.art === 'dreck') anzeige.melden(`${ZIMMER[e.zimmer].name}: ${DRECK.namen[e.stufe]}. ${anzeige.dreckText(stand, e.zimmer)}.`, zeigen(e.zimmer, 'Anschauen'));
         if (e.art === 'tag' && stand.tag.gestern.nummer === e.nummer) {
           const { einnahmen, gaeste } = stand.tag.gestern;
           anzeige.melden(`Tag ${e.nummer} ist vorbei: ${anzeige.geld(einnahmen)} eingenommen, ${zahl(gaeste)} Gäste.`);

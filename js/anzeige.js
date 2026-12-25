@@ -1,7 +1,7 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Räume, Büro oder Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, TAG, EIGENER_EINSATZ } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, TAG, EIGENER_EINSATZ, DRECK } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
@@ -27,7 +27,7 @@ function ruhigerWert(name, stand, rechnen) {
   gemerkt.set(name, { stand, zeit: jetzt, wert });
   return wert;
 }
-const ausbauStand = (s) => JSON.stringify([Object.values(s.aktionen).map((rest) => rest > 0), s.raten, s.rivale.besiegt, s.zimmer.map((z) => [z.einheiten, z.hausvorteil, ...Object.values(z.stufen)])]);
+const ausbauStand = (s) => JSON.stringify([Object.values(s.aktionen).map((rest) => rest > 0), s.raten, s.rivale.besiegt, s.dia.bonus > 0, s.zimmer.map((z, i) => [z.einheiten, z.groesse, z.hausvorteil, sp.dreckstufe(s, i), ...Object.values(z.stufen)])]);
 const proMinute = (n) => `${geld(n * 60)}/min`;
 const einnahmen = (s, i) => geld(ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)));
 const pz = (n) => `+${zahl(n * 100)} %`;
@@ -163,9 +163,9 @@ function karteBauen(eltern) {
   function infoZeichnen(s, i) {
     const art = { eingang: 'eingang', parkplatz: 'parkplatz' }[ZIMMER[i].id] ?? 'toiletten', nr = sp.nummer(art);
     const [titel, wert, zeilen, rat] = {
-      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Ein Diamant-VIP setzt', `${sp.vipFaktor(s) * DIA.mal}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], 'Grösse, VIP-Betreuung und Security zählen zusammen.'],
+      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Ein Diamant-VIP setzt', `${sp.vipFaktor(s) * DIA.mal}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], s.dia.note === null ? 'Grösse, VIP-Betreuung und Security zählen zusammen, Dreck mindert sie.' : `Der letzte Diamant-VIP gab ${s.dia.note} %. Weniger Hausvorteil, Sauberkeit und zufriedene Kunden gefallen ihm.`],
       parkplatz: () => ['Mehr Gäste im ganzen Haus', sp.mehrGaeste(s), [['Parkgebühr je Auto', geld(sp.einsatz(s, nr))], ['Autos gleichzeitig', zahl(sp.sitze(s, nr))]], 'Jede Parkreihe bringt mehr Gäste in alle anderen Zimmer.'],
-      toiletten: () => ['Kundenzufriedenheit', sp.zufriedenheit(s), [['Einsätze in Spielzimmern', pz(sp.zufriedenheit(s))], ['Trinkgeld an der Bar', pz(sp.trinkgeld(s))]], 'Kabinen, Ausstattung und Reinigung der Toiletten zählen zusammen.'],
+      toiletten: () => ['Kundenzufriedenheit', sp.zufriedenheit(s), [['Einsätze in Spielzimmern', pz(sp.zufriedenheit(s))], ['Trinkgeld an der Bar', pz(sp.trinkgeld(s))]], 'Kabinen, Ausstattung und Service zählen zusammen, Dreck mindert sie.'],
     }[art]();
     const hoechstens = sp.beitrag(nr, 'einheit', ZIMMER[nr].plaetze.at(-1)) + sp.STUFEN.reduce((n, stufe) => n + (stufe in ZIMMER[nr].stufen ? sp.beitrag(nr, stufe, AUSBAU[stufe].max) : 0), 0);
     setzen(info.querySelector('b'), titel);
@@ -194,6 +194,11 @@ export function aufbauen(aktionen, raumBauen) {
   bildSetzen($('bueroBild'), 'buero');
   bildSetzen($('geldBild'), 'geld');
   bildSetzen($('gaesteBild'), 'gaeste');
+  bildSetzen($('diaBild'), 'diamant');
+  bildSetzen($('schmutzBild'), 'besen');
+  bildSetzen($('putzen').children[0], 'besen');
+  $('schmutzKnopf').addEventListener('click', () => aktionen.putzkraft(stand.aktuell, true));
+  $('putzen').lastElementChild.addEventListener('click', () => aktionen.putzkraft(verwaltet, !stand.zimmer[verwaltet].putzkraft));
   $('folgenZu').innerHTML = linie('kreuz');
   $('folgenZu').addEventListener('click', () => aktionen.folgen(0));
   $('folgenHin').addEventListener('click', () => { if (hin >= 0) aktionen.zimmer(hin); });
@@ -315,8 +320,13 @@ export const anhalten = (ja) => raum.anhalten(ja);
 const uhrText = (s) => { const { stunde, minute } = sp.uhrzeit(s); return `${String(stunde).padStart(2, '0')}:${String(minute - (minute % 10)).padStart(2, '0')}`; };
 function kopfZeichnen(s) {
   setzen($('kasse'), geld(Math.max(0, s.kasse)));
-  setzen($('proMinute'), geld(ruhigerWert('haus', s.zimmer.length, () => sp.einnahmenProMinute(s))));
+  setzen($('proMinute'), geld(ruhigerWert('haus', `${s.zimmer.length}/${sp.loehne(s)}`, () => sp.einnahmenProMinute(s) - sp.loehne(s) * 60)));
   setzen($('gaesteZahl'), zahl(sp.gaesteImHaus(s)));
+  $('gaesteBonus').hidden = !s.dia.bonus;
+  if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Gute Bewertung in der Zeitung: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
+  const { da, unbekannt, wann } = sp.diaNaechster(s);
+  setzen($('diaWann'), da ? 'Ist da' : unbekannt ? 'Unbekannt' : wann < 60 ? 'Gleich' : `In ${Math.ceil(wann / 60)} min`);
+  $('diaUhr').title = da ? 'Der Diamant-VIP ist gerade hier' : unbekannt ? 'Wann der nächste Diamant-VIP kommt, weiss man erst, wenn die Zeitung über den letzten geschrieben hat' : `Der nächste Diamant-VIP kommt in ${dauer(wann)}`;
   const tag = String(sp.spieltag(s));
   setzen($('uhrzeit'), uhrText(s)); // in Zehnerschritten, damit die Uhr ruhig bleibt
   if ($('datum').dataset.tag !== tag) { $('datum').dataset.tag = tag; $('datum').innerHTML = `<span class="lang">${datum(Number(tag))} · </span>Tag ${tag}`; }
@@ -475,7 +485,7 @@ function raeumeZeichnen(s) {
     bildSetzen(bild, zimmerbild(i));
     setzen(name, z.name);
     setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Kostet ${geld(z.preis)}`);
-    setzen(gaeste, da ? `${s.zimmer[i].gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)} besetzt` : kaufbar ? 'Freischalten' : `Noch ${kosten(z.preis - s.kasse)}`);
+    setzen(gaeste, da ? `${s.zimmer[i].gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)} besetzt${sp.dreckstufe(s, i) ? `, ${DRECK.namen[sp.dreckstufe(s, i)].toLowerCase()}` : ''}` : kaufbar ? 'Freischalten' : `Noch ${kosten(z.preis - s.kasse)}`);
   });
 }
 
@@ -538,16 +548,50 @@ function naechsterSprung(d, id, stufe) {
   return [`, neu ab ${neu.ab}`, `Ab Stufe ${neu.ab}: ${neu.name}${!doppelt ? '' : doppelt === neu.ab ? ', und der Einsatz verdoppelt sich' : `. Ab Stufe ${doppelt} verdoppelt sich der Einsatz`}`];
 }
 
+// ---- Dreck und Putzkraft: eine Zeile im Fenster und, solange das gezeigte Zimmer dreckig ist und niemand putzt, ein Hinweis links ----
+export function dreckText(s, i) { // ganzer Satz für die Meldungen
+  const n = sp.dreckstufe(s, i), weniger = `${zahl(DRECK.gaeste * n * 100)} % weniger`;
+  return { eingang: `${weniger} VIP-Gäste`, toiletten: `${weniger} Zufriedenheit` }[ZIMMER[i].id] ?? `${weniger} Gäste, sie bleiben ${zahl(DRECK.bleiben * n * 100)} % kürzer`;
+}
+function dreckKurz(s, i) {
+  const n = sp.dreckstufe(s, i), minus = (anteil) => `−${zahl(anteil * n * 100)} %`;
+  if (!n) return 'Gäste fühlen sich wohl';
+  return { eingang: `VIP-Gäste: ${minus(DRECK.gaeste)}`, toiletten: `Kundenzufriedenheit: ${minus(DRECK.gaeste)}` }[ZIMMER[i].id] ?? `Neue Gäste: ${minus(DRECK.gaeste)}, ${ZIMMER[i].art === 'spiel' ? 'Spielzeit' : 'Aufenthalt'}: ${minus(DRECK.bleiben)}`;
+}
+const lohnText = (s, i) => `${geld(sp.putzlohn(s, i))}/min`;
+function schmutzZeichnen(s) {
+  const i = s.aktuell, n = sp.dreckstufe(s, i);
+  $('schmutz').hidden = !n || s.zimmer[i].putzkraft;
+  if ($('schmutz').hidden) return;
+  setzen($('schmutzStufe'), DRECK.namen[n]);
+  setzen($('schmutzFolge'), dreckKurz(s, i));
+  setzen($('schmutzKnopf'), `Putzkraft, ${lohnText(s, i)}`);
+  $('schmutzKnopf').title = 'Eine Putzkraft für dieses Zimmer einstellen';
+}
+function putzenZeichnen(s, i) {
+  const { putzkraft } = s.zimmer[i], el = $('putzen'), [zustand, wirkung, bringt, knopf] = ['small', '.wirkung', '.bringt', 'button'].map((q) => el.querySelector(q));
+  const plus = ruhigerWert('putzen', `${i}/${ausbauStand(s)}`, () => sp.bringtPutzkraft(s, i));
+  setzen(zustand, `${DRECK.namen[sp.dreckstufe(s, i)]}${putzkraft && s.zimmer[i].dreck > 0 ? ', wird geputzt' : ''}`);
+  setzen(wirkung, dreckKurz(s, i));
+  bringt.classList.toggle('nichts', plus <= 0);
+  setzen(bringt, plus > 0 ? `Bringt etwa +${proMinute(plus)}` : 'Kostet gerade mehr, als sie bringt');
+  setzen(knopf, putzkraft ? 'Entlassen' : lohnText(s, i));
+  knopf.className = putzkraft ? 'klein' : 'haupt';
+  knopf.setAttribute('aria-label', putzkraft ? 'Putzkraft entlassen' : `Putzkraft einstellen für ${lohnText(s, i)}`);
+  knopf.title = putzkraft ? `Lohn ${lohnText(s, i)}. Ohne Putzkraft ist hier nach einem Spieltag wieder alles dreckig.` : 'Macht das Zimmer sauber und hält es sauber. Der Lohn steigt nur, wenn das Zimmer grösser wird.';
+}
+
 function ausbauZeichnen(s, i) {
   const z = s.zimmer[i], d = ZIMMER[i], ausbau = ausbauStand(s);
   setzen($('ausbauTitel'), d.name);
+  putzenZeichnen(s, i);
   for (const m of mengenKnoepfe) m.el.setAttribute('aria-pressed', m.wert === menge);
   for (const id of KAEUFE) {
     const zeile = kaufzeilen[id], sperre = sp.sperre(s, i, id), a = sp.angebot(s, i, id, menge), stufen = sp.STUFEN.includes(id);
     zeile.knopf.parentElement.hidden = (stufen && !(id in d.stufen)) || (id === 'vergroessern' && d.plaetze.length === 1);
     if (zeile.knopf.parentElement.hidden) continue;
     if (id === 'einheit') bildSetzen(zeile.bild, zimmerbild(i));
-    if (id === 'getraenke' || id === 'personal') bildSetzen(zeile.bild, { eingang: { getraenke: 'vip', personal: 'wache' }, toiletten: { getraenke: 'seife', personal: 'besen' }, parkplatz: { personal: 'schranke' }, bar: { getraenke: 'snacks' } }[d.id]?.[id] ?? id);
+    if (id === 'getraenke' || id === 'personal') bildSetzen(zeile.bild, { eingang: { getraenke: 'vip', personal: 'wache' }, toiletten: { getraenke: 'seife' }, parkplatz: { personal: 'schranke' }, bar: { getraenke: 'snacks' } }[d.id]?.[id] ?? id);
     const name = id === 'einheit' ? d.kauf ?? `${d.einheit} kaufen` : id === 'vergroessern' ? 'Zimmer vergrössern' : d.stufen[id];
     setzen(zeile.name, name);
     const [zweck, wirkung] = ausbauText(s, i, id, a?.anzahl ?? 0);
@@ -650,13 +694,29 @@ function meldungenZeichnen() {
   setzen($('meldungenZahl'), ungelesen > 9 ? '9+' : String(ungelesen));
   $('meldungenKnopf').setAttribute('aria-label', ungelesen ? `Meldungen, ${ungelesen} neu` : 'Meldungen');
   const liste = $('meldungsliste');
-  liste.replaceChildren(...meldungen.map(({ text, zeit }) => {
+  liste.replaceChildren(...meldungen.map(({ text, zeit, artikel }) => {
     const li = document.createElement('li'), wann = document.createElement('small');
     wann.textContent = zeit;
-    li.append(wann, text);
+    li.append(wann, artikel ? artikelBauen(artikel) : text);
     return li;
   }));
   if (!meldungen.length) liste.innerHTML = '<li>Noch keine Meldungen.</li>';
+}
+
+// Ausschnitt aus der Zeitung: Titel, Bewertung in Prozent, Gründe und was es fürs Haus heisst
+function artikelBauen({ titel, note, text, folgen }) {
+  const el = document.createElement('article');
+  el.className = 'zeitung';
+  el.innerHTML = '<header>Casino-Kurier</header><h3></h3><div class="note"><b></b><div class="balken"><i></i></div><span>Bewertung des Diamant-VIPs</span></div><p></p><p class="danach"></p>';
+  setzen(el.querySelector('h3'), titel);
+  setzen(el.querySelector('b'), `${note} %`);
+  balken(el.querySelector('.balken'), note / 100);
+  setzen(el.querySelector('p'), text.join(' '));
+  setzen(el.querySelector('.danach'), folgen.join(' '));
+  return el;
+}
+export function zeitungZeigen(artikel) {
+  melden(`Zeitung: Der Diamant-VIP gibt ${artikel.note} %`, { knopf: 'Lesen', klick: () => fensterOeffnen('meldungen', $('meldungenKnopf')) }, artikel);
 }
 
 // Nach dem Zurücksetzen fängt auch die Liste neu an
@@ -666,16 +726,16 @@ export function meldungenLeeren() {
 }
 
 // Nur in die Liste unter der Glocke, etwa wenn schon ein Fenster davon erzählt hat
-export function notieren(text) {
-  meldungen.unshift({ text, zeit: stand ? `${uhrText(stand)} · Tag ${sp.spieltag(stand)}` : '' });
+export function notieren(text, artikel) {
+  meldungen.unshift({ text, artikel, zeit: stand ? `${uhrText(stand)} · Tag ${sp.spieltag(stand)}` : '' });
   meldungen.length = Math.min(meldungen.length, 30);
   if (offen !== 'meldungen') ungelesen += 1;
   meldungenZeichnen();
 }
 
 // extra: { knopf, klick } hängt einen Knopf an, solche Meldungen bleiben länger stehen
-export function melden(text, extra) {
-  notieren(text);
+export function melden(text, extra, artikel) {
+  notieren(text, artikel);
   const el = document.createElement('div');
   el.textContent = text;
   if (extra) knopfBauen(el, () => { el.remove(); fensterSchliessen(false); extra.klick(); }, 'haupt').textContent = extra.knopf;
@@ -688,6 +748,7 @@ export function zeichnen(s) {
   if (nurZimmer || verwaltet >= s.zimmer.length) verwaltet = s.aktuell;
   kopfZeichnen(s);
   zielZeichnen(s);
+  schmutzZeichnen(s);
   gesternZeichnen(s);
   leisteZeichnen(s);
   raum.zeichnen(s, verdunkelt());

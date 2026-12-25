@@ -451,51 +451,6 @@ test('Besuch: wem man folgt, der ist nie lange verschwunden, und am Geld ändert
   assert.ok(mit.laengste < 25, `${mit.laengste} s unterwegs`);
 });
 
-test('Diamant-VIP: kommt extrem selten und immer mit derselben Chance', () => {
-  const s = sp.neuerSpielstand(), voll = sp.neuerSpielstand();
-  voll.kasse = 1e40;
-  while (sp.zimmerKaufen(voll)) { /* alle */ }
-  voll.zimmer.forEach((z, i) => { for (const id of ['einheit', ...sp.STUFEN]) for (let k = 0; k < 20; k++) sp.kaufen(voll, i, id); });
-  const grenze = 0.1 / DIA.imSchnitt;
-  assert.ok(DIA.imSchnitt >= 30 * 60);
-  for (const stand of [s, voll]) {
-    assert.equal(sp.diaKommt(stand, 0.1, () => grenze * 1.001), false);
-    assert.equal(sp.diaKommt(stand, 0.1, () => grenze * 0.999), true);
-    assert.equal(sp.diaKommt(stand, 0.1, () => 0), false, 'nie zwei gleichzeitig');
-  }
-});
-
-test('Diamant-VIP: fährt nach 5 Sekunden vor, spielt im teuersten Zimmer und setzt 10-mal so viel wie ein VIP', () => {
-  const s = sp.neuerSpielstand(), rng = zufall(17), zeiten = {};
-  s.kasse = 1e6;
-  sp.zimmerKaufen(s);
-  const bj = sp.nummer('blackjack');
-  s.zimmer[bj].gaeste = Array.from({ length: 6 }, (_, id) => ({ id: 1000 + id, platz: id < 3 ? id : -1, uhr: 0, bilanz: 0, vip: false })); // alles besetzt, andere warten schon
-  s.zimmer[sp.nummer('eingang')].stufen.getraenke = 6;
-  assert.equal(sp.diaRufen(s), true);
-  assert.equal(sp.diaRufen(s), false, 'es ist schon einer unterwegs');
-  let einsatz = 0, gebracht = 0, kasseNur = 0;
-  for (let k = 0; k < 6000 && !zeiten.geht; k++) {
-    for (const e of sp.schritt(s, 0.1, rng)) {
-      if (e.art === 'dia') { zeiten[e.was] = s.zeit; if (e.was === 'spielt') assert.equal(e.zimmer, bj); if (e.was === 'geht') gebracht = e.betrag; }
-      if (e.art === 'runde' && e.gast.dia) { einsatz = e.einsatz / sp.einsatz(s, bj); kasseNur += e.einnahme; }
-    }
-  }
-  nah(zeiten.ankunft, DIA.anfahrt, 0.11, 'Ankunft');
-  assert.equal(DIA.anfahrt, 5);
-  assert.ok(zeiten.spielt > zeiten.ankunft && zeiten.geht > zeiten.spielt);
-  nah(einsatz, 10 * sp.vipFaktor(s), 1e-9, 'Einsatz');
-  nah(gebracht, kasseNur, 1e-6, 'gemeldeter Betrag');
-  assert.equal(s.statistik.dias, 1);
-  assert.equal(sp.diaDa(s), null);
-  assert.ok(s.dia.raus > 0, 'draussen wird er noch abgeholt');
-  assert.equal(sp.diaRufen(s), false, 'so lange kommt kein anderer');
-  laufen(s, DIA.hinaus + 1, rng);
-  assert.equal(s.dia.raus, 0);
-  assert.equal(sp.diaRufen(s), true, 'danach darf wieder einer kommen');
-  assert.ok(lesen(schreiben(s, 0)).stand.statistik.dias === 1 && lesen(schreiben(s, 0)).stand.dia.zeit > 0);
-});
-
 test('Am Eingang sieht man die VIPs ankommen, gezählt werden sie nur in den Spielzimmern', () => {
   const s = sp.neuerSpielstand(), ein = sp.nummer('eingang'), rng = zufall(14), gesehen = new Set();
   s.zimmer[ein].stufen.getraenke = 15;

@@ -1,6 +1,6 @@
 // Spielstand in localStorage. Ein unlesbarer oder fremder Stand führt zu einem neuen Spiel, nie zu einem Absturz.
 import { neuerSpielstand, neuesZimmer, VERSION, STUFEN, setzeHausvorteil, offeneRundeErstatten } from './spiel.js';
-import { ZIMMER, START_ZIMMER, AUSBAU, RATEN, DRECK } from './balance.js';
+import { ZIMMER, START_ZIMMER, AUSBAU, RATEN, DRECK, DIA } from './balance.js';
 
 const SCHLUESSEL = 'casinotycoon3d-spielstand'; // Name aus der Zeit mit zwei Versionen, bleibt wegen vorhandener Spielstände
 const SCHLUESSEL_2D = 'casinotycoon-spielstand'; // alte 2D-Version, wird nur gelesen
@@ -58,6 +58,8 @@ export function lesen(text) {
       return z;
     });
     stand.leute.folgt = 0; // Gäste werden nicht gespeichert, nach dem Laden kommen neue
+    const { dia } = stand;
+    if (!dia.zeit && !dia.raus && !dia.kommt) dia.kommt = DIA.alle; // der Diamant-VIP spielte gerade, der nächste kommt nach Plan
     if (!alt.tag) stand.tag.ab = stand.zeit; // vor der Tagesbilanz gespeichert: der angefangene Tag zählt nicht als ganzer
     stand.raten = ganz(stand.raten, RATEN.length);
     stand.aktuell = ganz(stand.aktuell, stand.zimmer.length - 1);
