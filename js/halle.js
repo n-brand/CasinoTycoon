@@ -4,13 +4,14 @@ import { SYMBOLE, ZIMMER, AUSBAU, RATEN, DIA, DRECK } from './balance.js';
 import { vipRang, vipFaktor, einsatz } from './spiel.js';
 import { generation, trabanten } from './aussehen.js';
 import { zahl, geld } from './zahlen.js';
+import { schaerfeBauen } from './schaerfe.js';
 import { canvasTex } from './teile/helfer.js';
 import { leuchtzeit, zufall } from './teile/bausatz.js';
 import { dreckBauen } from './teile/dreck.js';
 import { automatHolen, GLANZ } from './teile/automaten.js';
 import { anzeigeMalen, tafelMalen, zufallssymbol, LEINWAND, TAFEL } from './teile/automatenbild.js';
 import { funkenBauen } from './teile/funken.js';
-import { figurHolen, gelenkeVon, FIG_PERSONAL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER } from './teile/figur.js';
+import { figurHolen, gelenkeVon, schattenBauen, FIG_PERSONAL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER } from './teile/figur.js';
 import { haltung } from './teile/haltung.js';
 import { leuteBauen, umgebungLesen } from './teile/gehen.js';
 import { raumBauen, schildBauen, kronleuchterBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG, dekoHolen } from './teile/einrichtung.js';
@@ -25,6 +26,8 @@ const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, wart
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
 const OBEN = new THREE.Vector3(0, 1, 0);
+const FEIN = 1.75, GROB = 0.7; // Bildpunkte je CSS-Pixel, höchstens und mindestens. Dazwischen richtet es sich nach der Grafikkarte (schaerfe.js).
+const KUERZESTES = 9; // Millisekunden je Bild: An 120- und 144-Hertz-Bildschirmen genügt jedes zweite, das spart die halbe Arbeit
 
 // Was im Zimmer dazukommt, wenn man es ausbaut: [Verbesserung, ab Stufe, Deko]. Nicht jede Stufe ändert etwas, dafür fällt jede Neuerung auf.
 const EDEL = [['einsatz', 5, 'wandleuchten'], ['einsatz', 25, 'bilder'], ['einsatz', 50, 'leuchter'], ['einsatz', 100, 'zierleiste'], ['werbung', 5, 'lauflicht']];
@@ -229,8 +232,8 @@ export function halleBauen(behaelter) {
   let aussehen = null, leuchtuhr = 0, nahRechts = 0; // welche Generation die Automaten hier zeigen, Uhr aller Lichter, so weit rückt die Nahansicht zur Seite
   let betreten = false; // das Zimmer wurde gerade erst gezeigt, und seither hat man es noch nicht im Hellen gesehen
   let gesehen = [], gezeichnet = null; // Aussehen je Zimmer, als man es zuletzt sah oder das Spiel begann, und der Spielstand dazu. Was im Büro dazukam, sieht man so beim nächsten Besuch entstehen.
-  const funken = funkenBauen();
-  szene.add(funken.g);
+  const funken = funkenBauen(), schatten = schattenBauen();
+  szene.add(funken.g, schatten.netz);
   let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
   let empfang, buesche, eintreiber = [], schild, kronleuchter, leuchter, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
   let deko, dekoDa = '', lauflichter = [], blinkzeit = 0;
@@ -260,7 +263,7 @@ export function halleBauen(behaelter) {
   function neuerBau() {
     if (bau) {
       szene.remove(bau);
-      bau.traverse((o) => { if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } else if (o.userData.form) o.geometry.dispose(); });
+      bau.traverse((o) => { o.skeleton?.dispose(); if (o.userData.eigen) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } else if (o.userData.form) o.geometry.dispose(); });
       for (const a of [...automaten, eigener]) a?.wegraeumen?.();
       funken.leeren();
       schmutzWeg();
@@ -802,6 +805,7 @@ export function halleBauen(behaelter) {
     while (automaten.length > n) {
       const a = automaten.pop();
       bau.remove(a.g);
+      a.mitarbeiter?.g.removeFromParent();
       a.wegraeumen?.();
     }
     if (eigener) {
@@ -1086,8 +1090,9 @@ export function halleBauen(behaelter) {
         figuren.delete(id);
       }
     }
-    for (const p of [...personal, ...eintreiber, ...tuersteher]) gehbild(p, dt, 0);
-    for (const m of [gastgeberin, ...automaten.map((a) => a.mitarbeiter)]) if (m) gehbild(m, dt, 0);
+    const stehende = [...personal, ...eintreiber, ...tuersteher, gastgeberin, ...automaten.map((a) => a.mitarbeiter)].filter(Boolean);
+    for (const f of stehende) gehbild(f, dt, 0);
+    schatten.stellen([...[...figuren.values()].filter((f) => f.gelenke), ...stehende].map((f) => f.g));
     for (const a of eigener ? [...automaten, eigener] : automaten) {
       a.zug = Math.max(0, a.zug - dt * 2.4);
       if (a.dreht) a.dreht.rotation.y += dt * (0.6 + a.zug * 5);
@@ -1153,10 +1158,11 @@ export function halleBauen(behaelter) {
     if (versatz.length() > 0.5) kamera.setViewOffset(b, h, versatz.x, versatz.y, b, h); else if (kamera.view?.enabled) kamera.clearViewOffset();
   }
 
+  const schaerfe = schaerfeBauen(), punkte = () => Math.min(devicePixelRatio, FEIN);
   function anpassen() {
     const b = behaelter.clientWidth, h = behaelter.clientHeight;
     if (!b || !h) return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+    renderer.setPixelRatio(punkte() * schaerfe.anteil);
     renderer.setSize(b, h, false);
     kamera.aspect = b / h;
     kamera.fov = Math.min(62, Math.max(42, 62 - (kamera.aspect - 1) * 40));
@@ -1167,15 +1173,18 @@ export function halleBauen(behaelter) {
   }
   new ResizeObserver(anpassen).observe(behaelter);
   anpassen();
-  renderer.compile(funken.g, kamera, szene); // sonst stockt das Bild beim allerersten Funken
+  // Schon jetzt vorbereiten, sonst stockt das Bild beim allerersten Funken und beim ersten Gast, im Rock oder in Hosen
+  for (const g of [funken.g, ...[true, false].map((rock) => figurHolen(GAESTE.find((o) => (o.kleidung === 'kleid' || o.rock !== undefined) === rock)))]) renderer.compile(g, kamera, szene);
 
   // Nur rechnen, solange die Halle zu sehen ist.
   let sichtbar = true, vorher = performance.now();
   new IntersectionObserver(([e]) => { sichtbar = e.isIntersecting; }).observe(behaelter);
   const schleife = (jetzt) => {
-    const dt = Math.min(0.1, Math.max(0, (jetzt - vorher) / 1000));
+    const ms = jetzt - vorher;
+    if (ms < KUERZESTES) return;
     vorher = jetzt;
-    bewegen(dt);
+    if (sichtbar && schaerfe.bild(ms, Math.min(1, GROB / punkte()))) anpassen();
+    bewegen(Math.min(0.1, ms / 1000));
     markeStellen();
     schilderStellen();
     if (sichtbar) renderer.render(szene, kamera);

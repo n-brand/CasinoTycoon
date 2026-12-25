@@ -8,25 +8,90 @@ register(`data:text/javascript,${encodeURIComponent(`export const resolve = (nam
 const nichts = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : nichts), apply: () => nichts, set: () => true });
 globalThis.document ??= { createElement: () => ({ getContext: () => nichts }) };
 const THREE = await import(three);
-const { figurHolen, gelenkeVon, STIEL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER, FIG_PERSONAL } = await import('../js/teile/figur.js');
+const { figurHolen, gelenkeVon, buildFigur, schattenBauen, STIEL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER, FIG_PERSONAL } = await import('../js/teile/figur.js');
 const { haltung, GELENKE } = await import('../js/teile/haltung.js');
+const { WEISS } = await import('../js/teile/kopf.js');
 
 const gruppen = { Gast: GAESTE, VIP: VIPS, Diamant: [DIAMANT], Leibwächter: LEIBWAECHTER, Geldeintreiber: GELDEINTREIBER, ...FIG_PERSONAL };
 const alle = Object.entries(gruppen).flatMap(([art, liste]) => liste.map((o, i) => ({ name: `${art} ${i + 1}`, o })));
 const netze = (g) => { const n = []; g.traverse((o) => { if (o.isMesh) n.push(o); }); return n; };
 
-test('Jede Figur bleibt sparsam: höchstens 12 Netze, Kopien teilen sich die Formen', (t) => {
-  let meisteNetze = 0, meisteDreiecke = 0, summe = 0;
+// Welche Ecken eines Netzes hängen an welchem Gelenk?
+const ecken = (netz, gelenk) => { const nr = netz.skeleton.bones.indexOf(gelenk), { skinIndex, position } = netz.geometry.attributes; return Array.from({ length: position.count }, (_, i) => i).filter((i) => skinIndex.getX(i) === nr); };
+
+test('Jede Figur ist ein einziges Netz, Kopien teilen sich Form und Stoff, aber nicht die Gelenke', (t) => {
+  let meisteDreiecke = 0, meisteEcken = 0;
   for (const { name, o } of alle) {
-    const a = netze(figurHolen(o)), b = netze(figurHolen(o)), dreiecke = a.reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0);
-    assert.ok(a.length <= 12, `${name}: ${a.length} Netze`);
+    const [[a, ...mehr], [b]] = [netze(figurHolen(o)), netze(figurHolen(o))], dreiecke = a.geometry.index.count / 3;
+    assert.equal(mehr.length, 0, `${name}: ${mehr.length + 1} Netze`);
     assert.ok(dreiecke < 9000, `${name}: ${dreiecke} Dreiecke`);
-    a.forEach((m, i) => assert.ok(m.geometry === b[i].geometry && m.material === b[i].material, `${name}: eigene Kopie`));
-    meisteNetze = Math.max(meisteNetze, a.length);
+    assert.ok(a.isSkinnedMesh && a.geometry === b.geometry && a.material === b.material, `${name}: Form und Stoff gemeinsam`);
+    assert.ok(a.skeleton !== b.skeleton && a.skeleton.bones.every((k, i) => k !== b.skeleton.bones[i]), `${name}: eigene Gelenke`);
     meisteDreiecke = Math.max(meisteDreiecke, dreiecke);
-    summe += dreiecke;
+    meisteEcken = Math.max(meisteEcken, a.geometry.attributes.position.count);
   }
-  t.diagnostic(`${alle.length} Figuren, höchstens ${meisteNetze} Netze, im Mittel ${Math.round(summe / alle.length)} und höchstens ${meisteDreiecke} Dreiecke`);
+  t.diagnostic(`${alle.length} Figuren, höchstens ${meisteDreiecke} Dreiecke und ${meisteEcken} Ecken`);
+});
+
+test('Das eine Netz sieht genau so aus und bewegt sich genau so wie die Einzelteile, aus denen es entsteht', () => {
+  const p = new THREE.Vector3(), q = new THREE.Vector3(), farbe = new THREE.Color(), knochen = new THREE.Matrix4(), licht = new THREE.Matrix3(), echt = Math.random;
+  for (const { name, o } of alle) {
+    const einzeln = buildFigur(o), g = figurHolen(o), [netz] = netze(g), gelenke = gelenkeVon(g), { index, attributes: { position, normal, color, uv, skinIndex } } = netz.geometry, { bones, boneInverses } = netz.skeleton;
+    for (const f of [{ g: { userData: { merkmale: einzeln.userData } }, gelenke: gelenkeVon(einzeln) }, { g, gelenke }]) { // beide mitten im Schritt, mit demselben Zufall
+      let saat = 7;
+      Math.random = () => (saat = (saat * 16807) % 2147483647) / 2147483647;
+      for (let k = 0; k < 40; k++) haltung(f, 1 / 30, { laeuft: 1.5, art: o.rolle });
+    }
+    Math.random = echt;
+    gelenke.rock?.stoff.fill(0); // die Einzelteile können nicht nachgeben
+    einzeln.updateMatrixWorld(true);
+    g.updateMatrixWorld(true);
+    let i = 0, d = 0; // so viele Ecken und Dreiecke sind schon verglichen
+    einzeln.traverse((m) => {
+      if (!m.isMesh) return;
+      const { index: folge, attributes: alt } = m.geometry, n = alt.position.count, { map } = m.material;
+      for (let k = 0; k < (folge?.count ?? n); k++, d++) if (index.getX(d) !== i + (folge ? folge.getX(k) : k)) assert.fail(`${name}: Dreiecke`);
+      licht.getNormalMatrix(m.matrixWorld);
+      for (let k = 0; k < n; k++, i++) {
+        p.fromBufferAttribute(alt.position, k).applyMatrix4(m.matrixWorld);
+        netz.getVertexPosition(i, q).applyMatrix4(netz.matrixWorld);
+        if (p.distanceTo(q) > 1e-4) assert.fail(`${name}: Ecke ${i} liegt ${(p.distanceTo(q) * 100).toFixed(2)} cm daneben`);
+        const nr = skinIndex.getX(i);
+        p.fromBufferAttribute(alt.normal, k).applyMatrix3(licht).normalize();
+        q.fromBufferAttribute(normal, i).transformDirection(knochen.multiplyMatrices(bones[nr].matrixWorld, boneInverses[nr]));
+        if (p.lengthSq() > 0.5 && p.distanceTo(q) > 1e-3) assert.fail(`${name}: Ecke ${i} wird anders beleuchtet`);
+        const [u, v, r] = [uv.getX(i), uv.getY(i), color.getX(i)];
+        if (map ? r !== 1 || Math.abs(u - alt.uv.getX(k)) + Math.abs(v - alt.uv.getY(k)) > 1e-5 : u !== WEISS[0] || v !== WEISS[1] || farbe.fromBufferAttribute(color, i).getHex() !== m.material.color.getHex()) assert.fail(`${name}: Farbe von Ecke ${i}`);
+      }
+    });
+    assert.deepEqual([i, d], [position.count, index.count], `${name}: nichts zu viel oder zu wenig`);
+    assert.ok(netz.material.map.isTexture, `${name}: Gesicht`);
+  }
+});
+
+test('Wer aus dem Raum geht, gibt seine Gelenke auf der Grafikkarte frei', () => {
+  const raum = new THREE.Group(), g = figurHolen(GAESTE[0]), [netz] = netze(g);
+  raum.add(g);
+  netz.skeleton.computeBoneTexture();
+  let frei = 0;
+  netz.skeleton.boneTexture.addEventListener('dispose', () => frei++);
+  raum.remove(g);
+  assert.equal(frei, 1);
+  assert.equal(netz.skeleton.boneTexture, null);
+});
+
+test('Schatten: ein Netz für alle, jeder liegt unter seiner Figur, Unsichtbare haben keinen', () => {
+  const s = schattenBauen(3), raum = new THREE.Group(), leute = [0, 1, 2, 3].map((i) => { const g = figurHolen(GAESTE[i]); g.position.set(i * 2, 0, -i); raum.add(g); return g; }), m = new THREE.Matrix4(), p = new THREE.Vector3();
+  leute[1].visible = false;
+  s.stellen(leute.slice(0, 3));
+  assert.equal(s.netz.count, 2);
+  for (const [nr, i] of [[0, 0], [1, 2]]) { s.netz.getMatrixAt(nr, m); p.setFromMatrixPosition(m); assert.ok(Math.abs(p.x - i * 2) < 1e-6 && Math.abs(p.z + i) < 1e-6 && p.y > 0.005 && p.y < 0.03); }
+  leute[1].visible = true;
+  s.stellen([...leute, ...leute]);
+  assert.ok(s.netz.count >= 8, 'wird bei Bedarf grösser');
+  raum.visible = false;
+  s.stellen(leute);
+  assert.equal(s.netz.count, 0, 'auch wenn nur der Raum darum unsichtbar ist');
 });
 
 test('Jede Figur hat alle Gelenke, steht auf dem Boden und ist so gross wie ein Mensch', () => {
@@ -73,16 +138,18 @@ test('Röcke: der Bund bleibt an der Hüfte, nur der Stoff darunter gibt nach, u
     const a = gelenkeVon(figurHolen(o)).rock, b = gelenkeVon(figurHolen(o)).rock;
     if (!a) continue;
     roecke++;
-    const { saum } = figurHolen(o).userData.merkmale.rock, { geometry: { attributes: { position: p }, morphAttributes, morphTargetsRelative } } = a.children[0], [vorne, hinten] = morphAttributes.position;
-    assert.ok(morphTargetsRelative && a.children.length === 1, name);
+    const g = figurHolen(o), [netz] = netze(g), { saum } = g.userData.merkmale.rock, { attributes: { position: p }, morphAttributes, morphTargetsRelative } = netz.geometry, [vorne, hinten] = morphAttributes.position, amRock = new Set(ecken(netz, gelenkeVon(g).rock)), hoehe = gelenkeVon(g).huefte.position.y;
+    assert.ok(morphTargetsRelative && amRock.size > 50, name);
     for (let i = 0; i < p.count; i++) {
-      const y = p.getY(i), z = p.getZ(i), dz = vorne.getZ(i) + hinten.getZ(i);
+      const y = p.getY(i) - hoehe, z = p.getZ(i), dz = vorne.getZ(i) + hinten.getZ(i);
+      if (!amRock.has(i)) { assert.equal(dz, 0, `${name}: nur der Rock gibt nach`); continue; }
       if (y > -0.04) assert.equal(dz, 0, `${name}: am Bund bewegt sich nichts`);
       if (Math.abs(y - saum) < 0.004) assert.ok(Math.abs(dz - z) < 0.004, `${name}: unten gibt der Stoff ganz nach`);
       assert.ok(vorne.getZ(i) <= 0 && hinten.getZ(i) >= 0 && !vorne.getX(i) && !vorne.getY(i), `${name}: vorne nur nach vorne, hinten nur nach hinten`);
     }
     a.stoff[0] = 0.3;
-    assert.deepEqual([a.children[0].morphTargetInfluences, b.children[0].morphTargetInfluences], [[0.3, 0], [0, 0]], name);
+    assert.deepEqual([a.stoff, b.stoff], [[0.3, 0], [0, 0]], name);
+    assert.equal(gelenkeVon(g).rock.stoff, netz.morphTargetInfluences, `${name}: haltung.js bewegt den Stoff des Netzes`);
   }
   assert.ok(roecke >= 8, `${roecke} Röcke`);
 });
@@ -95,22 +162,22 @@ test('Röcke im Gehen: kein Bein kommt durch den Stoff, und oben bleibt der Rock
     const treffer = strahl.intersectObject(huelle, false);
     return treffer.length ? Math.max(schlimm, Math.hypot(q.x, q.z) - treffer.at(-1).distance) : schlimm;
   }, -1);
-  // Alle Ecken eines Netzes in den Massen eines Gelenks
-  const ecken = (netz, gelenk) => { nach.copy(gelenk.matrixWorld).invert().multiply(netz.matrixWorld); return Array.from({ length: netz.geometry.attributes.position.count }, (_, i) => netz.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(nach)); };
+  // Alle Ecken eines Gelenks in den Massen eines anderen, und alles, was an einem Gelenk hängt, als eigene Hülle in seinen Massen
+  const punkte = (netz, nummern, gelenk) => { nach.copy(gelenk.matrixWorld).invert().multiply(netz.matrixWorld); return nummern.map((i) => netz.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(nach)); };
+  const alsHuelle = (netz, nummern, gelenk) => { const neu = new Map(nummern.map((i, k) => [i, k])), { index } = netz.geometry, dreiecke = []; for (let i = 0; i < index.count; i += 3) if (neu.has(index.getX(i))) dreiecke.push(...[0, 1, 2].map((k) => neu.get(index.getX(i + k)))); return new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(punkte(netz, nummern, gelenk)).setIndex(dreiecke), beide); };
   for (const { name, o } of alle) {
     const g = figurHolen(o), f = { g, gelenke: gelenkeVon(g) }, { rock } = f.gelenke;
     if (!rock) continue;
     g.scale.setScalar(1);
-    const { saum, bund } = g.userData.merkmale.rock, stoff = rock.children[0], tempo = 2.3 * (o.tempo ?? 1);
+    const { saum, bund } = g.userData.merkmale.rock, tempo = 2.3 * (o.tempo ?? 1), [netz] = netze(g), { rumpf } = f.gelenke, [amRock, amRumpf, ...waden] = [rock, rumpf, f.gelenke.knieL, f.gelenke.knieR].map((k) => ecken(netz, k));
     let bein = -1, naht = -1;
     for (let k = 0; k < 150; k++) {
       haltung(f, 1 / 60, { laeuft: tempo });
       if (k < 60 || k % 5) continue;
       g.updateMatrixWorld(true);
-      const huelle = new THREE.Mesh(stoff.geometry, beide); huelle.morphTargetInfluences = stoff.morphTargetInfluences; // in den Massen des Rocks
-      for (const n of ['knieL', 'knieR']) bein = Math.max(bein, ragtHeraus(ecken(f.gelenke[n].children[0], stoff).filter((q, i) => i % 3 === 0 && q.y > saum + 0.002), huelle));
-      const oben = new THREE.Mesh(f.gelenke.rumpf.children[0].geometry, beide);
-      naht = Math.max(naht, ragtHeraus(ecken(stoff, f.gelenke.rumpf.children[0]).filter((q) => q.y > bund - 0.015 && q.y < bund + 0.03), oben));
+      const huelle = alsHuelle(netz, amRock, rock), oben = alsHuelle(netz, amRumpf, rumpf);
+      for (const wade of waden) bein = Math.max(bein, ragtHeraus(punkte(netz, wade, rock).filter((q) => q.y > saum + 0.002), huelle));
+      naht = Math.max(naht, ragtHeraus(punkte(netz, amRock, rumpf).filter((q) => q.y > bund - 0.015 && q.y < bund + 0.03), oben));
     }
     assert.ok(bein < 0, `${name}: Bein ragt ${(bein * 100).toFixed(1)} cm durch den Rock`);
     assert.ok(naht < 0, `${name}: Rock ragt am Bund ${(naht * 100).toFixed(1)} cm heraus`);

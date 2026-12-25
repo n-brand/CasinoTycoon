@@ -9,11 +9,12 @@ const SCHAEDEL = [
   [0.16, 0.082, 0.106, 0.008], [0.2, 0.077, 0.1, 0.01], [0.23, 0.062, 0.08, 0.011], [0.25, 0.038, 0.05, 0.012], [0.26, 0.002, 0.002, 0.012],
 ];
 const OBEN = 0.26, SEITE = Math.PI * 0.55; // das Gesichtsbild reicht vorne bis zu diesem Winkel, dahinter ist nur Haut
+export const WEISS = [4 / 256, 4 / 256]; // diese Stelle im Gesichtsbild ist weiss (unten am Hinterkopf, im Hals versteckt): Darauf zeigt alles Einfarbige der Figur, so genügt ein Bild für alles
 const amKopf = (w, y) => { const [b, t, m] = schnitt(SCHAEDEL, y); return [Math.sin(w) * b, y, m - Math.cos(w) * t]; };
 
 // ---- Gesicht ----
 function gesichtMalen(o) {
-  return canvasTex(256, 256, (c, W, H) => {
+  const bild = canvasTex(256, 256, (c, W, H) => {
     // Meter am Kopf zu Bildpunkten, so bleiben alle Masse echte Masse
     const X = (x, y = 0.12) => W / 2 + (Math.asin(Math.max(-1, Math.min(1, x / schnitt(SCHAEDEL, y)[0]))) / SEITE) * (W / 2), Y = (y) => (1 - y / OBEN) * H;
     const bogen = ([ax, ay], [bx, by]) => c.quadraticCurveTo(X(ax, ay), Y(ay), X(bx, by), Y(by));
@@ -59,7 +60,10 @@ function gesichtMalen(o) {
     c.fill();
     linie('rgba(80,24,20,.75)', 2.2, [-mb - 0.001, m + 0.0052], [0, m - 0.0052], [mb + 0.001, m + 0.0052]);
     hauch('255,235,225', 0.25, 0, m - 0.004, 7, 0.4);
+    c.fillStyle = '#fff'; c.fillRect(0, H - 8, 8, 8); // siehe WEISS
   });
+  bild.wrapS = bild.wrapT = THREE.ClampToEdgeWrapping; // sonst schimmert die weisse Stelle am Scheitel durch
+  return bild;
 }
 
 // ---- Haare: eine Haube über dem Schädel. rand: Unterkante je Winkel (0 vorne, PI hinten), dicke: Abstand vom Kopf, oben: Oberkante bei Halbglatze ----

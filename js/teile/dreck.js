@@ -81,6 +81,7 @@ export function dreckBauen(orte, art, raum, seed = 7) {
   const netze = [new THREE.Mesh(form(boden), stoff)];
   if (s.teile.length) netze.push(s.fertig(new THREE.Group()).children[0]);
   netze.forEach((n) => { n.geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(n.geometry.attributes.position.count), 1)); n.geometry.setDrawRange(0, 0); n.frustumCulled = false; g.add(n); });
+  netze[0].renderOrder = -2; // Flecken liegen unter den Schatten der Leute
 
   // Wände: Schmier in Kniehöhe und Spinnweben in den Ecken, je dreckiger, desto mehr
   let wand = null, weben = null, stueck = 0;

@@ -10,14 +10,16 @@ const zaehlen = (menge, ding) => { if (menge.has(ding)) return; menge.add(ding);
 export class WebGLRenderer {
   constructor() { this.domElement = document.createElement('canvas'); this.info = {}; }
   setAnimationLoop(f) { B.schleife = f; }
-  setPixelRatio() {} setSize() {} compile() {}
+  setPixelRatio(n) { B.punkte = n; }
+  setSize() {} compile() {}
   render(szene) { // wie im Browser: Was gezeichnet wird, liegt danach auf der Grafikkarte, bis es jemand freigibt
     szene.updateMatrixWorld();
-    Object.assign(B, { szene, aufrufe: 0, dreiecke: 0 });
+    Object.assign(B, { szene, aufrufe: 0, dreiecke: 0, gezeichnet: B.gezeichnet + 1 });
     szene.traverseVisible((o) => {
       if (!(o.isMesh || o.isSprite || o.isPoints)) return;
       if (o.geometry) zaehlen(B.formen, o.geometry);
-      for (const m of [o.material].flat()) for (const bild of [m.map, m.emissiveMap]) if (bild) zaehlen(B.bilder, bild);
+      if (o.isSkinnedMesh && !o.skeleton.boneTexture) o.skeleton.computeBoneTexture();
+      for (const m of [o.material].flat()) for (const bild of [m.map, m.emissiveMap, o.skeleton?.boneTexture]) if (bild) zaehlen(B.bilder, bild);
       B.aufrufe++;
       if (o.isMesh) B.dreiecke += Math.min(o.geometry.drawRange.count, o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3 * (o.count ?? 1);
     });
@@ -34,7 +36,7 @@ function element(name) {
   } else Object.defineProperty(e, 'innerHTML', { set(h) { kinder.length = 0; for (const _ of h.match(/<(b|span|p)>/g) ?? []) kinder.push(element()); } });
   return e;
 }
-export const B = globalThis.BUEHNE = { formen: new Set(), bilder: new Set(), schleife: null, szene: null, aufrufe: 0, dreiecke: 0 };
+export const B = globalThis.BUEHNE = { formen: new Set(), bilder: new Set(), schleife: null, szene: null, aufrufe: 0, dreiecke: 0, gezeichnet: 0, punkte: 0 }; // punkte: Bildpunkte je CSS-Pixel, gezeichnet: Bilder bisher
 export const bewegung = { matches: false }; // true = der Browser meldet „weniger Bewegung“
 let uhr = 1000;
 Object.assign(globalThis, { document: { createElement: element }, matchMedia: () => bewegung, ResizeObserver: class { observe() {} }, IntersectionObserver: class { constructor(f) { this.melden = f; } observe() { this.melden([{ isIntersecting: true }]); } }, devicePixelRatio: 1 });

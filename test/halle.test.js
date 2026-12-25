@@ -147,11 +147,25 @@ test('Speicher: Zimmerwechsel, Ausbau und Dreck lassen nichts liegen', () => {
   assert.ok(nachher[0] <= vorher[0] && nachher[1] <= vorher[1], `Formen ${vorher[0]} -> ${nachher[0]}, Bilder ${vorher[1]} -> ${nachher[1]}`);
 });
 
-test('Budget: das vollste Zimmer bleibt unter 800 Zeichenaufrufen und 500000 Dreiecken', () => {
-  for (const nr of [0, CRASH]) {
+test('Tempo: Ist die Grafikkarte zu langsam, wird gröber gezeichnet und danach wieder scharf. Schnelle Bildschirme bekommen höchstens 100 Bilder pro Sekunde.', () => {
+  const andere = B.schleife; // eine frische Halle: Die gemeinsame läuft hier immer mit 30 Bildern und hat längst gemerkt, dass gröber nichts bringt
+  halleBauen(behaelter).zeichnen(haus());
+  const bilder = (n, ms) => { for (let i = 0; i < n; i++) { const dt = (typeof ms === 'function' ? ms() : ms) / 1000; laufen(dt, { dt }); } }, inEinerSekunde = (hertz) => { const vorher = B.gezeichnet; laufen(1, { dt: 1 / hertz }); return B.gezeichnet - vorher; };
+  bilder(400, 16.7);
+  assert.equal(B.punkte, 1);
+  bilder(600, () => 45 * B.punkte ** 2);
+  assert.ok(B.punkte >= 0.7 && B.punkte < 0.8, `${B.punkte} Punkte`);
+  bilder(6000, 16.7);
+  assert.equal(B.punkte, 1);
+  assert.deepEqual([30, 60, 90, 100, 120, 144, 240].map(inEinerSekunde), [30, 60, 90, 100, 60, 72, 80]);
+  B.schleife = andere;
+});
+
+test('Budget: Jedes Zimmer bleibt voll ausgebaut und gut besucht unter 300 Zeichenaufrufen und 300000 Dreiecken', () => {
+  for (const nr of ZIMMER.keys()) {
     const s = haus((x) => { const z = x.zimmer[nr]; x.aktuell = nr; Object.assign(z, { groesse: ZIMMER[nr].plaetze.length - 1, einheiten: ZIMMER[nr].plaetze.at(-1), dreck: 3 }); Object.assign(z.stufen, { einsatz: 250, werbung: 15, getraenke: 8, personal: 12 }); });
     let saat = 5, aufrufe = 0, dreiecke = 0;
-    spielen(s, 25, { rng: () => (saat = (saat * 16807) % 2147483647) / 2147483647, je: () => { aufrufe = Math.max(aufrufe, B.aufrufe); dreiecke = Math.max(dreiecke, B.dreiecke); } });
-    assert.ok(aufrufe < 800 && dreiecke < 500_000, `${ZIMMER[nr].id}: ${aufrufe} Aufrufe, ${Math.round(dreiecke)} Dreiecke`);
+    spielen(s, 20, { rng: () => (saat = (saat * 16807) % 2147483647) / 2147483647, je: () => { aufrufe = Math.max(aufrufe, B.aufrufe); dreiecke = Math.max(dreiecke, B.dreiecke); } });
+    assert.ok(aufrufe < 300 && dreiecke < 300_000, `${ZIMMER[nr].id}: ${aufrufe} Aufrufe, ${Math.round(dreiecke)} Dreiecke`);
   }
 });

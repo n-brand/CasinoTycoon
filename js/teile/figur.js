@@ -1,9 +1,9 @@
 // Menschen für die Halle. Aufbau und Gelenke stammen aus Batverse (js/spieler/figur.js), Körper, Gesichter und Kleidung sind für dieses Spiel neu gebaut.
 // Füsse bei y 0, Blick nach -z, 1.78 m gross. Wer was trägt, steht in leute.js, wie sie sich bewegen, in haltung.js, die Köpfe in kopf.js.
 import * as THREE from 'three';
-import { zusammenfassen } from './helfer.js';
+import { mergeGeometries } from '../../lib/BufferGeometryUtils.js';
 import { MASSE, GELENKE } from './haltung.js';
-import { kopfBauen } from './kopf.js';
+import { kopfBauen, WEISS } from './kopf.js';
 import { mische, stufe, ton, flaeche, huelle, schnitt, weiter, abschnitt, streifen, teil, kugel, kasten, rohr, diamant, gelenk } from './form.js';
 
 export { GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER, FIG_PERSONAL } from './leute.js';
@@ -136,12 +136,11 @@ function rockBauen(rock, form, art, farbe, naht) {
 
 // Zwei Formen zum Überblenden: Saum vorne weiter und Saum hinten weiter, am Bund bewegt sich nichts. Wie stark, sagt haltung.js (gelenke.rock.stoff, 0 = hängt gerade, 1 = doppelt so weit).
 const BUND = -0.05;
-function nachgiebig(netz, saum) {
-  const p = netz.geometry.attributes.position, formen = [new Float32Array(p.count * 3), new Float32Array(p.count * 3)];
-  for (let i = 0; i < p.count; i++) { const z = p.getZ(i); formen[z < 0 ? 0 : 1][i * 3 + 2] = z * Math.min(1, Math.max(0, (BUND - p.getY(i)) / (BUND - saum))); }
-  netz.geometry.morphAttributes.position = formen.map((a) => new THREE.BufferAttribute(a, 3));
-  netz.geometry.morphTargetsRelative = true;
-  netz.updateMorphTargets();
+function nachgiebig(geo, rock, saum) { // rock: Nummer seines Gelenks, alles andere bleibt, wie es ist
+  const { position: p, skinIndex } = geo.attributes, formen = [new Float32Array(p.count * 3), new Float32Array(p.count * 3)];
+  for (let i = 0; i < p.count; i++) if (skinIndex.getX(i) === rock) { const z = p.getZ(i); formen[z < 0 ? 0 : 1][i * 3 + 2] = z * Math.min(1, Math.max(0, (BUND + HUEFTE - p.getY(i)) / (BUND - saum))); }
+  geo.morphAttributes.position = formen.map((a) => new THREE.BufferAttribute(a, 3));
+  geo.morphTargetsRelative = true;
 }
 
 // ---- Was man dazu trägt ----
@@ -294,38 +293,82 @@ export function buildFigur(wunsch = {}) {
   return g;
 }
 
-// Fertige Figur: Was zu einem Gelenk gehört, ist zu einem Netz zusammengefasst, höchstens 12 Netze je Mensch.
+// Fertige Figur: ein einziges Netz, also ein Zeichenaufruf je Mensch. Die Gelenke sind leere Gruppen, jede Ecke hängt starr an genau einem davon, und die Grafikkarte stellt sie danach.
+// Gesicht und Kleidung teilen sich ein Bild: Einfarbiges zeigt auf dessen weisse Stelle (WEISS) und hat seine Farbe in den Ecken.
 // userData.mensch: daran erkennt gehen.js, wer im Raum steht. userData.merkmale: für haltung.js.
-const ALLE_GELENKE = ['huefte', ...GELENKE, 'rock'];
+const ALLE_GELENKE = ['huefte', ...GELENKE, 'rock'], KOERPER = 'koerper';
+function einGelenkJeEcke(shader) { // Three.js mischt sonst vier Gelenke je Ecke, das wäre viermal so viel Arbeit. bindMatrix fehlt, weil sie hier nichts verändert.
+  shader.vertexShader = shader.vertexShader.replace('#include <skinbase_vertex>', 'mat4 gelenk = bindMatrixInverse * getBoneMatrix( skinIndex.x );')
+    .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( gelenk ) * objectNormal;').replace('#include <skinning_vertex>', 'transformed = ( gelenk * vec4( transformed, 1.0 ) ).xyz;');
+}
+// Ein Einzelteil in den Massen der ganzen Figur, mit Farbe und Gelenk in jeder Ecke
+function zuschneiden({ geometry: { index, attributes }, material: { color, map }, matrixWorld }, gelenk) {
+  const n = attributes.position.count, geo = new THREE.BufferGeometry(), ueberall = (Art, werte) => new THREE.BufferAttribute(new Art(n * werte.length).map((_, i) => werte[i % werte.length]), werte.length);
+  geo.setAttribute('position', attributes.position);
+  geo.setAttribute('normal', attributes.normal);
+  geo.applyMatrix4(matrixWorld);
+  geo.setAttribute('color', ueberall(Float32Array, color.toArray()));
+  geo.setAttribute('uv', map ? attributes.uv : ueberall(Float32Array, WEISS));
+  geo.setAttribute('skinIndex', ueberall(Uint8Array, [gelenk, 0, 0, 0]));
+  geo.setAttribute('skinWeight', ueberall(Uint8Array, [1, 0, 0, 0]));
+  return geo.setIndex(index ?? Array.from({ length: n }, (_, i) => i));
+}
 export function figurVorlage(o) {
-  const f = buildFigur(o), g = new THREE.Group(), alte = gelenkeVon(f), neu = new Map();
+  const f = buildFigur(o), g = new THREE.Group(), alte = gelenkeVon(f), neu = new Map(), teile = [];
   for (const name of ALLE_GELENKE) { // erst die Hüfte, dann was daran hängt
     const alt = alte[name];
     if (!alt) continue;
-    const teil = zusammenfassen(alt, { ausser: Object.values(alte).filter((j) => j && j !== alt) });
-    teil.name = name;
-    teil.position.copy(alt.position);
-    teil.rotation.copy(alt.rotation);
-    teil.scale.copy(alt.scale);
-    if (name === 'rock') nachgiebig(teil.children[0], f.userData.rock.saum);
-    neu.set(alt, teil);
-    (neu.get(alt.parent) ?? g).add(teil);
+    const j = gelenk(neu.get(alt.parent) ?? g, name, ...alt.position);
+    j.rotation.copy(alt.rotation);
+    j.scale.copy(alt.scale);
+    neu.set(alt, j);
   }
+  const gelenke = [...neu.values()], amGelenk = (m) => (neu.has(m) ? gelenke.indexOf(neu.get(m)) : amGelenk(m.parent));
   g.scale.copy(f.scale);
+  f.scale.setScalar(1);
+  f.updateMatrixWorld(true);
+  f.traverse((m) => { if (m.isMesh) teile.push(m); });
+  const geo = mergeGeometries(teile.map((m) => zuschneiden(m, amGelenk(m)))), stoff = new THREE.MeshStandardMaterial({ map: teile.find((m) => m.material.map).material.map, vertexColors: true, roughness: 0.75 });
+  stoff.onBeforeCompile = einGelenkJeEcke;
+  if (alte.rock) nachgiebig(geo, gelenke.indexOf(neu.get(alte.rock)), f.userData.rock.saum);
+  const netz = new THREE.SkinnedMesh(geo, stoff);
+  netz.name = KOERPER;
+  netz.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.6); // reicht für jede Haltung, sonst rechnet Three.js jede Ecke einzeln nach
+  gelenke[0].updateMatrixWorld(true); // Grundstellung, noch ohne Körpergrösse
+  netz.bind(new THREE.Skeleton(gelenke), new THREE.Matrix4());
+  g.add(netz);
   g.userData = { mensch: true, merkmale: f.userData };
-  const schatten = new THREE.Mesh(new THREE.CircleGeometry(0.34, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false }));
-  schatten.position.y = 0.015;
-  g.add(schatten);
   return g;
 }
-// Jede Figur wird nur einmal gebaut, danach kopiert: gleiche Netze, nur eigene Gelenke
+// Jede Figur wird nur einmal gebaut, danach kopiert: gleiches Netz, nur eigene Gelenke. Deren Bild auf der Grafikkarte wird frei, wenn die Figur aus dem Raum geht.
 const vorlagen = new Map();
 export function figurHolen(o) {
   if (!vorlagen.has(o)) vorlagen.set(o, figurVorlage(o));
-  return vorlagen.get(o).clone();
+  const g = vorlagen.get(o).clone(), netz = g.getObjectByName(KOERPER), { bones, boneInverses } = netz.skeleton;
+  netz.bind(new THREE.Skeleton(bones.map((j) => g.getObjectByName(j.name)), boneInverses), netz.bindMatrix);
+  g.addEventListener('removed', () => netz.skeleton.dispose());
+  return g;
 }
 export function gelenkeVon(g) {
   const gelenke = Object.fromEntries(ALLE_GELENKE.map((n) => [n, g.getObjectByName(n)]));
-  if (gelenke.rock) gelenke.rock.stoff = gelenke.rock.children[0].morphTargetInfluences;
+  if (gelenke.rock) gelenke.rock.stoff = g.getObjectByName(KOERPER)?.morphTargetInfluences ?? [0, 0];
   return gelenke;
+}
+
+// Die Schatten aller Leute in einem einzigen Zeichenaufruf: eine Scheibe unter jeder Figur, die man sieht
+export function schattenBauen(plaetze = 48) {
+  const netz = new THREE.InstancedMesh(new THREE.CircleGeometry(0.34, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.35, depthWrite: false }), plaetze), ort = new THREE.Vector3(), lage = new THREE.Matrix4();
+  const zuSehen = (o) => o.visible && (!o.parent || zuSehen(o.parent));
+  netz.frustumCulled = false; // liegt überall im Raum
+  netz.renderOrder = -1; // vor allem anderen Durchsichtigen, sonst lägen Schatten auf dem Glas der Türen
+  return {
+    netz,
+    stellen(figuren) {
+      const da = figuren.filter(zuSehen);
+      if (da.length > netz.instanceMatrix.count) { netz.dispose(); netz.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(da.length * 32), 16); }
+      da.forEach((g, i) => { g.getWorldPosition(ort); netz.setMatrixAt(i, lage.makeScale(g.scale.x, 1, g.scale.z).setPosition(ort.x, ort.y + 0.015, ort.z)); });
+      netz.count = da.length;
+      netz.instanceMatrix.needsUpdate = true;
+    },
+  };
 }
