@@ -14,6 +14,7 @@ import { zufall, durchspielen } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
 const laufen = (s, sekunden, rng) => { for (let i = 0; i < sekunden * 10; i++) sp.schritt(s, 0.1, rng); };
+const putzen = (s) => { for (const z of s.zimmer) Object.assign(z, { dreck: 0, putzkraft: true }); }; // überall sauber, für Tests, in denen es nicht um Dreck geht (siehe dreck.test.js)
 
 test('Auszahlungsquote ist genau 1 - Hausvorteil', () => {
   for (const h of [0.02, 0.08, 0.15, 0.25]) nah(auszahlungsquote(h), 1 - h, 1e-12, `Quote bei ${h}`);
@@ -252,6 +253,7 @@ test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => 
   const bar = sp.nummer('bar'), wc = sp.nummer('toiletten'), s = sp.neuerSpielstand();
   s.kasse = 1e12;
   while (s.zimmer.length <= bar) sp.zimmerKaufen(s);
+  putzen(s);
   s.zimmer[wc].einheiten = 0;
   assert.equal(sp.zufriedenheit(s), 0);
   const vorher = [sp.einsatz(s, 0), sp.erwarteteEinnahmen(s, bar)];

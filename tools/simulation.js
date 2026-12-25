@@ -76,6 +76,7 @@ export function durchspielen(name, stunden = 4) {
   const s = sp.neuerSpielstand(), marken = {}, { alle, waehlen } = spielweisen[name];
   let ziel = null, kaeufe = 0, laengstePause = 0, letzter = 0;
   while (s.zeit < stunden * 3600) {
+    if (s.zeit % alle === 0) s.zimmer.forEach((z, i) => { if (!z.putzkraft && sp.dreckstufe(s, i) && sp.bringtPutzkraft(s, i) > 0) sp.putzkraftSetzen(s, i, true); });
     if (s.zeit % 5 === 0 || !ziel) { if (name === 'geplant' && !sp.rivaleAktiv(s)) s.zimmer.forEach((_, i) => besterVorteil(s, i)); ziel = waehlen(s); }
     if (sp.rivaleAktiv(s)) {
       if (name === 'geplant' || sp.kundenbewegung(s) <= 0) s.zimmer.forEach((z, i) => sp.setzeHausvorteil(s, i, 0.02));
@@ -84,6 +85,7 @@ export function durchspielen(name, stunden = 4) {
       if (s.rivale.anteil >= 100) { s.rivale.besiegt = true; marken.sieg = s.zeit; s.zimmer.forEach((z, i) => sp.setzeHausvorteil(s, i, 0.08)); }
     }
     const e = sp.erwarteteEinnahmen(s);
+    sp.putzen(s, 1);
     s.kasse += e;
     s.statistik.verdient += e;
     s.zeit += 1;

@@ -1,6 +1,6 @@
 // Spielstand in localStorage. Ein unlesbarer oder fremder Stand führt zu einem neuen Spiel, nie zu einem Absturz.
 import { neuerSpielstand, neuesZimmer, VERSION, STUFEN, setzeHausvorteil, offeneRundeErstatten } from './spiel.js';
-import { ZIMMER, START_ZIMMER, AUSBAU, RATEN } from './balance.js';
+import { ZIMMER, START_ZIMMER, AUSBAU, RATEN, DRECK } from './balance.js';
 
 const SCHLUESSEL = 'casinotycoon3d-spielstand'; // Name aus der Zeit mit zwei Versionen, bleibt wegen vorhandener Spielstände
 const SCHLUESSEL_2D = 'casinotycoon-spielstand'; // alte 2D-Version, wird nur gelesen
@@ -54,6 +54,7 @@ export function lesen(text) {
       for (const id of STUFEN) z.stufen[id] = id in ZIMMER[i].stufen ? ganz(z.stufen[id], AUSBAU[id].max) : 0;
       z.einheiten = Math.max(1, ganz(z.einheiten, plaetze.at(-1)));
       z.groesse = Math.max(ganz(z.groesse, plaetze.length - 1), plaetze.findIndex((p) => p >= z.einheiten));
+      z.dreck = Math.min(DRECK.hoechstens, z.dreck);
       return z;
     });
     stand.leute.folgt = 0; // Gäste werden nicht gespeichert, nach dem Laden kommen neue

@@ -1,7 +1,7 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA,
+  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA, DRECK, PUTZLOHN,
 } from './balance.js';
 import { SPIELE } from './spiele.js';
 import { ERFOLGE } from './erfolge.js';
@@ -16,6 +16,8 @@ export const neuesZimmer = (einheiten = 1) => ({
   groesse: 0,
   stufen: Object.fromEntries(STUFEN.map((id) => [id, 0])),
   hausvorteil: START.hausvorteil,
+  dreck: 0, // Spieltage ohne Putzkraft, siehe DRECK
+  putzkraft: false, // eingestellt?
   gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz, vip, person }, beim Diamant-VIP auch dia und gebracht
   naechsterGast: 1,
   einnahmen: [], // letzte 60 Sekunden, für die Anzeige pro Minute
@@ -31,7 +33,7 @@ export function neuerSpielstand() {
     version: VERSION,
     zeit: 0, // gespielte Sekunden
     kasse: START.kasse,
-    zimmer: Array.from({ length: START_ZIMMER }, (_, i) => neuesZimmer(i ? 1 : START.einheiten)), // nur freigeschaltete, Reihenfolge wie ZIMMER
+    zimmer: Array.from({ length: START_ZIMMER }, (_, i) => ({ ...neuesZimmer(i ? 1 : START.einheiten), dreck: DRECK.hoechstens })), // nur freigeschaltete, Reihenfolge wie ZIMMER. Geerbt und lange nicht geputzt
     aktuell: 0, // angezeigtes Zimmer
     raten: 0,
     rivale: { anteil: RIVALE.startAnteil, zeit: 0, besiegt: false },
@@ -67,7 +69,31 @@ export const nummer = (id) => ZIMMER.findIndex((z) => z.id === id);
 export const istSpiel = (i) => ZIMMER[i].art === 'spiel';
 export const selbstMoeglich = (i) => istSpiel(i) && ZIMMER[i].selbst !== false;
 
-// ---- Wirkungen fürs ganze Haus: Toiletten, Eingang, Parkplatz. Jeder Ausbau zählt einfach dazu. ----
+// ---- Dreck und Putzkraft ----
+export const dreckstufe = (s, i) => Math.min(DRECK.namen.length - 1, Math.floor(s.zimmer[i].dreck)); // 0 sauber, 1 dreckig, 2 sehr dreckig
+const trotzDreck = (s, i, was) => 1 - DRECK[was] * dreckstufe(s, i); // was: 'gaeste' oder 'bleiben'
+// Lohn pro Minute, wächst nur mit der Grösse. Der Eingang hat keine Zimmergrössen, er wächst mit seinen Einheiten.
+export const putzlohn = (s, i) => ZIMMER[i].lohn * PUTZLOHN.jeGroesse ** (ZIMMER[i].plaetze.length > 1 ? s.zimmer[i].groesse : s.zimmer[i].einheiten - 1);
+export const loehne = (s) => s.zimmer.reduce((summe, z, i) => summe + (z.putzkraft ? putzlohn(s, i) / 60 : 0), 0); // im ganzen Haus je Sekunde
+export function putzkraftSetzen(s, i, ja) { s.zimmer[i].putzkraft = ja; }
+// So viel mehr bringt ein sauberes statt ein sehr dreckiges Zimmer dem ganzen Haus je Sekunde, der Lohn ist abgezogen
+export const bringtPutzkraft = (s, i) => {
+  const mit = (dreck) => erwarteteEinnahmen({ ...s, zimmer: s.zimmer.map((z, k) => (k === i ? { ...z, dreck } : z)) });
+  return mit(0) - mit(DRECK.hoechstens) - putzlohn(s, i) / 60;
+};
+// Eine Weile vergeht: Wer eine Putzkraft hat, zahlt sie und wird sauberer, alle anderen werden dreckiger. Mehr als in der Kasse ist, kostet es nie.
+export function putzen(s, dt, ereignisse = []) {
+  s.zimmer.forEach((z, i) => {
+    const vorher = dreckstufe(s, i);
+    if (z.putzkraft) {
+      ausgeben(s, Math.min(Math.max(0, s.kasse), putzlohn(s, i) / 60 * dt));
+      z.dreck = Math.max(0, z.dreck - dt / DRECK.sauberIn);
+    } else z.dreck = Math.min(DRECK.hoechstens, z.dreck + dt / TAG.sekunden);
+    if (dreckstufe(s, i) > vorher) ereignisse.push({ art: 'dreck', zimmer: i, stufe: vorher + 1 });
+  });
+}
+
+// ---- Wirkungen fürs ganze Haus: Toiletten, Eingang, Parkplatz. Jeder Ausbau zählt einfach dazu, Dreck mindert alles zusammen. ----
 const WC = nummer('toiletten'), EINGANG = nummer('eingang'), PARK = nummer('parkplatz');
 const HAUSWIRKUNG = { [WC]: ZUFRIEDENHEIT, [EINGANG]: VIP, [PARK]: PARKPLATZ };
 // Was eine einzelne Sache beiträgt, id = 'einheit' oder eine Stufe, n = Anzahl
@@ -77,7 +103,7 @@ export function beitrag(i, id, n) {
 }
 const summe = (s, i) => {
   const z = s.zimmer[i];
-  return z ? beitrag(i, 'einheit', z.einheiten) + STUFEN.reduce((plus, id) => plus + beitrag(i, id, z.stufen[id]), 0) : 0;
+  return z ? trotzDreck(s, i, 'gaeste') * (beitrag(i, 'einheit', z.einheiten) + STUFEN.reduce((plus, id) => plus + beitrag(i, id, z.stufen[id]), 0)) : 0;
 };
 // Was gerade laufende Aktionen zu "gaeste", "einsatz" oder "zufriedenheit" dazugeben
 const ausAktionen = (s, was) => AKTIONEN.reduce((plus, a) => plus + (s.aktionen[a.id] > 0 ? a[was] ?? 0 : 0), 0);
@@ -103,9 +129,9 @@ export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : 
 const grundrunden = (i, h) => ({
   spiel: HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit), verkauf: ZIMMER[i].runden, service: 0,
 })[ZIMMER[i].art];
-export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, grundrunden(i, h) * mehr('getraenke', s.zimmer[i].stufen.getraenke));
+export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, grundrunden(i, h) * mehr('getraenke', s.zimmer[i].stufen.getraenke) * trotzDreck(s, i, 'bleiben'));
 // Durch den Eingang und zur Toilette geht jeder Gast im Haus ab und zu, sonst zählen Werbung und Parkplatz.
-export const gaesteProSekunde = (s, i) => (ZIMMER[i].art === 'service'
+export const gaesteProSekunde = (s, i) => trotzDreck(s, i, 'gaeste') * (ZIMMER[i].art === 'service'
   ? plaetzeImHaus(s) / HAUSWIRKUNG[i].sekundenBisBesuch
   : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + ausAktionen(s, 'gaeste')) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
 
@@ -454,6 +480,7 @@ export function schritt(s, dt, rng = Math.random) {
   s.stimmung = Math.max(0, s.stimmung - dt / STIMMUNG.abbauSekunden);
   s.freispiele = Math.max(0, s.freispiele - dt);
   for (const id in s.aktionen) s.aktionen[id] = Math.max(0, s.aktionen[id] - dt);
+  putzen(s, dt, ereignisse);
   diaSchritt(s, dt, ereignisse);
   for (let i = 0; i < s.zimmer.length; i++) zimmerSchritt(s, i, dt, rng, ereignisse);
   heimgehen(s, ereignisse);
@@ -472,7 +499,7 @@ export function schritt(s, dt, rng = Math.random) {
 
 export function offlineGutschreiben(s, sekunden) {
   if (!(sekunden >= OFFLINE.abSekunden)) return 0;
-  const betrag = Math.floor(erwarteteEinnahmen({ ...s, stimmung: 0, aktionen: keineAktionen() }) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
+  const betrag = Math.floor(Math.max(0, erwarteteEinnahmen({ ...s, stimmung: 0, aktionen: keineAktionen() }) - loehne(s)) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
   s.kasse += betrag;
   s.statistik.verdient += betrag;
   s.statistik.offline += betrag;

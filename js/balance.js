@@ -20,28 +20,29 @@ export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 // aus: true = das Zimmer gibt es vorerst nicht, samt seiner Wirkung. Zum Einschalten Zeile löschen und Preise neu einpassen.
 // plaetze: so viele davon passen je Zimmergrösse hinein, bei nur einer Zahl lässt sich das Zimmer nicht vergrössern. stufen: welche Verbesserungen es gibt und wie sie heissen.
 // kauf: so heisst der Kauf, wenn nichts dazugestellt wird. Den Eingang gibt es nur einmal, einheiten ist seine Grösse.
+// lohn: Eine Putzkraft kostet so viele Dollar pro Minute, solange das Zimmer klein ist (siehe PUTZLOHN).
 const SPIELSTUFEN = { einsatz: 'Höhere Einsätze', werbung: 'Werbung', getraenke: 'Gratis-Getränke', personal: 'Personal' };
 const ALLE_ZIMMER = [
   { id: 'automaten', name: 'Spielautomaten', art: 'spiel', spiel: 'automat', einheit: 'Automat', mehrzahl: 'Automaten', artikel: 'einen',
-    preis: 0, einsatz: 10, dauer: 2, sitze: 1, plaetze: [4, 6, 8, 10, 12, 14], stufen: SPIELSTUFEN },
+    preis: 0, lohn: 2, einsatz: 10, dauer: 2, sitze: 1, plaetze: [4, 6, 8, 10, 12, 14], stufen: SPIELSTUFEN },
   // Von Anfang an offen, damit das Haus belebt wirkt. Bringt am Anfang nur wenig. wert: Der Ausbau kostet mehr, als die Bar anfangs hergibt, sonst lenkt er vom nächsten Ziel ab.
   { id: 'bar', name: 'Bar', art: 'verkauf', spiel: 'bar', einheit: 'Theke', mehrzahl: 'Theken', artikel: 'eine', trinkgeld: true,
-    preis: 0, wert: 4, einsatz: 1, dauer: 6, runden: 2, angebot: ['Bier', 'Wein', 'Cola', 'Kaffee', 'Cocktail', 'Wasser'], sitze: 4, plaetze: [2, 4, 6], stufen: { einsatz: 'Bessere Getränke', werbung: 'Werbung', getraenke: 'Snacks', personal: 'Barkeeper' } },
+    preis: 0, lohn: 1, wert: 4, einsatz: 1, dauer: 6, runden: 2, angebot: ['Bier', 'Wein', 'Cola', 'Kaffee', 'Cocktail', 'Wasser'], sitze: 4, plaetze: [2, 4, 6], stufen: { einsatz: 'Bessere Getränke', werbung: 'Werbung', getraenke: 'Snacks', personal: 'Barkeeper' } },
   { id: 'eingang', name: 'Eingang', art: 'service', spiel: 'eingang', einheit: 'Eingang', mehrzahl: 'Eingänge', artikel: 'einen', kauf: 'Eingang vergrössern',
-    preis: 0, wert: 60, dauer: 3, sitze: 1, plaetze: [6], stufen: { getraenke: 'VIP-Betreuung', personal: 'Security' } },
+    preis: 0, lohn: 1, wert: 60, dauer: 3, sitze: 1, plaetze: [6], stufen: { getraenke: 'VIP-Betreuung', personal: 'Security' } },
   { id: 'toiletten', name: 'Toiletten', art: 'service', spiel: 'wc', einheit: 'Kabine', mehrzahl: 'Kabinen', artikel: 'eine',
-    preis: 0, wert: 100, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Reinigung' } },
+    preis: 0, lohn: 1, wert: 100, dauer: 7, sitze: 1, plaetze: [3, 5, 8, 10], stufen: { getraenke: 'Ausstattung', personal: 'Service' } },
   { id: 'blackjack', name: 'Blackjack', art: 'spiel', spiel: 'blackjack', selbst: false, einheit: 'Blackjack-Tisch', mehrzahl: 'Blackjack-Tische', artikel: 'einen',
-    preis: 1000, einsatz: 40, dauer: 5, sitze: 3, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
+    preis: 1000, lohn: 8, einsatz: 40, dauer: 5, sitze: 3, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
   { id: 'roulette', name: 'Roulette', art: 'spiel', spiel: 'roulette', einheit: 'Roulette-Tisch', mehrzahl: 'Roulette-Tische', artikel: 'einen',
-    preis: 12e3, einsatz: 600, dauer: 4, sitze: 4, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
+    preis: 12e3, lohn: 150, einsatz: 600, dauer: 4, sitze: 4, plaetze: [2, 4, 6, 8], stufen: SPIELSTUFEN },
   { id: 'crash', name: 'Crash', art: 'spiel', spiel: 'crash', einheit: 'Crash-Automat', mehrzahl: 'Crash-Automaten', artikel: 'einen',
-    preis: 150e6, einsatz: 5e6, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
+    preis: 150e6, lohn: 300e3, einsatz: 5e6, dauer: 4, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
   { id: 'parkplatz', aus: true, name: 'Parkplatz', art: 'verkauf', spiel: 'parkplatz', einheit: 'Parkreihe', mehrzahl: 'Parkreihen', artikel: 'eine',
-    preis: 5e9, einsatz: 250e6, dauer: 20, runden: 1, sitze: 3, plaetze: [2, 4, 6], angebot: ['Kleinwagen', 'Limousine', 'Geländewagen', 'Taxi'],
+    preis: 5e9, lohn: 15e6, einsatz: 250e6, dauer: 20, runden: 1, sitze: 3, plaetze: [2, 4, 6], angebot: ['Kleinwagen', 'Limousine', 'Geländewagen', 'Taxi'],
     stufen: { einsatz: 'Parkgebühr', werbung: 'Wegweiser', personal: 'Schranke' } },
   { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', selbst: false, einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
-    preis: 200e12, einsatz: 150e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
+    preis: 200e12, lohn: 30e9, einsatz: 150e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
 ];
 export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus);
 export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele sind am Anfang offen
@@ -105,6 +106,12 @@ export const GENERATIONEN = {
 };
 // Nach der letzten Generation geht es weiter: kleine Diamanten, die um den grossen kreisen.
 export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };
+
+// Dreck, gezählt in Spieltagen ohne Putzkraft: ab 1 ist ein Zimmer dreckig, ab 2 sehr dreckig, mehr als hoechstens wird es nie. Was am Anfang offen ist, beginnt ganz oben.
+// Je Stufe kommen um gaeste weniger Leute (Eingang und Toiletten nützen dem Haus so viel weniger), und sie bleiben um bleiben kürzer. sauberIn: So viele Sekunden putzt jemand am Dreck eines Tages.
+export const DRECK = { namen: ['Sauber', 'Dreckig', 'Sehr dreckig'], hoechstens: 3, gaeste: 0.15, bleiben: 0.1, sauberIn: 40 };
+// Der Lohn einer Putzkraft ist fest (lohn bei jedem Zimmer) und mit jeder Zimmergrösse so viel mal höher.
+export const PUTZLOHN = { jeGroesse: 5 };
 
 // Selbst spielen hebt die Stimmung im ganzen Haus. Bei bester Stimmung setzen alle Gäste mehr.
 export const STIMMUNG = { proRunde: 0.05, abbauSekunden: 1200, mehrEinsatz: 0.5 };
