@@ -81,7 +81,7 @@ export const HAUSVORTEIL = {
   empfindlichkeit: 0.08,
 };
 
-// Ein Tag im Spiel dauert so viele gespielte Sekunden. Die Uhr zeigt nur an und schliesst um Mitternacht den Tag für „Gestern“ ab, sonst bewirkt sie nichts.
+// Ein Tag im Spiel dauert so viele gespielte Sekunden. Die Uhr zeigt nur an, sonst bewirkt sie nichts.
 export const TAG = { sekunden: 600 };
 
 // weg: So viele Sekunden braucht jemand mindestens von einem Zimmer zum nächsten. reserve: für so viele Sekunden bleiben Leute im Haus unterwegs, erst wer darüber hinaus da ist, geht heim.

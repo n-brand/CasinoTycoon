@@ -1,7 +1,7 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Räume, Büro oder Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, TAG, EIGENER_EINSATZ, DRECK } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
@@ -195,7 +195,6 @@ export function aufbauen(aktionen, raumBauen) {
   $('erfolgeKnopf').innerHTML = linie('pokal');
   $('uhrBild').innerHTML = linie('uhr');
   $('spielenKnopf').insertAdjacentHTML('afterbegin', `<span class="linie">${linie('wuerfel')}</span>`);
-  $('gesternKnopf').insertAdjacentHTML('beforeend', linie('pfeil'));
   bildSetzen($('bueroBild'), 'buero');
   bildSetzen($('geldBild'), 'geld');
   bildSetzen($('gaesteBild'), 'gaeste');
@@ -233,7 +232,6 @@ export function aufbauen(aktionen, raumBauen) {
 
   $('zielKlappe').insertAdjacentHTML('beforeend', linie('pfeil'));
   klappeBauen('ziel', $('zielKlappe'), $('zielMehr'), false);
-  klappeBauen('gestern', $('gesternKnopf'), $('gesternInhalt'), innerWidth > 820);
 
   ZIMMER.forEach((_, i) => {
     const waehlen = () => { aktionen.zimmer(i); return i < stand.zimmer.length; };
@@ -380,31 +378,6 @@ function zielZeichnen(s) {
     setzen($('zielName'), `Verdiene insgesamt ${geld(z.betrag)}`);
     setzen($('zielInfo'), `Bisher: ${geld(s.statistik.verdient)}. Du kannst endlos weiter ausbauen.`);
   }
-}
-
-// Der letzte ganze Spieltag, verglichen mit dem Tag davor
-let gesternGezeigt = '';
-function gesternZeichnen(s) {
-  const g = s.tag.gestern, tag = sp.spieltag(s), fuer = `${g.nummer}/${tag}`;
-  if (gesternGezeigt === fuer) return;
-  gesternGezeigt = fuer;
-  setzen($('gesternTitel'), g.nummer ? `Gestern, Tag ${g.nummer}` : 'Gestern');
-  $('gesternLeer').hidden = g.nummer > 0;
-  $('gesternZahlen').hidden = $('gesternAnteile').hidden = !g.nummer;
-  $('gesternVergleich').hidden = !(g.vorher > 0);
-  if (!g.nummer) {
-    const ganz = s.tag.ab <= (tag - 1) * TAG.sekunden + 1;
-    return setzen($('gesternLeer'), `Um Mitternacht steht hier, wie Tag ${ganz ? tag : tag + 1} gelaufen ist.`);
-  }
-  const zimmer = s.zimmer.map((z, i) => ({ name: ZIMMER[i].name, geld: z.gestern })).filter((z) => z.geld > 0).sort((a, b) => b.geld - a.geld);
-  $('gesternZahlen').innerHTML = [['Einnahmen', geld(g.einnahmen)], ['Gäste', zahl(g.gaeste)], ['Ausgegeben', geld(g.ausgegeben)], ...(zimmer.length ? [['Bestes Zimmer', zimmer[0].name]] : [])]
-    .map(([k, w]) => `<div><dt>${k}</dt><dd>${w}</dd></div>`).join('');
-  if (g.vorher > 0) {
-    const mehr = g.einnahmen / g.vorher - 1;
-    $('gesternVergleich').className = mehr >= 0 ? 'plus' : 'minus';
-    setzen($('gesternVergleich'), `${mehr >= 0 ? '+' : ''}${zahl(mehr * 100)} % Einnahmen gegenüber Tag ${g.nummer - 1}`);
-  }
-  $('gesternAnteile').innerHTML = zimmer.slice(0, 5).map((z) => `<span>${z.name}</span><i style="width:${Math.max(2, (z.geld / g.einnahmen) * 100).toFixed(1)}%"></i><span>${zahl((z.geld / g.einnahmen) * 100)} %</span>`).join('');
 }
 
 function leisteZeichnen(s) {
@@ -754,7 +727,6 @@ export function zeichnen(s) {
   kopfZeichnen(s);
   zielZeichnen(s);
   schmutzZeichnen(s);
-  gesternZeichnen(s);
   leisteZeichnen(s);
   raum.zeichnen(s, verdunkelt());
   folgenZeichnen(s); // nach dem Raum, denn es kommt darauf an, wer zu sehen ist

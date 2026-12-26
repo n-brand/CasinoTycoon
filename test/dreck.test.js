@@ -112,7 +112,6 @@ test('Lohn: fester Betrag pro Minute, bei jeder Vergrösserung mehr, und die Kas
   sp.putzkraftSetzen(t, 0, true);
   warten(t, 60);
   nah(t.kasse, 100 - jeMinute, 0.01, 'nach einer Minute');
-  nah(t.tag.ausgegeben, jeMinute, 0.01, 'zählt zu den Ausgaben des Tages');
   nah(sp.loehne(t) * 60, jeMinute, 1e-9, 'Löhne im ganzen Haus');
   t.kasse = 0.01;
   warten(t, 120);

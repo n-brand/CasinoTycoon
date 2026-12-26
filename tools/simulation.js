@@ -16,7 +16,7 @@ export function zufall(seed) { // mulberry32
   };
 }
 
-const kopie = (s) => ({ ...s, rivale: { ...s.rivale }, tag: { ...s.tag }, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) });
+const kopie = (s) => ({ ...s, rivale: { ...s.rivale }, zimmer: s.zimmer.map((z) => ({ ...z, stufen: { ...z.stufen } })) });
 function besterVorteil(s, i, bewerten = (x) => sp.erwarteteEinnahmen(x, i)) {
   if (!sp.istSpiel(i)) return;
   let best = s.zimmer[i].hausvorteil, wert = -Infinity;

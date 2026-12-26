@@ -68,14 +68,6 @@ button:disabled { cursor: default; }
 [data-fenster=ausbauen] .schmutz { display: none; }
 .schmutz { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 8px 7px 11px; border: 1px solid #a9793b; border-radius: 10px; background: var(--glas); } .schmutz .bild { height: 30px; } .schmutz b, .schmutz small { display: block; line-height: 1.25; } .schmutz small { font-size: .82rem; color: var(--leise); white-space: pre-line; } .schmutz button { min-height: 38px; padding: 4px 12px; font-size: .92rem; white-space: nowrap; }
 
-.gestern { position: fixed; z-index: 10; top: calc(var(--oben) + 58px); right: var(--rand); width: 290px; background: var(--glas); border: 1px solid var(--linie); border-radius: 10px; }
-#gesternKnopf { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 40px; padding: 8px 10px 8px 15px; border: 0; background: none; text-align: left; }
-#gesternKnopf svg { width: 20px; height: 20px; transition: transform .2s ease; } #gesternKnopf[aria-expanded=true] svg { transform: rotate(90deg); }
-#gesternInhalt { padding: 0 15px 13px; font-size: .93rem; } #gesternLeer { color: var(--leise); }
-#gesternVergleich { margin-top: 9px; font-weight: 700; } .plus { color: var(--gut); } .minus { color: #f0b59a; }
-.anteile { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; align-items: center; gap: 5px 9px; margin-top: 9px; font-size: .85rem; }
-.anteile:empty { display: none; } .anteile i { height: 8px; border-radius: 4px; background: var(--messing); } .anteile span:nth-child(3n) { text-align: right; color: var(--leise); }
-
 /* Unterste Zeile: Räume und Büro, die Werte des Zimmers, die Knöpfe für dieses Zimmer. Ein Raster, damit sich nie etwas überlappt. */
 .fusszeile { position: fixed; z-index: 10; left: var(--rand); right: var(--rand); bottom: var(--unten); display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 10px; pointer-events: none; }
 .fusszeile button, #raumleiste, footer { pointer-events: auto; } .untenLinks, .untenRechts { display: flex; align-items: center; gap: 10px; } .untenRechts { justify-self: end; }
@@ -119,7 +111,6 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 56px); left: auto; right: var(--rand); transform: none; width: 462px; max-height: calc(100dvh - var(--oben) - 56px - var(--unten) - 64px); padding: 10px 14px 8px; }
 .nurZimmer > header { margin-bottom: 4px; } .nurZimmer .ausbauKopf { margin: 0; } .nurZimmer .menge { position: absolute; top: 11px; right: 66px; }
 .nurZimmer #verbesserungen { grid-template-columns: minmax(0, 1fr); } .nurZimmer .kauf { gap: 11px; padding: 2px 0; } .nurZimmer .kauf p { font-size: .85rem; line-height: 1.2; } .nurZimmer .kauf b { line-height: 1.2; } .nurZimmer #verbesserungen .kauf:last-child { border: 0; } .nurZimmer .putzen { grid-template-columns: 42px minmax(0, 1fr) minmax(92px, auto); max-width: none; padding: 0 0 3px; border-bottom: 1px solid var(--linie); }
-[data-fenster=ausbauen] .gestern { display: none; }
 .zimmerliste { display: grid; align-content: start; gap: 5px; }
 .zimmerliste button { padding: 7px 13px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; line-height: 1.3; }
 .zimmerliste button:hover { background: var(--wand2); } .zimmerliste .kaufbar:hover { background: var(--messing); }
@@ -157,7 +148,6 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .meldungsliste { display: grid; padding: 0; list-style: none; } .meldungsliste li { padding: 8px 0; border-bottom: 1px solid var(--linie); font-size: .93rem; line-height: 1.35; } .meldungsliste small { display: block; color: var(--leise); } #meldungenTitel { font-size: 1.15rem; margin-bottom: 4px; }
 .zeitung { margin: 6px 0 4px; padding: 9px 13px 11px; background: #f3ead6; color: #2b2418; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 2px 10px #0006; transform: rotate(-.6deg); } .zeitung header { padding-bottom: 3px; border-bottom: 3px double #2b2418; font-size: .8rem; letter-spacing: .14em; text-align: center; text-transform: uppercase; } .zeitung h3 { margin: 8px 0 6px; font: 700 1.2rem/1.2 Georgia, serif; }
 .zeitung .note { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 10px; margin-bottom: 7px; } .zeitung .note b { font-size: 1.45rem; } .zeitung .note span { grid-column: 1 / -1; font-size: .8rem; } .zeitung .balken { background: #0002; } .zeitung .balken i { background: #3a9bd8; } .zeitung .danach { margin-top: 6px; font-weight: 700; }
-[data-fenster=meldungen] .gestern { display: none; }
 #fenster-info { right: var(--rand); bottom: calc(var(--unten) + 62px); width: min(370px, calc(100vw - 2 * var(--rand))); }
 
 /* ---- Selbst spielen, rechts neben dem eigenen Automaten ---- */
@@ -285,7 +275,6 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .geldbox { display: grid; grid-template-columns: auto; gap: 0; min-height: 50px; padding: 3px 12px 4px 46px; } .geldbox .gaeste { display: none; } .geldbox .kasse { min-width: 0; } .geldbox .kasse .bild { position: absolute; left: 8px; top: 9px; width: 32px; height: 32px; } .geldbox .kasse b { font-size: 1.25rem; } .geldbox b { font-size: .9rem; }
   .kopfknoepfe { gap: 6px; } .kopfknoepfe button { width: 42px; height: 42px; padding: 8px; } #ton { display: none; }
   .uhr { top: calc(var(--oben) + 56px); right: auto; left: var(--rand); transform: none; padding: 3px 9px; } .uhr b { font-size: 1rem; } #datum { font-size: .68rem; line-height: 1.2; }
-  .gestern { z-index: 12; top: calc(var(--oben) + 52px); width: auto; background: var(--wand2); } #gesternKnopf { min-height: 34px; padding: 3px 6px 3px 12px; } #gesternKnopf svg { width: 18px; height: 18px; } #gesternInhalt { width: min(290px, calc(100vw - 2 * var(--rand))); }
   .links { top: calc(var(--oben) + 94px); right: var(--rand); width: auto; } .folgen { position: fixed; left: var(--rand); right: var(--rand); bottom: calc(var(--unten) + 162px); gap: 1px 11px; padding-block: 6px 3px; }
   .fusszeile { grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 7px; } .mitte { order: -2; justify-self: stretch; } .untenRechts { order: -1; justify-self: stretch; gap: 7px; } .untenRechts > * { flex: 1; padding-inline: 8px !important; font-size: .93rem !important; white-space: nowrap; }
   .untenLinks { gap: 7px; } .kachel { flex: 1; padding: 5px 12px 5px 8px; } .kachel .bild { width: 34px; height: 34px; } .kachel > span:last-child { min-width: 0; } .kachel b { font-size: 1rem; } .kachel b + span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
@@ -302,4 +291,4 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #meldungen { top: calc(var(--oben) + 96px); }
   .halle.flach { inset: calc(var(--oben) + 230px) var(--rand) calc(var(--unten) + 146px); }
 }
-@media (prefers-reduced-motion: reduce) { .putzknopf i { animation: none; } .balken i, #gesternKnopf svg, #zielKlappe svg { transition: none; } #meldungen div { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .putzknopf i { animation: none; } .balken i, #zielKlappe svg { transition: none; } #meldungen div { animation: none; } }

@@ -60,7 +60,6 @@ export function lesen(text) {
     const { dia } = stand;
     dia.folgt = false; // nach dem Laden schaut man erst einmal nur dieses Zimmer an
     if (!dia.zeit && !dia.raus && !dia.kommt) dia.kommt = DIA.alle; // der Diamant-VIP spielte gerade, der nächste kommt nach Plan
-    if (!alt.tag) stand.tag.ab = stand.zeit; // vor der Tagesbilanz gespeichert: der angefangene Tag zählt nicht als ganzer
     stand.raten = ganz(stand.raten, RATEN.length);
     stand.aktuell = ganz(stand.aktuell, stand.zimmer.length - 1);
     stand.zimmer.forEach((z, i) => setzeHausvorteil(stand, i, z.hausvorteil));
