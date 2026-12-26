@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { canvasTex } from './helfer.js';
 import { STOFF, ZEIT, licht, sammler, quader, drehteil, rohr } from './bausatz.js';
 import { FARBEN, mischen } from './raumbild.js';
+import { brillant } from './automaten.js';
 
 const matt = (farbe, rau = 0.7, metall = 0) => ({ farbe: new THREE.Color(farbe).getHex(), metall, rau });
 const GOLD = matt(0xf0b945, 0.3, 0.6), SILBER = { farbe: 0xe4e8ee, metall: 0.85, rau: 0.18 }, HOLZ = matt(0x5a2c18, 0.5), DUNKELHOLZ = matt(0x34180d, 0.4), WEISS = matt(0xf6f2e8, 0.6), SCHWARZ = matt(0x15161b, 0.4, 0.2), GLAS = { farbe: 0xe6f4fa, metall: 0.35, rau: 0.06 }, SEKT = { farbe: 0xffdf8a, metall: 0.2, rau: 0.12 }, SCHOKO = matt(0x4a2412, 0.16, 0.1);
@@ -110,9 +111,32 @@ const TEILE = {
 };
 
 // ---- Werbung an der Rückwand ----
-const TAFEL = [6.4, 1.25]; // LED-Wand
+// Das letzte Schild ist eine geschliffene Platte, wie ein Diamant im Smaragdschliff. Die Schrift ist auf Wunsch von Nicolas blau mit schwarzem Rand, so liest man sie vor dem hellen Stein auch von weitem und auf dem Handy.
+const PLATTE = [6.4, 1.25];
+export const SCHILDFARBEN = { stein: ['#ffffff', '#ecf8ff', '#d3ecff'], schrift: ['#3d8dff', '#1a5fe6', '#0a2f9c'], rand: '#04060c' };
+const SCHLIFF = [ // Töne der acht Seiten ab oben im Uhrzeigersinn, erst der äussere Kranz, dann der innere. Das Licht kommt von links oben.
+  [['#ffffff', '#dcf1ff'], ['#c3e4fd'], ['#8fc8f5', '#a9d7fa'], ['#6fb0ea'], ['#5fa3e4', '#86bff0'], ['#8cc4f2'], ['#e4f5ff', '#c9e8ff'], ['#ffffff']],
+  [['#9ccff7', '#b9defb'], ['#cfeaff'], ['#ecf8ff', '#ffffff'], ['#ffffff'], ['#ffffff', '#e2f4ff'], ['#d3ecff'], ['#a4d3f8', '#bfe1fc'], ['#8fc8f5']],
+];
+const plattenbild = (name) => canvasTex(2048, 400, (c, w, h) => {
+  const ecken = (d, e) => [[d + e, d], [w - d - e, d], [w - d, d + e], [w - d, h - d - e], [w - d - e, h - d], [d + e, h - d], [d, h - d - e], [d, d + e]], auf = ([x0, y0], [x1, y1], q) => [x0 + (x1 - x0) * q, y0 + (y1 - y0) * q];
+  const feld = (farbe, punkte) => { c.fillStyle = c.strokeStyle = farbe; c.lineWidth = 1.5; c.beginPath(); for (const p of punkte) c.lineTo(...p); c.closePath(); c.fill(); c.stroke(); };
+  c.fillStyle = '#123a7c'; c.fillRect(0, 0, w, h); // hinter den schrägen Ecken
+  const kranz = [ecken(0, 86), ecken(32, 72), ecken(62, 58)];
+  SCHLIFF.forEach((seiten, r) => seiten.forEach((toene, i) => {
+    const n = i % 4 === 0 ? 16 : toene.length, [a, b, x, y] = [kranz[r][i], kranz[r][(i + 1) % 8], kranz[r + 1][i], kranz[r + 1][(i + 1) % 8]];
+    for (let k = 0; k < n; k++) feld(toene[k % toene.length], [auf(a, b, k / n), auf(a, b, (k + 1) / n), auf(x, y, (k + 1) / n), auf(x, y, k / n)]);
+  }));
+  const stein = c.createLinearGradient(0, 0, w * 0.35, h * 1.6), blau = (o, u) => { const v = c.createLinearGradient(0, o, 0, u); SCHILDFARBEN.schrift.forEach((f, i) => v.addColorStop(i / 2, f)); return v; };
+  SCHILDFARBEN.stein.forEach((f, i) => stein.addColorStop(i / 2, f)); feld(stein, kranz[2]);
+  let gross = 250; const schrift = () => { c.font = `900 ${gross}px "Arial Black", Arial, sans-serif`; }; schrift(); while (gross > 90 && c.measureText(name).width > w - 330) { gross -= 6; schrift(); }
+  c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+  const [x, y] = [w / 2, h / 2 + gross * 0.05];
+  c.strokeStyle = SCHILDFARBEN.rand; c.lineWidth = gross * 0.15; c.strokeText(name, x, y);
+  c.fillStyle = blau(y - gross * 0.38, y + gross * 0.36); c.fillText(name, x, y);
+});
 const grundstoff = (map, o = {}) => new THREE.MeshBasicMaterial({ map, toneMapped: false, ...o });
-function schildBauen(art, name, F) { // pappe, kasten oder led
+function schildBauen(art, name, F) { // pappe, kasten oder diamant
   if (art === 'pappe') return new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.05), new THREE.MeshStandardMaterial({ roughness: 0.95, alphaTest: 0.5, map: canvasTex(1024, 234, (c, w, h) => {
     c.beginPath(); for (let i = 0; i <= 60; i++) { const t = i / 60 * 2 * (w + h - 60), z = Math.sin(i * 12.9) * 5, [x, y] = t < w - 30 ? [t, 0] : t < w + h - 60 ? [w - 30, t - w + 30] : t < 2 * w + h - 90 ? [w - 30 - (t - w - h + 60), h - 30] : [0, h - 30 - (t - 2 * w - h + 90)]; c.lineTo(15 + x + z, 15 + y - z); } c.closePath(); c.clip();
     c.fillStyle = '#b08a58'; c.fillRect(0, 0, w, h);
@@ -130,26 +154,20 @@ function schildBauen(art, name, F) { // pappe, kasten oder led
     let gross = 104; const schrift = () => { c.font = `900 ${gross}px Georgia, serif`; }; schrift(); while (gross > 50 && c.measureText(name).width > w - 130) { gross -= 4; schrift(); }
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(80,20,0,.3)'; c.fillText(name, w / 2 + 3, h / 2 + 7); c.fillStyle = farbe; c.fillText(name, w / 2, h / 2 + 4);
   })));
-  // LED-Wand: Das Bild ist nur eine Maske, Farben und Wellen rechnet die Grafikkarte
-  const maske = canvasTex(1024, 200, (c, w, h) => {
-    c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = c.strokeStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    let gross = 150; const schrift = () => { c.font = `900 ${gross}px "Arial Black", Arial, sans-serif`; }; schrift(); while (gross > 60 && c.measureText(name).width > w - 110) { gross -= 5; schrift(); }
-    c.fillText(name, w / 2, h / 2 + 8);
-  }), stoff = new THREE.ShaderMaterial({
-    uniforms: { maske: { value: maske }, zeit: ZEIT, eins: { value: new THREE.Color(F.neon) }, zwei: { value: new THREE.Color(F.zweit) } }, toneMapped: false,
+  // Diamant: Ab und zu wandert ein Lichtstreifen über den Stein, das rechnet die Grafikkarte
+  const bild = plattenbild(name), stoff = new THREE.ShaderMaterial({
+    uniforms: { bild: { value: bild }, zeit: ZEIT }, toneMapped: false,
     vertexShader: 'varying vec2 lage; void main() { lage = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `uniform sampler2D maske; uniform float zeit; uniform vec3 eins, zwei; varying vec2 lage;
+    fragmentShader: `uniform sampler2D bild; uniform float zeit; varying vec2 lage;
 void main() {
-  vec2 n = vec2(192.0, 37.0), r = lage * n, z = (floor(r) + 0.5) / n;
-  float punkt = smoothstep(0.66, 0.34, length(fract(r) - 0.5)), schrift = texture2D(maske, z).r;
-  float welle = sin(z.x * 13.0 - zeit * 2.1) + sin(z.y * 6.0 + zeit * 1.3) + sin(z.x * 7.0 + z.y * 9.0 + zeit * 0.9);
-  float lauf = smoothstep(0.93, 1.0, sin((z.x + z.y * 0.18) * 9.0 - zeit * 2.6));
-  vec3 grund = mix(eins, zwei, 0.5 + 0.5 * sin(welle * 1.5)) * (0.2 + 0.09 * welle);
-  gl_FragColor = vec4((mix(grund, mix(vec3(1.0), eins + 0.4, 0.25 + 0.25 * sin(zeit * 1.7 + z.x * 5.0)), schrift) + lauf * 0.55 * (0.3 + schrift)) * (0.16 + 0.95 * punkt), 1.0);
+  float wo = lage.x + lage.y * 0.14 - mod(zeit * 0.3, 2.4) + 0.4;
+  float streif = smoothstep(0.075, 0.0, abs(wo)) * 0.42 + smoothstep(0.02, 0.0, abs(wo - 0.13)) * 0.3;
+  vec3 f = texture2D(bild, lage).rgb;
+  gl_FragColor = vec4(f + (1.0 - f) * streif, 1.0);
   #include <colorspace_fragment>
 }` });
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(...TAFEL), stoff);
-  o.userData.maske = maske;
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(...PLATTE), stoff);
+  o.userData.maske = bild;
   return o;
 }
 const gluecksbild = () => canvasTex(512, 512, (c, w) => { // zwölf Felder mit Zeichen, keine Beträge: Das Rad ist nur Schmuck
@@ -164,7 +182,7 @@ const gluecksbild = () => canvasTex(512, 512, (c, w) => { // zwölf Felder mit Z
   for (const [f, q] of [['#8a5a14', 0.24], ['#f0c050', 0.22], ['#a01424', 0.15]]) { c.fillStyle = f; c.beginPath(); c.arc(0, 0, q, 0, 7); c.fill(); }
 });
 // Laufband: Das Bild wird nur gemalt, wenn sich der Text ändert, das Wandern übernimmt die Bildlage
-function laufbandBauen(breit, farbe) {
+function laufbandBauen(breit, farbe, grund) {
   const HOCH = 0.27, o = new THREE.Mesh(new THREE.PlaneGeometry(breit, HOCH), grundstoff(null));
   let text = null, lang = 1;
   return {
@@ -175,7 +193,7 @@ function laufbandBauen(breit, farbe) {
       o.material.map?.dispose();
       const mass = document.createElement('canvas').getContext('2d'), schrift = '800 46px "Courier New", monospace'; mass.font = schrift;
       const w = Math.min(4096, Math.max(600, Math.ceil(mass.measureText(neu).width) + 90 || 1024));
-      o.material.map = canvasTex(w, 64, (c, b, h) => { c.fillStyle = '#0a0505'; c.fillRect(0, 0, b, h); c.font = schrift; c.textBaseline = 'middle'; c.fillStyle = farbe; c.shadowColor = farbe; c.shadowBlur = 8; c.fillText(neu, 45, h / 2 + 2, b - 60); c.shadowBlur = 0; c.fillStyle = 'rgba(0,0,0,.42)'; for (let x = 0; x < b; x += 4) c.fillRect(x, 0, 1.2, h); for (let y = 0; y < h; y += 4) c.fillRect(0, y, b, 1.2); });
+      o.material.map = canvasTex(w, 64, (c, b, h) => { c.fillStyle = grund; c.fillRect(0, 0, b, h); c.font = schrift; c.textBaseline = 'middle'; c.fillStyle = farbe; c.shadowColor = farbe; c.shadowBlur = 8; c.fillText(neu, 45, h / 2 + 2, b - 60); c.shadowBlur = 0; c.fillStyle = 'rgba(0,0,0,.42)'; for (let x = 0; x < b; x += 4) c.fillRect(x, 0, 1.2, h); for (let y = 0; y < h; y += 4) c.fillRect(0, y, b, 1.2); });
       lang = (w / 64) * HOCH;
       o.material.map.repeat.set(breit / lang, 1);
       o.material.needsUpdate = true;
@@ -209,26 +227,28 @@ export function schmuckBauen({ da, id, stil, name, breite: W, tiefe: D, becher =
   const netz = (o, was) => { g.add(o); eigen.push(o); if (was) (orte[was] ??= []).push(o.position.toArray()); return o; };
 
   // Werbung: Schild an der Rückwand, darunter das Laufband, links das Rad
-  const led = hat('ledwand'), // Toiletten machen keine Werbung, ihr Schild richtet sich nach dem Zimmer
-     art = led ? 'led' : hat('leuchtkasten') || (waschtisch && stil) ? 'kasten' : 'pappe', schild = netz(schildBauen(art, name, F), led ? 'ledwand' : 'leuchtkasten'), [b, h] = led ? TAFEL : [5.4, 0.8], y = led ? 3.72 : art === 'pappe' && stil > 3 ? 3.48 : 3.76, hinten = -D / 2;
+  const edel = hat('diamantschild') || (!!waschtisch && stil === 5), // Toiletten machen keine Werbung, ihr Schild richtet sich nach dem Zimmer
+     art = edel ? 'diamant' : hat('leuchtkasten') || (waschtisch && stil) ? 'kasten' : 'pappe', schild = netz(schildBauen(art, name, F), edel ? 'diamantschild' : 'leuchtkasten'), [b, h] = edel ? PLATTE : [5.4, 0.8], y = edel ? 3.72 : art === 'pappe' && stil > 3 ? 3.48 : 3.76, hinten = -D / 2;
   schild.position.set(0, y, hinten + (art === 'pappe' ? 0.03 : 0.2));
   if (art === 'pappe') schild.rotation.z = -0.022;
   else {
-    S.put(SCHWARZ, quader(b + 0.16, h + 0.16, 0.18), 0, y, hinten + 0.1);
-    for (const s of [-1, 1]) { S.put(led ? SCHWARZ : GOLD, quader(b + 0.2, 0.06, 0.24), 0, y + s * (h / 2 + 0.06), hinten + 0.12); S.put(led ? SCHWARZ : GOLD, quader(0.06, h + 0.2, 0.24), s * (b / 2 + 0.07), y, hinten + 0.12); }
+    const rand = edel ? SILBER : GOLD;
+    S.put(edel ? SILBER : SCHWARZ, quader(b + 0.16, h + 0.16, 0.18), 0, y, hinten + 0.1);
+    for (const s of [-1, 1]) { S.put(rand, quader(b + 0.2, 0.06, 0.24), 0, y + s * (h / 2 + 0.06), hinten + 0.12); S.put(rand, quader(0.06, h + 0.2, 0.24), s * (b / 2 + 0.07), y, hinten + 0.12); }
+    if (edel) for (const s of [-1, 1]) { const T = sammler(), o = new THREE.Group(); brillant(T, 0.44, 12, true); o.position.set(s * (b / 2 + 0.12), y, hinten + 0.46); o.rotation.x = Math.PI / 2; S.dazu(T, o); } // an beiden Enden ein grosser Brillant, die Tafel nach vorne
   }
-  if (hat('lauflicht')) { // Birnen rundum, jede dritte leuchtet, das Licht wandert auf der Grafikkarte
+  if (hat('lauflicht') || edel) { // Birnen rundum, am Diamantschild kleine Steine. Jede dritte leuchtet, das Licht wandert auf der Grafikkarte
     const B = b / 2 + 0.07, H = h / 2 + 0.06, punkte = [], schritt = 0.27, nx = Math.round((2 * B) / schritt), ny = Math.round((2 * H) / schritt);
     for (let i = 0; i < nx; i++) punkte.push([-B + (i / nx) * 2 * B, H]); for (let i = 0; i < ny; i++) punkte.push([B, H - (i / ny) * 2 * H]); for (let i = 0; i < nx; i++) punkte.push([B - (i / nx) * 2 * B, -H]); for (let i = 0; i < ny; i++) punkte.push([-B, -H + (i / ny) * 2 * H]);
-    punkte.forEach(([x, dy], i) => S.put(licht(led ? 0xffffff : 0xffcf6a, 'lauf', i % 3), new THREE.SphereGeometry(0.05, 8, 6), x, y + dy, hinten + 0.26));
-    orte.lauflicht = [[-B, y, hinten + 0.3], [0, y - H, hinten + 0.3], [B, y, hinten + 0.3]];
+    punkte.forEach(([x, dy], i) => S.put(licht(edel ? (i % 2 ? 0xffffff : 0x9fe0ff) : 0xffcf6a, 'lauf', i % 3), edel ? new THREE.OctahedronGeometry(0.066) : new THREE.SphereGeometry(0.05, 8, 6), x, y + dy, hinten + 0.26));
+    if (hat('lauflicht')) orte.lauflicht = [[-B, y, hinten + 0.3], [0, y - H, hinten + 0.3], [B, y, hinten + 0.3]];
   }
   let band = null;
   if (hat('laufband')) {
-    band = laufbandBauen(led ? 6.4 : 5.5, led ? '#ffffff' : '#ff9a2a');
+    band = laufbandBauen(edel ? 6.4 : 5.5, edel ? '#b9ecff' : '#ff9a2a', edel ? '#06153a' : '#0a0505');
     netz(band.o, 'laufband').position.set(0, y - h / 2 - 0.29, hinten + 0.135);
     orte.laufband = [[-1.5, 3, hinten + 0.3], [1.5, 3, hinten + 0.3]];
-    S.put(SCHWARZ, quader((led ? 6.4 : 5.5) + 0.12, 0.36, 0.12), 0, y - h / 2 - 0.29, hinten + 0.07);
+    S.put(edel ? SILBER : SCHWARZ, quader((edel ? 6.4 : 5.5) + 0.12, 0.36, 0.12), 0, y - h / 2 - 0.29, hinten + 0.07);
     bewegt.push((t, dt) => band.bewegen(dt));
   }
   if (hat('gluecksrad')) {
@@ -245,9 +265,9 @@ export function schmuckBauen({ da, id, stil, name, breite: W, tiefe: D, becher =
     let tempo = 0.25, warten = 6;
     bewegt.push((t, dt) => { warten -= dt; if (warten < 0) { warten = 16 + Math.random() * 12; tempo = 7 + Math.random() * 3; } tempo += (0.12 - tempo) * Math.min(1, dt * 0.55); scheibe.rotation.z -= tempo * dt; }); // ab und zu dreht es jemand an
   }
-  if (led) for (const s of [-1, 1]) { // Scheinwerfer an den Wänden, ihr Strahl wandert
+  if (hat('diamantschild')) for (const s of [-1, 1]) { // Scheinwerfer an den Wänden, ihr Strahl wandert
     const x = s * (W / 2 - 0.35), z = hinten + 1.7;
-    stellen('ledwand', 'strahler', x, 4.05, z, 0);
+    stellen('diamantschild', 'strahler', x, 4.05, z, 0);
     const kopf = netz(new THREE.Group()), T = sammler();
     T.put(SCHWARZ, new THREE.CylinderGeometry(0.1, 0.14, 0.3, 14), 0, -0.05, 0); T.put(licht(s < 0 ? F.neon : F.zweit), new THREE.CircleGeometry(0.12, 16).rotateX(Math.PI / 2), 0, -0.202, 0);
     T.fertig(kopf);

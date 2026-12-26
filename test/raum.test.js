@@ -6,7 +6,7 @@ import { ZIMMER, STILE } from '../js/balance.js';
 import { schmuck } from '../js/aussehen.js';
 const { grundriss } = await import('../js/halle.js');
 const { raumBauen } = await import('../js/teile/raum.js');
-const { schmuckBauen, RADPLATZ } = await import('../js/teile/schmuck.js');
+const { schmuckBauen, RADPLATZ, SCHILDFARBEN } = await import('../js/teile/schmuck.js');
 const { reiheBauen } = await import('../js/teile/einrichtung.js');
 const { TISCHMASS } = await import('../js/teile/tische.js');
 const { TRIBUENE } = await import('../js/teile/rennbahn.js');
@@ -41,6 +41,18 @@ test('Wände: Säulen, Vorhänge und Rohre ragen höchstens 35 cm in den Raum, v
     }
   }
   assert.equal(stile.size, STILE.length, 'jeder Stil kommt vor');
+});
+
+test('Schild: Voll ausgebaut hängt in jedem Raum das Diamantschild, blaue Schrift mit schwarzem Rand, klar zu lesen', () => {
+  for (const { d, groesse, plan: { id, stil, breite, tiefe, waschtisch, putzwagen } } of zimmer) {
+    const bauen = (n) => schmuckBauen({ da: schmuck(id, { werbung: n, getraenke: n, personal: n }), id, stil, name: d.name.toUpperCase(), breite, tiefe, waschtisch, putzwagen }).g, diamant = (n) => netze(bauen(n)).find((o) => o.userData.maske);
+    const letzte = groesse === d.plaetze.length - 1, werbung = 'werbung' in d.stufen;
+    if (letzte || werbung) assert.ok(diamant(15)?.userData.maske.image.texte.includes(d.name.toUpperCase()), `${d.id} ${groesse}: sein Name auf dem Diamantschild`);
+    if (werbung || !letzte) assert.equal(diamant(14), undefined, `${d.id} ${groesse}: vorher noch nicht`);
+  }
+  const hell = (f) => { const [r, g, b] = [1, 3, 5].map((i) => { const v = parseInt(f.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const kontrast = (a, b) => { const [x, y] = [hell(a), hell(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }, { stein, schrift, rand } = SCHILDFARBEN; // wie in WCAG
+  for (const s of stein) { assert.ok(kontrast(rand, s) > 14, `schwarzer Rand auf ${s}`); assert.ok(kontrast(schrift[1], s) > 4.4 && schrift.every((f) => kontrast(f, s) > 2.6), `blaue Schrift auf ${s}`); }
 });
 
 test('Schmuck: Voll ausgebaut bleibt neben jedem Gästeplatz und an der Tür genug Platz', () => {

@@ -85,7 +85,7 @@ Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 
 
 | Verbesserung | am Anfang | ab | ab | ab | ab | ab |
 |---|---|---|---|---|---|---|
-| Werbung | Pappschild mit Klebeband | 1 Leuchtkasten | 3 Lauflicht ums Schild | 6 Laufband über den Geräten | 10 Glücksrad aus Batverse | 15 LED-Wand mit Scheinwerfern |
+| Werbung | Pappschild mit Klebeband | 1 Leuchtkasten | 3 Lauflicht ums Schild | 6 Laufband über den Geräten | 10 Glücksrad aus Batverse | 15 Diamantschild mit Scheinwerfern |
 | Gratis-Getränke | – | 1 Getränkewagen | 3 Becher an jedem Platz | 6 Sektkübel | 10 Kellner läuft mit Tablett | 15 Champagner-Pyramide |
 | Snacks (Bar) | – | 1 Snackschalen | 3 Brezelständer | 6 Popcornmaschine | 10 Vitrine | 15 Schokoladenbrunnen |
 | Personal, Barkeeper | – | 1 Aushilfe im T-Shirt | 3 Weste und Fliege | 6 Aufsichtspult | 9 Wachmann, Kamerakuppeln | 12 Direktor im Smoking |
@@ -99,7 +99,7 @@ VIP-Betreuung und Security am Eingang bleiben wie heute. Was es an Deko schon gi
 
 Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Verbesserung ihren festen Platz, und Neues ersetzt dort das Alte:
 
-- Werbung an der Rückwand: Schild, darunter das Laufband. Das Glücksrad hängt an der linken Wand über den Köpfen, die LED-Wand ersetzt das Schild.
+- Werbung an der Rückwand: Schild, darunter das Laufband. Das Glücksrad hängt an der linken Wand über den Köpfen, das Diamantschild ersetzt das Schild (geschliffene Platte, blaue Schrift mit schwarzem Rand, seit dem 26.12.2026 statt einer LED-Wand). Die Toiletten bekommen es mit dem Stil Palast.
 - Getränke vorne links: Wagen, darauf der Sektkübel, am Ende steht dort die Pyramide statt des Wagens. Becher gehören zu den Plätzen, der Kellner läuft.
 - Personal links an der Wand: das Pult steht neben den Leuten, Kameras hängen an der Decke.
 

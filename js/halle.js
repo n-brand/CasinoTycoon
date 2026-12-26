@@ -1003,7 +1003,7 @@ export function halleBauen(behaelter) {
     } else {
       const n = SCHMUCK.werbung.filter(([ab]) => z.stufen.werbung >= ab).length;
       schildlicht.intensity = SCHILDLICHT[n];
-      schildlicht.color.setHex(n === SCHMUCK.werbung.length ? huelle.neon : 0xffa850);
+      schildlicht.color.setHex(n === SCHMUCK.werbung.length ? 0xcfeaff : 0xffa850); // Diamant leuchtet eisblau
     }
     personalAufstellen(z, still);
     schmuckAufstellen(s, still);

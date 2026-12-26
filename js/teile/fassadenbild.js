@@ -160,7 +160,8 @@ export const plakatbild = (ids) => canvasTex(256 * ids.length, 384, (c, w, h) =>
   ids.forEach((id, i) => {
     c.save(); c.translate(i, 0); c.beginPath(); c.rect(0, 0, 1, 1.5); c.clip(); flaeche(c, FARBEN[id].stoff, 0, 0, 1, 1.5);
     for (let k = 0; k < 16; k += 2) { const a = (k / 16) * Math.PI * 2; c.fillStyle = 'rgba(255,230,160,.17)'; c.beginPath(); c.moveTo(0.5, 0.62); c.lineTo(0.5 + Math.cos(a) * 2, 0.62 + Math.sin(a) * 2); c.lineTo(0.5 + Math.cos(a + 0.39) * 2, 0.62 + Math.sin(a + 0.39) * 2); c.fill(); }
-    c.strokeStyle = c.fillStyle = '#ffe7a6'; c.lineWidth = 0.03; zeichen(c, id, 0.5, 0.62, 0.74); schrift(c, id.toUpperCase(), 0.5, 1.26, id.length > 8 ? 0.13 : 0.16, `900 100px ${SERIFEN}`); c.lineWidth = 0.02; c.strokeRect(0.05, 0.05, 0.9, 1.4); c.restore();
+    const name = id === 'automaten' ? 'SLOTS' : id.toUpperCase();
+    c.strokeStyle = c.fillStyle = '#ffe7a6'; c.lineWidth = 0.03; zeichen(c, id, 0.5, 0.62, 0.74); schrift(c, name, 0.5, 1.26, name.length > 8 ? 0.13 : 0.16, `900 100px ${SERIFEN}`); c.lineWidth = 0.02; c.strokeRect(0.05, 0.05, 0.9, 1.4); c.restore();
   });
 });
 

@@ -6,7 +6,7 @@ const VOLL = 25, GETRAENKE = 100, PRO_MINUTE = 1000, TAGE = 7;
 
 // da(s, w): erreicht? w enthält gerechnete Werte: gaeste im Haus, proMinute (Einnahmen), tag (Spieltag)
 export const ERFOLGE = [
-  { id: 'automat', name: 'Noch ein Gerät', wie: 'Kaufe in einem Spielraum einen weiteren Automaten oder Tisch', da: (s) => s.zimmer.some((z, i) => ZIMMER[i].art === 'spiel' && z.einheiten > ZIMMER[i].start) },
+  { id: 'automat', name: 'Noch ein Gerät', wie: 'Kaufe in einem Spielraum ein weiteres Gerät oder einen weiteren Tisch', da: (s) => s.zimmer.some((z, i) => ZIMMER[i].art === 'spiel' && z.einheiten > ZIMMER[i].start) },
   { id: 'vip', name: 'Erster VIP', wie: 'Begrüsse einen VIP-Gast', da: (s) => s.statistik.vips > 0 },
   { id: 'selbst', name: 'Selbst gespielt', wie: 'Spiele selbst eine Runde', da: (s) => s.statistik.selbst.runden > 0 },
   { id: 'rate1', name: 'Erste Rate', wie: 'Zahle die erste Rate deiner Schulden', da: (s) => s.raten >= 1 },

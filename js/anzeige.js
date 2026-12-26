@@ -40,9 +40,9 @@ const REITER = ['ausbau', 'aktionen', 'statistik'];
 const CHEAT_BETRAEGE = [1e6, 1e9, 1e12, 1e18, 1e24];
 const MENGEN = [[1, '1'], [10, '10'], [Infinity, 'Max.']];
 const KAEUFE = ['einheit', 'vergroessern', ...sp.STUFEN];
-const SPIELNAME = { automat: 'Spielautomat', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker', rennen: 'Pferderennen' };
+const SPIELNAME = { automat: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker', rennen: 'Pferderennen' };
 // Was oben auf dem Gerät steht, je Ausführung wie im Raum. Tische tragen immer den Namen des Spiels.
-const GERAETESCHILD = { automat: ['Automat', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'], rennen: ['Eselrennen', 'Ponyrennen', 'Renntag', 'Neon-Derby', 'Goldpokal', 'Einhorn-Derby'] };
+const GERAETESCHILD = { automat: ['Slots', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'], rennen: ['Eselrennen', 'Ponyrennen', 'Renntag', 'Neon-Derby', 'Goldpokal', 'Einhorn-Derby'] };
 const SPIELHINWEIS = {
   automat: 'Der Hausvorteil ändert die Chancen, die Gewinne bleiben gleich.',
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',

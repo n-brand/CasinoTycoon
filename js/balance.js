@@ -32,7 +32,7 @@ export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 // lohn: Eine Putzkraft kostet so viele Dollar pro Minute, solange das Zimmer klein ist (siehe PUTZLOHN).
 const SPIELSTUFEN = { einsatz: 'Höhere Einsätze', werbung: 'Werbung', getraenke: 'Gratis-Getränke', personal: 'Personal' };
 const ALLE_ZIMMER = [
-  { id: 'automaten', name: 'Spielautomaten', art: 'spiel', spiel: 'automat', einheit: 'Automat', mehrzahl: 'Automaten', artikel: 'einen',
+  { id: 'automaten', name: 'Slots', art: 'spiel', spiel: 'automat', einheit: 'Slot', mehrzahl: 'Slots', artikel: 'einen',
     preis: 0, lohn: 2, einsatz: 10, dauer: 2, sitze: 1, plaetze: [4, 6, 8, 10, 12, 14], stufen: SPIELSTUFEN },
   // Von Anfang an offen, damit das Haus belebt wirkt. Bringt am Anfang nur wenig. wert: Der Ausbau kostet mehr, als die Bar anfangs hergibt, sonst lenkt er vom nächsten Ziel ab.
   { id: 'bar', name: 'Bar', art: 'verkauf', spiel: 'bar', einheit: 'Theke', mehrzahl: 'Theken', artikel: 'eine', trinkgeld: true,
@@ -164,7 +164,7 @@ export const FASSADEN = ['Bröckelputz', 'Ziegelhaus', 'Lichterfassade', 'Neonfa
 
 // Was mit Werbung, Getränken und Personal ins Zimmer kommt: [ab Stufe, was, Name]. Jede Verbesserung hat ihren festen Platz, Neues ersetzt dort oft das Alte. Die Bar hat Snacks statt Getränke, die Toiletten Ausstattung und Service.
 export const SCHMUCK = {
-  werbung: [[1, 'leuchtkasten', 'Leuchtkasten'], [3, 'lauflicht', 'Lauflicht ums Schild'], [6, 'laufband', 'Laufband'], [10, 'gluecksrad', 'Glücksrad'], [15, 'ledwand', 'LED-Wand mit Scheinwerfern']],
+  werbung: [[1, 'leuchtkasten', 'Leuchtkasten'], [3, 'lauflicht', 'Lauflicht ums Schild'], [6, 'laufband', 'Laufband'], [10, 'gluecksrad', 'Glücksrad'], [15, 'diamantschild', 'Diamantschild mit Scheinwerfern']],
   getraenke: [[1, 'getraenkewagen', 'Getränkewagen'], [3, 'becher', 'Becher an jedem Platz'], [6, 'sekt', 'Sektkübel'], [10, 'kellner', 'Kellner mit Tablett'], [15, 'pyramide', 'Champagner-Pyramide']],
   snacks: [[1, 'snackschalen', 'Snackschalen'], [3, 'brezeln', 'Brezelständer'], [6, 'popcorn', 'Popcornmaschine'], [10, 'vitrine', 'Vitrine'], [15, 'schokobrunnen', 'Schokoladenbrunnen']],
   ausstattung: [[1, 'spiegel', 'Spiegel'], [3, 'pflanze', 'Pflanze']],

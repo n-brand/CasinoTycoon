@@ -275,14 +275,15 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 
 /* ---- Kleinere Bildschirme ---- */
 /* Die unterste Zeile muss auch mit den längsten Beträgen passen: Erst fallen Nebensachen weg, dann werden die Knöpfe schmaler, zuletzt bekommen die Werte eine eigene Zeile. */
-@media (max-width: 1720px) { .kachel b + span { display: none; } }
+@media (max-width: 1760px) { .kachel b + span { display: none; } }
 @media (max-width: 1480px) { .uhr { left: auto; right: calc(var(--rand) + 276px); transform: none; } } /* neben den Knöpfen statt in der Mitte, damit links die Beträge Platz haben */
 @media (max-width: 1040px), (hover: none) { #vollbild { display: none; } } /* nur am PC */
 @media (max-width: 1040px) { .uhr { right: calc(var(--rand) + 222px); } }
 @media (max-width: 960px) { .uhr { gap: 8px; padding-inline: 10px 11px; } .uhr .linie { display: none; } .uhr b { font-size: 1.2rem; } .diauhr { grid-template-columns: 20px auto; column-gap: 5px; padding-left: 8px; } .diauhr small { font-size: .66rem; } .uhr .diauhr b { font-size: .86rem; } .diauhr .bild { width: 20px; height: 20px; } }
-@media (min-width: 1341px) and (max-width: 1590px) { #raumleiste .werbung:nth-child(5) { display: none; } }
-@media (min-width: 1341px) and (max-width: 1500px) { #raumleiste small { display: none; } #raumleiste > div { min-height: 34px; } #raumleiste .bild { grid-row: auto; } }
-@media (min-width: 1341px) and (max-width: 1450px) { #raumleiste > div { padding: 0 8px; } #raumleiste b { font-size: .93rem; } .kachel { gap: 9px; padding: 8px 14px 8px 10px; } .kachel .bild { width: 38px; height: 38px; } .untenRechts .haupt { padding-inline: 16px; } }
+@media (min-width: 1341px) and (max-width: 1660px) { #raumleiste .werbung:nth-child(5) { display: none; } }
+@media (min-width: 1341px) and (max-width: 1540px) { #raumleiste small { display: none; } #raumleiste > div { min-height: 34px; } #raumleiste .bild { grid-row: auto; } }
+@media (min-width: 1341px) and (max-width: 1480px) { #raumleiste > div { padding: 0 8px; } #raumleiste b { font-size: .93rem; } .kachel { gap: 9px; padding: 8px 14px 8px 10px; } .kachel .bild { width: 38px; height: 38px; } .untenRechts .haupt { padding-inline: 16px; } }
+@media (min-width: 1341px) and (max-width: 1390px) { .fusszeile, .untenLinks, .untenRechts { gap: 8px; } #raumleiste > div { padding: 0 6px; } .kachel { gap: 7px; padding: 8px 10px 8px 8px; } .untenRechts .klein { padding-inline: 9px; } .untenRechts .haupt { padding-inline: 11px; } }
 @media (max-width: 1340px) {
   .fusszeile { grid-template-columns: auto auto; justify-content: space-between; } .mitte { order: -1; grid-column: 1 / -1; justify-self: center; }
   footer { position: fixed; top: auto; bottom: 1px; } footer .lang { display: none; }

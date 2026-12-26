@@ -2,7 +2,7 @@
 
 **Live:** [https://n-brand.github.io/CasinoTycoon/](https://n-brand.github.io/CasinoTycoon/)
 
-Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer und Schulden. Ziel ist das ganze Casino-Hochhaus. Am Anfang wählst du zwei von sechs Spielen: Spielautomaten, Blackjack, Roulette, Crash, Poker oder Pferderennen. Das erste ist sofort offen, dazu Bar, Eingang und Toiletten, das zweite kommt als Nächstes. Für jeden weiteren Raum wählst du eines der übrigen, jede Reihenfolge ist ungefähr gleich schnell. Danach geht es endlos weiter.
+Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer und Schulden. Ziel ist das ganze Casino-Hochhaus. Am Anfang wählst du zwei von sechs Spielen: Slots, Blackjack, Roulette, Crash, Poker oder Pferderennen. Das erste ist sofort offen, dazu Bar, Eingang und Toiletten, das zweite kommt als Nächstes. Für jeden weiteren Raum wählst du eines der übrigen, jede Reihenfolge ist ungefähr gleich schnell. Danach geht es endlos weiter.
 
 Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 

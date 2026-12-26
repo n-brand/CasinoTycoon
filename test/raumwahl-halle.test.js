@@ -45,7 +45,7 @@ test('Eingang: Die Plakate am Haus werben für die eigenen Spiele und die Bar, n
     halle.zeichnen(s);
     laufen(0.1);
     const texte = lesen();
-    return [...SPIELE, 'bar'].filter((id) => texte.has(id.toUpperCase()));
+    return [...SPIELE, 'bar'].filter((id) => texte.has(id === 'automaten' ? 'SLOTS' : id.toUpperCase()));
   };
   assert.deepEqual(plakate(['rennen', 'crash']), ['crash', 'rennen', 'bar']);
   halle.zeichnen(sp.neuerSpielstand());
