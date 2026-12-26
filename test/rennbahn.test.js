@@ -165,14 +165,15 @@ test('Weniger Bewegung: Die Tiere stehen an der Startlinie, gerechnet wird trotz
 test('Kamera: Beim Selbstspielen bleibt das eigene Tier neben dem Fenster im Bild, vom Start bis ins Ziel, in jeder Grösse und Fensterbreite', () => {
   const { schleife } = B, { clientWidth, clientHeight } = behaelter;
   try {
-    for (const [breit, hoch, rechts, unten] of [[1920, 960, 790, 0], [1366, 730, 790, 0], [1024, 730, 620, 0], [375, 812, 0, 500]]) for (const groesse of [0, 4]) {
+    for (const [breit, hoch, frei] of [[1920, 960, [0, 150, 640, 880]], [1366, 730, [0, 150, 372, 650]], [1024, 730, [0, 150, 276, 650]], [375, 812, [0, 0, 375, 312]]]) for (const groesse of [0, 4]) { // frei: links, oben, rechts, unten neben dem Fenster
+      const [links, oben, rechts, unten] = frei;
       Object.assign(behaelter, { clientWidth: breit, clientHeight: hoch });
       const h = halleBauen(behaelter), s = haus((z) => { Object.assign(z, { groesse, einheiten: 1 }); z.stufen.personal = 6; }), rng = wuerfel(3);
-      h.zeichnen(s); h.eigenerAutomat(true, rechts / 2, unten / 2.6); h.eigeneRunde({ tier: 3, laeuft: true }); laufen(1.2);
+      h.zeichnen(s); h.nahansicht(frei); h.rennwahl({ tier: 3, laeuft: true }); laufen(1.2);
       let k = 0, kleinste = 9, groesste = 0;
       laufen(sp.rundenDauer(s, RENN), { je: () => {
         const mitte = ort(tiere()[3]), bild = [0, 1.2].map((y) => { const p = B.kamera.position.clone().set(mitte[0], y, mitte[1]).project(B.kamera); return [(p.x + 1) / 2 * breit, (1 - p.y) / 2 * hoch]; }), [[x, fuss], [, ruecken]] = bild;
-        assert.ok(x > 10 && x < breit - rechts - 10 && ruecken > 0 && fuss < hoch - unten + 25, `${breit} × ${hoch}, Grösse ${groesse}: bei ${Math.round(x)}, ${Math.round(ruecken)} bis ${Math.round(fuss)}`);
+        assert.ok(x > links + 5 && x < rechts - 5 && ruecken > oben && fuss < unten, `${breit} × ${hoch}, Grösse ${groesse}: bei ${Math.round(x)}, ${Math.round(ruecken)} bis ${Math.round(fuss)}`);
         kleinste = Math.min(kleinste, (fuss - ruecken) / hoch); groesste = Math.max(groesste, (fuss - ruecken) / hoch);
         if (++k % 3 === 0) { sp.schritt(s, 0.1, rng); h.zeichnen(s); }
       } });

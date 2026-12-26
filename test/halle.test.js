@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { B, behaelter, bewegung, laufen } from './buehne.js';
 import * as sp from '../js/spiel.js';
 import { ZIMMER, DRECK, SCHMUCK } from '../js/balance.js';
-const { halleBauen } = await import('../js/halle.js');
+const { Matrix4 } = await import('../lib/three.module.min.js');
+const { halleBauen, grundriss } = await import('../js/halle.js');
 const { automatHolen } = await import('../js/teile/automaten.js');
 const { figurHolen, FIG_PERSONAL } = await import('../js/teile/figur.js');
 const { tischHolen } = await import('../js/teile/tische.js');
@@ -29,7 +30,7 @@ function spielen(s, sekunden, { dunkel = false, rng = () => 0.5, je } = {}) {
 }
 // ---- Ablesen, was im Raum steht ----
 const zuHebel = new Map(), ersteForm = (o) => { let g; o.traverse((x) => { g ??= x.isMesh ? x.geometry : undefined; }); return g; };
-for (const spiel of ['automat', 'crash']) for (const eigen of [false, true]) for (let g = 0; g < 6; g++) zuHebel.set(ersteForm(automatHolen({ generation: g, farbe: 1, spiel, eigen }).hebel), g);
+for (const spiel of ['automat', 'crash']) for (let g = 0; g < 6; g++) zuHebel.set(ersteForm(automatHolen({ generation: g, farbe: 1, spiel }).hebel), g);
 function automaten() {
   const liste = [];
   B.szene.traverse((o) => {
@@ -37,7 +38,7 @@ function automaten() {
     const innen = o.children[0].children[0];
     let gen, schirm;
     o.traverse((x) => { if (x.isMesh) { gen ??= zuHebel.get(x.geometry); if (x.name === 'anzeige') schirm = x.material.map.image; } });
-    liste.push({ gen, modelle: o.children.length, schief: Math.abs(innen.scale.x - innen.scale.y) > 1e-9, schirm });
+    liste.push({ gen, modelle: o.children.length, schief: Math.abs(innen.scale.x - innen.scale.y) > 1e-9, schirm, ort: [o.position.x, o.position.z] });
   });
   return liste;
 }
@@ -105,18 +106,75 @@ test('Mitten im Wechsel: Zimmer wechseln, vergrössern, noch einmal ausbauen, ei
   s.zimmer[0].stufen.einsatz = 50; spielen(s, 0.4); s.zimmer[0].groesse = 3; spielen(s, 0.2);
   assert.ok(gens() === '3' && gerade(), 'vergrössert');
   s.zimmer[0].stufen.einsatz = 75; spielen(s, 0.3); s.zimmer[0].stufen.einsatz = 100; s.zimmer[0].einheiten = 8; spielen(s, 3);
-  assert.ok(gens() === '5' && gerade() && automaten().length === 9, 'acht in der Reihe und der eigene');
+  assert.ok(gens() === '5' && gerade() && automaten().length === 8);
 });
 
-test('Eigene Runde während des Wechsels: Das Ergebnis steht am Ende auf dem neuen Automaten', () => {
-  const s = haus(); spielen(s, 0.3);
-  halle.eigenerAutomat(true, 0);
-  halle.eigeneRunde({ walzen: ['sieben', 'glocke', 'stern'], gewinn: 1234 });
-  spielen(s, 0.3); s.zimmer[0].stufen.einsatz = 75; spielen(s, 3.5);
-  assert.equal(gens(), '4');
-  assert.ok(automaten().some((a) => a.schirm.texte.at(-1) === `+1’234` || a.schirm.texte.at(-1).replace(/\D/g, '') === '1234'), automaten().map((a) => a.schirm.texte.at(-1)).join());
-  halle.eigenerAutomat(false);
-  spielen(s, 1);
+test('Automaten und Crash: Es stehen genau so viele Geräte da, wie gekauft sind, jedes an seinem Platz in der Reihe', () => {
+  const s = haus();
+  for (const nr of [0, CRASH]) for (const [groesse, platz] of ZIMMER[nr].plaetze.entries()) for (const einheiten of [1, platz]) {
+    s.aktuell = nr; Object.assign(s.zimmer[nr], { groesse, einheiten }); halle.zeichnen(s); laufen(0.04);
+    assert.deepEqual(automaten().map((a) => a.ort), grundriss(nr, { groesse, einheiten }, 0).stellplaetze.slice(0, einheiten).map(([x, z]) => [x, z]), `${ZIMMER[nr].id}, Grösse ${groesse}`);
+  }
+});
+
+// ---- Selbst spielen: Was die Kamera vom ersten Gerät zeigt ----
+// Rahmen des Geräts in Bildpunkten, welcher Anteil davon hinter anderen Geräten steckt, und wie viele Ecken von dem, was über Kopfhöhe hängt, davor liegen. Leute dürfen davorstehen.
+function nahbild() {
+  const { clientWidth: b, clientHeight: h } = behaelter, k = B.kamera, rahmen = [Infinity, Infinity, -Infinity, -Infinity], tiefen = new Map(), kasten = (x, y) => Math.floor(x / 8) * 1e4 + Math.floor(y / 8), geraete = [], anderes = [];
+  k.updateMatrixWorld();
+  const ecken = (o) => { // je Ecke [quer, hoch im Bild, Entfernung, Höhe im Raum]
+    const w = o.matrixWorld.elements, e = new Matrix4().multiplyMatrices(k.projectionMatrix, k.matrixWorldInverse).multiply(o.matrixWorld).elements, { array: p, count } = o.geometry.attributes.position, l = new Float64Array(count * 4);
+    for (let i = 0; i < count; i++) { const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], t = e[3] * x + e[7] * y + e[11] * z + e[15]; l[i * 4] = ((e[0] * x + e[4] * y + e[8] * z + e[12]) / t + 1) / 2 * b; l[i * 4 + 1] = (1 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / t) / 2 * h; l[i * 4 + 2] = t; l[i * 4 + 3] = w[1] * x + w[5] * y + w[9] * z + w[13]; }
+    return l;
+  };
+  B.szene.traverse((o) => { if (o.userData.umriss || o.userData.felder) geraete.push(o); });
+  const [erstes, ...nachbarn] = geraete.map((g) => { const l = []; g.children.find((c) => !c.userData.mensch).traverse((o) => { if (o.isMesh && !o.userData.schein) l.push(o); }); return l; });
+  for (const o of erstes) { // Dreiecke abtasten: wie nah ist das Gerät in jedem Kästchen von 8 Punkten?
+    const { index, attributes: { position } } = o.geometry, l = ecken(o), n = index?.count ?? position.count;
+    for (let i = 0; i < n; i += 3) {
+      const [p, q, r] = [0, 1, 2].map((d) => { const j = 4 * (index ? index.getX(i + d) : i + d); return l.subarray(j, j + 3); }), s = Math.ceil(Math.max(Math.hypot(q[0] - p[0], q[1] - p[1]), Math.hypot(r[0] - p[0], r[1] - p[1]), Math.hypot(r[0] - q[0], r[1] - q[1])) / 8) || 1;
+      for (const [x, y] of [p, q, r]) { rahmen[0] = Math.min(rahmen[0], x); rahmen[1] = Math.min(rahmen[1], y); rahmen[2] = Math.max(rahmen[2], x); rahmen[3] = Math.max(rahmen[3], y); }
+      for (let a = 0; a <= s; a++) for (let c = 0; c <= s - a; c++) { const [x, y, t] = [0, 1, 2].map((d) => p[d] + (q[d] - p[d]) * a / s + (r[d] - p[d]) * c / s), wo = kasten(x, y); if (!(tiefen.get(wo) < t)) tiefen.set(wo, t); }
+    }
+  }
+  const lesen = (o) => { if (!o.visible || o.userData.umriss || o.userData.felder || o.userData.mensch) return; if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && !o.material.transparent) anderes.push(o); o.children.forEach(lesen); };
+  lesen(B.szene);
+  const davor = (liste, ab) => liste.flatMap((o) => { const l = ecken(o), orte = []; for (let i = 0; i < l.length; i += 4) { const wo = kasten(l[i], l[i + 1]); if (l[i + 3] >= ab && l[i + 2] > 0 && l[i + 2] < tiefen.get(wo) - 0.1) orte.push(wo); } return orte; });
+  return { rahmen, haengt: davor(anderes, 2).length, verdeckt: new Set(davor(nachbarn.flat(), 0)).size / tiefen.size };
+}
+const passt = ([x0, y0, x1, y1], [links, oben, rechts, unten]) => x0 >= links && y0 >= oben && x1 <= rechts && y1 <= unten, fuellt = ([x0, y0, x1, y1], [links, oben, rechts, unten]) => Math.max((x1 - x0) / (rechts - links), (y1 - y0) / (unten - oben));
+const FREI = [[0, 150, 430, 820], [0, 210, 270, 660], [0, 150, 900, 860]]; // schmal wie neben dem Fenster, noch schmaler, und breit wie auf sehr breiten Bildschirmen
+
+test('Selbst spielen: In jedem Zimmer und jeder Grösse steht das ganze erste Gerät gross im freien Teil des Bildes, und nichts hängt davor', () => {
+  for (const nr of ZIMMER.keys()) if (sp.selbstMoeglich(nr) && ZIMMER[nr].spiel !== 'rennen') for (const [groesse, einheiten] of ZIMMER[nr].plaetze.entries()) { // beim Rennen folgt die Kamera dem eigenen Tier, siehe rennbahn.test.js
+    const stufe = [0, 50, 100, 10, 75, 25][(groesse + nr) % 6]; // jede Generation kommt vor
+    halle.zeichnen(haus((s) => { s.aktuell = nr; Object.assign(s.zimmer[nr], { groesse, einheiten }); Object.assign(s.zimmer[nr].stufen, { einsatz: stufe, werbung: 15, getraenke: 15, personal: 12 }); })); laufen(0.1);
+    for (const frei of FREI) {
+      halle.nahansicht(frei); laufen(0.8);
+      const { rahmen, haengt, verdeckt } = nahbild(), was = `${ZIMMER[nr].id}, Grösse ${groesse}, Stufe ${stufe}, frei ${frei}`;
+      assert.ok(passt(rahmen, frei), `${was}: Das Gerät steht bei ${rahmen.map(Math.round)}`);
+      assert.ok(fuellt(rahmen, frei) > 0.75, `${was}: füllt nur ${Math.round(fuellt(rahmen, frei) * 100)} %`);
+      assert.equal(haengt, 0, `${was}: Es hängt etwas davor`);
+      assert.ok(verdeckt < 0.02, `${was}: Nachbarn verdecken ${(verdeckt * 100).toFixed(1)} %`);
+    }
+  }
+  halle.nahansicht(null); laufen(0.8);
+});
+
+test('Selbst spielen: Auch wenn das Gerät dabei wechselt, das Fenster eine andere Grösse bekommt oder das Zimmer neu gebaut wird, passt es, und danach sieht man wieder das ganze Zimmer', () => {
+  const s = haus(), [frei] = FREI, { clientWidth, clientHeight } = behaelter; s.dia.kommt = Infinity;
+  spielen(s, 0.5); halle.nahansicht(frei); spielen(s, 0.1);
+  for (const stufe of [10, 25, 50, 75, 100]) { s.zimmer[0].stufen.einsatz = stufe; spielen(s, 2.5); const { rahmen } = nahbild(); assert.ok(passt(rahmen, frei) && fuellt(rahmen, frei) > 0.9, `Stufe ${stufe}: ${rahmen.map(Math.round)}`); }
+  try {
+    Object.assign(behaelter, { clientWidth: 1100, clientHeight: 700 }); B.anpassen(); halle.nahansicht([0, 150, 290, 620]); laufen(0.8);
+    assert.ok(passt(nahbild().rahmen, [0, 150, 290, 620]), 'kleineres Fenster');
+  } finally { Object.assign(behaelter, { clientWidth, clientHeight }); B.anpassen(); }
+  halle.nahansicht(frei); laufen(0.8);
+  s.zimmer[0].groesse = 3; halle.zeichnen(s); laufen(1 / 30);
+  assert.ok(passt(nahbild().rahmen, frei), 'vergrössert: schon im ersten Bild danach');
+  s.aktuell = 1; halle.zeichnen(s); laufen(0.1); // in der Bar kann man nicht selbst spielen, dort schliesst die Anzeige das Fenster
+  halle.nahansicht(null); s.aktuell = 0; halle.zeichnen(s); laufen(1);
+  assert.ok(!B.kamera.view?.enabled && fuellt(nahbild().rahmen, [0, 0, clientWidth, clientHeight]) < 0.35, 'zurück im ganzen Zimmer');
 });
 
 // ---- Spieltische ----

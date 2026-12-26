@@ -14,6 +14,7 @@
   --rand: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
   --oben: calc(14px + env(safe-area-inset-top));
   --unten: calc(16px + env(safe-area-inset-bottom));
+  --spielbreite: min(72vw, max(1500px, 135dvh)); /* Fenster „Selbst spielen“ */
 }
 *, ::before, ::after { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
@@ -64,8 +65,8 @@ button:disabled { cursor: default; }
 .folgen .bild { height: 42px; } .folgen div > * { display: block; line-height: 1.25; } .folgen div span { font-size: .92rem; } .folgen small { grid-column: 1 / -1; font-size: .84rem; line-height: 1.3; color: var(--leise); }
 #folgenHin { grid-row: 3; grid-column: 1 / -1; justify-self: end; min-height: 34px; padding: 3px 12px; font-size: .9rem; } #folgenZu { align-self: start; width: 36px; height: 36px; min-height: 0; padding: 7px; }
 
-/* Dreckiges Zimmer ohne Putzkraft. In „Ausbauen“ steht dasselbe schon oben. */
-[data-fenster=ausbauen] .schmutz { display: none; }
+/* Dreckiges Zimmer ohne Putzkraft. In „Ausbauen“ steht dasselbe schon oben, beim Selbstspielen braucht das Gerät den Platz. */
+:is([data-fenster=ausbauen], [data-fenster=spielen]) .schmutz { display: none; }
 .schmutz { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 8px 7px 11px; border: 1px solid #a9793b; border-radius: 10px; background: var(--glas); } .schmutz .bild { height: 30px; } .schmutz b, .schmutz small { display: block; line-height: 1.25; } .schmutz small { font-size: .82rem; color: var(--leise); white-space: pre-line; } .schmutz button { min-height: 38px; padding: 4px 12px; font-size: .92rem; white-space: nowrap; }
 
 /* Unterste Zeile: Räume und Büro, die Werte des Zimmers, die Knöpfe für dieses Zimmer. Ein Raster, damit sich nie etwas überlappt. */
@@ -160,18 +161,23 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .zeitung .note { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 10px; margin-bottom: 7px; } .zeitung .note b { font-size: 1.45rem; } .zeitung .note span { grid-column: 1 / -1; font-size: .8rem; } .zeitung .balken { background: #0002; } .zeitung .balken i { background: #3a9bd8; } .zeitung .danach { margin-top: 6px; font-weight: 700; }
 #fenster-info { right: var(--rand); bottom: calc(var(--unten) + 62px); width: min(370px, calc(100vw - 2 * var(--rand))); }
 
-/* ---- Selbst spielen, rechts neben dem eigenen Automaten ---- */
-#fenster-spielen { left: auto; right: var(--rand); transform: none; width: min(790px, 58vw); }
-.spielspalten { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
-.walzen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 330px; margin: 0 auto; padding: 10px; border-radius: 12px; background: linear-gradient(#d9503f, #96281e); border: 3px solid var(--messing); }
-.walzen > div { aspect-ratio: 1; overflow: hidden; border-radius: 6px; background: var(--papier); container-type: inline-size; }
-.walzen i { display: block; } .walzen svg { width: 100cqw; height: 100cqw; padding: 12cqw; }
-.ergebnis { margin: 6px 0; text-align: center; min-height: 1.5em; font-weight: 700; } .ergebnis.gewonnen { color: var(--gut); }
-.einsatzfeld { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 10px; margin-bottom: 8px; padding: 8px; border: 1px solid var(--linie); border-radius: 10px; text-align: center; }
-.einsatzfeld span { display: block; font-size: .9rem; color: var(--leise); } .einsatzfeld b { display: block; font-size: 1.5rem; line-height: 1.25; color: var(--messing); }
-.einsatzfeld button { height: 56px; border: 2px solid var(--linie); border-radius: 10px; background: var(--flaeche); font-size: 1.6rem; font-weight: 700; line-height: 1; } .einsatzfeld button:disabled { opacity: .4; }
-.einsaetze { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
-.einsaetze button { min-height: 44px; border: 2px solid var(--linie); border-radius: 8px; background: none; font-weight: 700; }
+/* ---- Selbst spielen: Das Fenster nimmt den grössten Teil des Bildschirms ein, links daneben sieht man das Gerät im Raum ----
+   Es ist ein Container, das Gerät darin misst in em und wächst mit ihm mit (geraete.css). Die Erklärung steht schmal daneben, in schmalen oder niedrigen Fenstern darunter. */
+#fenster-spielen { --kopf: 50px; --erklaerung: clamp(230px, 30cqw, 520px); left: auto; right: var(--rand); bottom: 10px; width: var(--spielbreite); max-height: none; transform: none; container: spielfenster / size; }
+#fenster-spielen > header { height: calc(var(--kopf) - 8px); margin-bottom: 8px; }
+.spielspalten { display: grid; gap: 14px 22px; }
+.erklaerung { font-size: .9rem; } .erklaerung h3 { font-size: 1.15em; } .erklaerung .hinweis { font-size: 1em; line-height: 1.35; } .erklaerung :is(th, td) { padding: .28em 0; } .erklaerung td + td { padding-left: .6em; white-space: nowrap; } .erklaerung tr:last-child td { border: 0; }
+@container spielfenster (min-width: 660px) and (min-height: 400px) and (min-aspect-ratio: 1) { .spielspalten { grid-template-columns: minmax(0, 1fr) var(--erklaerung); } .erklaerung { font-size: calc(clamp(.8rem, min(1.36cqw, 2.1cqh), 1.25rem) * var(--text, 1)); } }
+@container spielfenster (min-width: 660px) and (min-height: 400px) and (min-aspect-ratio: 5/4) { :is([data-spiel=blackjack], [data-spiel=roulette]) .erklaerung { --text: 1.15; } } /* kurze Tabellen lassen Platz */
+.walzen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4em; align-self: center; height: 100%; max-height: 50cqw; padding: .6em; border-radius: .75em; background: linear-gradient(#d9503f, #96281e); border: .2em solid var(--messing); }
+.walzen > div { position: relative; overflow: hidden; border-radius: .4em; background: var(--papier); container-type: size; }
+.walzen i { display: block; } .walzen svg { width: 100cqw; height: 100cqh; padding: 3cqmin; }
+.ergebnis { display: grid; place-items: center; min-height: 2.9em; padding: .2em .6em; border-radius: .45em; line-height: 1.2; text-align: center; font-weight: 700; } .ergebnis.gewonnen { color: var(--gut); }
+.einsatzfeld { display: grid; grid-template-columns: 3.3em minmax(0, 1fr) 3.3em; align-items: center; gap: .5em; padding: .4em; border: 1px solid var(--linie); border-radius: .6em; text-align: center; }
+.einsatzfeld span { display: block; font-size: .84em; line-height: 1.25; color: var(--leise); } .einsatzfeld b { display: block; font-size: 1.45em; line-height: 1.2; white-space: nowrap; color: var(--messing); }
+.einsatzfeld button { height: 100%; min-height: 2.1em; border: 2px solid var(--linie); border-radius: .4em; background: var(--flaeche); font-size: 1.5em; font-weight: 700; line-height: 1; } .einsatzfeld button:disabled { opacity: .4; }
+.einsaetze { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5em; }
+.einsaetze button { min-height: 2.75em; padding: 0; border: 2px solid var(--linie); border-radius: .5em; background: none; font-weight: 700; }
 .einsaetze [aria-pressed=true] { border-color: var(--messing); background: var(--flaeche); }
 .stimmung { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin-bottom: 8px; } .stimmung .balken { grid-row: 2; grid-column: 1 / -1; } .stimmung i { background: var(--messing); }
 .stimmung + .hinweis { margin-bottom: 9px; }
@@ -179,18 +185,24 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-align: right; border-bottom: 1px solid var(--linie); } th:first-child, td:first-child { text-align: left; } th { font-weight: 400; color: var(--leise); }
 .quoten + .hinweis { margin: 8px 0 0; }
 .uebersicht tbody tr:last-child td { font-weight: 700; border: 0; }
-.spielknoepfe { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
-.filz { display: grid; gap: 12px; padding: 14px; border-radius: 12px; background: #0f5a38; border: 3px solid #5a2c18; }
-.hand > div { display: flex; flex-wrap: wrap; gap: 6px; min-height: 68px; }
-.spielkarte { display: grid; place-items: center; width: 48px; height: 66px; border-radius: 6px; background: var(--papier); color: #1c1c1c; font-weight: 700; font-size: 1.1rem; }
-.spielkarte.rot { color: #b8202c; } .spielkarte.zu { background: repeating-linear-gradient(45deg, #8c2a22 0 5px, #a8382e 5px 10px); border: 3px solid var(--papier); }
-.kessel { position: relative; overflow: hidden; border-radius: 10px; border: 3px solid var(--messing); background: #111; }
-.kessel::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: 48px; margin-left: -24px; border: 3px solid var(--messing); border-radius: 4px; }
-.band { display: flex; width: max-content; } .band i { flex: none; display: grid; place-items: center; width: 44px; height: 56px; font-style: normal; font-weight: 700; }
+.spielknoepfe { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .5em; } .spielknoepfe .haupt { width: auto; min-height: 2.8em; padding: .2em .3em; border-radius: .45em; font-size: 1.15em; line-height: 1.15; }
+/* Blackjack: Jede Karte liegt in einem schmaleren Platz (span), so rücken viele zusammen und von jeder bleibt die Ecke zu sehen. --k: Breite einer Karte */
+.filz { --k: min(24cqh, 27cqw); display: grid; align-content: space-evenly; gap: .4em; padding: .6em .8em .8em; border-radius: .75em; background: #0f5a38; border: .2em solid #5a2c18; }
+.hand > span { display: block; line-height: 1.4; } .hand > span b { font-size: 1.25em; }
+.hand > div { display: flex; gap: .3em; height: calc(var(--k) * 1.4); } .hand > div > span { flex: 0 1 var(--k); min-width: 0; } .hand > div > span:last-child { flex: none; }
+.spielkarte { position: relative; display: block; width: var(--k); height: calc(var(--k) * 1.4); border-radius: calc(var(--k) * .09); background: var(--papier); color: #1c1c1c; font-size: calc(var(--k) * .3); font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px #0003, 0 .1em .3em #0006; }
+.spielkarte.rot { color: #b8202c; } .spielkarte b { position: absolute; left: .22em; top: .2em; letter-spacing: -.06em; } .spielkarte i { position: absolute; left: .2em; top: 1.15em; font-size: .85em; font-style: normal; } .spielkarte em { position: absolute; right: .12em; bottom: .1em; font-size: 1.9em; font-style: normal; }
+.spielkarte.zu { background: repeating-linear-gradient(45deg, #8c2a22 0 5px, #a8382e 5px 10px); border: calc(var(--k) * .06) solid var(--papier); }
+@container spielfeld (min-aspect-ratio: 3/2) { .filz { --k: min(22cqw, 52cqh); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-content: center; gap: 1em; } } /* breit: Dealer und du nebeneinander, die Karten so hoch wie der Tisch */
+/* Roulette: genau 7 Zahlen nebeneinander, auf dem Handy 5, die mittlere gilt. --z: Breite einer Zahl */
+.kessel { --z: calc(100cqw / 7); position: relative; container-type: size; overflow: hidden; min-height: 3em; border-radius: .6em; border: .2em solid var(--messing); background: #111; }
+.kessel::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: var(--z); translate: -50% 0; border: .25em solid var(--messing); border-radius: .3em; }
+.band { display: flex; width: max-content; height: 100%; } .band i { flex: none; display: grid; place-items: center; width: var(--z); font-size: min(62cqh, var(--z) * .5); font-style: normal; font-weight: 700; }
+@container spielfeld (max-width: 460px) { .kessel { --z: 20cqw; } }
 .band .rot { background: #b3261e; } .band .schwarz { background: #1b1b1e; } .band .gruen { background: #14733f; }
-.wetten { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
-.wetten button, .wetten label { min-height: 44px; border: 2px solid var(--linie); border-radius: 8px; background: none; font-size: .9rem; }
-.wetten label { display: flex; align-items: center; justify-content: center; gap: 4px; } .wetten input { width: 2.6em; min-height: 32px; font: inherit; color: inherit; background: var(--wand2); border: 0; border-radius: 4px; text-align: center; }
+.wetten { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4em; margin-top: .5em; }
+.wetten button, .wetten label { min-height: 2.7em; padding: 0 .2em; border: 2px solid var(--linie); border-radius: .5em; background: none; font-size: .95em; line-height: 1.15; }
+.wetten label { display: flex; align-items: center; justify-content: center; gap: .3em; } .wetten input { width: 2.2em; min-height: 1.9em; font: inherit; color: inherit; background: var(--wand2); border: 0; border-radius: .25em; text-align: center; }
 .wetten [aria-pressed=true], .wetten .an { border-color: var(--messing); background: var(--flaeche); }
 .renner { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .renner button { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 0 9px; min-height: 48px; padding: 3px 8px 3px 5px; border: 2px solid #ffffff3d; border-radius: 9px; background: #0a0f18d9; color: #fff; text-align: left; line-height: 1.2; }
 .renner b { grid-row: span 2; display: grid; place-items: center; height: 34px; border-radius: 6px; color: #fff; font-size: 1.1rem; } .renner span { font-size: .9rem; font-weight: 700; } .renner small { font-size: .82rem; color: #ffe39a; }
@@ -277,6 +289,11 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   [data-fenster=ausbauen] .mitte { justify-self: start; } [data-fenster=ausbauen] #raumleiste small { display: none; } [data-fenster=ausbauen] #raumleiste .bild { grid-row: auto; } /* macht dem Fenster rechts Platz */
 }
 @media (min-width: 821px) { [data-fenster=ausbauen] .halle.flach { right: 484px; } [data-fenster=ausbauen] #raumWeiter { right: calc(var(--rand) + 474px); } }
+@media (min-width: 821px) { /* neben „Selbst spielen“ bleibt links ein schmaler Streifen für das Gerät, darüber das Ziel, darunter „Räume“ und „Büro“ */
+  [data-fenster=spielen] .links { width: min(330px, calc(100vw - var(--spielbreite) - 3 * var(--rand))); } [data-fenster=spielen] :is(.mitte, .untenRechts) { visibility: hidden; }
+  [data-fenster=spielen] .halle.flach { inset: calc(var(--oben) + 156px) calc(var(--spielbreite) + 2 * var(--rand)) calc(var(--unten) + 76px) var(--rand); }
+}
+@media (min-width: 821px) and (max-width: 1170px) { [data-fenster=spielen] .kachel .bild { display: none; } }
 @media (min-width: 821px) and (max-width: 1340px) { [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 156px); left: var(--rand); } } /* unter dem Ziel ist mehr Platz als daneben */
 /* Meldungen stehen zwischen dem Ziel links und „Ausbauen“ rechts, ist dort kein Platz, unter dem Raum. So sieht man die Geräte, die sich gerade verändern. */
 @media (min-width: 1200px) { [data-fenster=ausbauen] #meldungen { left: calc(50vw - 66px); width: min(480px, calc(100vw - 840px)); } }
@@ -284,7 +301,6 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 @media (max-width: 1100px) {
   .spielraeume { grid-template-columns: repeat(3, minmax(0, 1fr)); } .raumkachel { --hoch: min(150px, 16dvh); } .weitereRaeume .raumkachel { --hoch: 86px; grid-template-columns: 112px minmax(0, 1fr); }
   #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 64px); max-height: calc(100dvh - var(--oben) - 64px - var(--unten) - 116px); padding: 8px 14px 6px; } .nurZimmer .kauf { padding: 1px 0; }
-  #fenster-spielen { width: min(440px, calc(100vw - 2 * var(--rand))); } .spielspalten { grid-template-columns: minmax(0, 1fr); }
   .statistik { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1240px) { #datum .lang { display: none; } }
@@ -329,7 +345,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .raumkachel:has(strong:not([hidden])) :is(.gaeste, em), .raumkachel[aria-current=true] .gaeste { display: none; } /* unter dem Namen ist nur für eines Platz, der goldene Rand zeigt ohnehin, wo man ist */
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }
   .verwaltung, #verbesserungen, .statistik, .ausbau .karte { grid-template-columns: minmax(0, 1fr); gap: 12px; } #verbesserungen { gap: 0; } .ausbau .karte { gap: 0; } .ausbau .karte dl { grid-area: auto; }
-  #fenster-spielen { top: auto; bottom: 8px; width: auto; max-height: 62dvh; } [data-fenster=spielen] .schmutz { display: none; } /* darüber sieht man das Gerät */
+  #fenster-spielen { --kopf: 44px; left: var(--rand); bottom: 8px; width: auto; padding-top: 6px; } [data-fenster=spielen] .uhr { display: none; } /* fast der ganze Bildschirm, die Uhr läge auf dem Titel */
   #fenster-info { left: var(--rand); width: auto; bottom: calc(var(--unten) + 116px); }
   #meldungen { top: calc(var(--oben) + 96px); }
   .halle.flach { inset: calc(var(--oben) + 230px) var(--rand) calc(var(--unten) + 146px); }

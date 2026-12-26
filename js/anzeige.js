@@ -104,7 +104,7 @@ function wegnehmen(zurueck) { // schliesst, was offen ist, ohne dass „Ausbauen
   $(`fenster-${offen}`).hidden = $('abdunkeln').hidden = true;
   delete document.body.dataset.fenster;
   oeffner?.setAttribute('aria-expanded', 'false');
-  if (offen === 'spielen') raum.eigenerAutomat(false);
+  if (offen === 'spielen') raum.nahansicht(null);
   raum.platzMachen(0, 0);
   gehalten = -99;
   if (zurueck) oeffner?.focus({ preventScroll: true });
@@ -125,11 +125,17 @@ function ausbauenZeigen() {
 // Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein. Auf dem Handy ist das Menü je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
 let gehalten = -99;
 function platzHalten() {
+  if (offen === 'spielen') return raum.nahansicht(freierPlatz());
   if (!daneben(offen)) return;
   const el = $('fenster-verwalten'), breit = innerWidth > 820, unten = innerHeight - el.offsetTop;
   if (breit) raum.platzMachen(el.offsetWidth + 14, 0);
   else if (Math.abs(unten - gehalten) > 24) raum.platzMachen(0, (gehalten = unten) - 96); // der Raum steht in der Mitte zwischen Kasse und Menü
   document.body.style.setProperty('--ueber', `${unten}px`); // so weit oben beginnt das Menü, für alles, was darüber steht
+}
+// Dieser Teil des Bildes bleibt neben „Selbst spielen“ frei, darin zeigt der Raum das Gerät: unter dem Ziel und über den Knöpfen links. Auf dem Handy liegt das Fenster über fast allem, dort steht es einfach dahinter.
+function freierPlatz() {
+  const ort = (q) => document.querySelector(q).getBoundingClientRect();
+  return innerWidth > 820 ? [0, ort('.links').bottom, ort('#fenster-spielen').left, ort('.untenLinks').top].map(Math.round) : [0, 0, innerWidth, innerHeight];
 }
 function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fenster, nicht wenn es von selbst aufgeht
   if (offen === id && oeffner === knopf) return fensterSchliessen();
@@ -144,10 +150,6 @@ function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fens
   knopf.setAttribute('aria-expanded', 'true');
   aktion.neuZeichnen();
   platzHalten();
-  if (id === 'spielen') { // Mitte zwischen Ziel links und Fenster rechts, auf dem Handy darüber. Tische sind niedrig und breit, sie dürfen unter das Ziel.
-    const ziel = ['automat', 'crash'].includes(ZIMMER[stand.aktuell].spiel) ? 340 : 0;
-    raum.eigenerAutomat(true, ...(innerWidth > 820 ? [Math.max(0, el.offsetWidth - ziel) / 2, 0] : [0, el.offsetHeight / 2.6]));
-  }
   if (id === 'meldungen') { ungelesen = 0; meldungenZeichnen(); }
   if (hinein) el.focus({ preventScroll: true });
 }
@@ -272,7 +274,8 @@ export function aufbauen(aktionen, raumBauen) {
     vorherNiedrig = niedrig();
     platzHalten();
   });
-  new ResizeObserver(platzHalten).observe($('fenster-verwalten'));
+  const waechter = new ResizeObserver(platzHalten);
+  for (const el of [$('fenster-verwalten'), $('fenster-spielen'), document.querySelector('.links')]) waechter.observe(el);
   $('pauseWeiter').addEventListener('click', () => $('pause').close());
   $('pauseEinstellungen').addEventListener('click', () => $('einstellungenKnopf').click());
   $('pauseKnopf').addEventListener('click', () => { $('einstellungen').close(); if (!$('pause').open) pauseOeffnen(); });
@@ -701,7 +704,7 @@ function spielenZeichnen(s) {
     spielZimmer = i;
     spiel = spielBauen(ZIMMER[i].spiel, {
       feld: $('spielfeld'), knoepfe: $('spielknoepfe'), ergebnis: $('ergebnis'),
-      einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.eigeneRunde(r), design: () => Number($('fenster-spielen').dataset.design),
+      einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.rennwahl(r), design: () => Number($('fenster-spielen').dataset.design),
       zimmer: () => stand.zimmer[i] ?? {}, mitwetten: (tier) => aktion.mitwetten(i, tier), ausgang: () => (stand.offen.betrag ? stand.offen.ergebnis ?? null : { faktor: 0, name: '' }), lage: () => raum.rennlage?.() ?? null, verpasst: () => { if (offen !== 'spielen' && stand.zimmer[i]) melden(`Deine Wette ist entschieden. ${$('ergebnis').textContent}.`); }, // nur beim Rennen
     });
     setzen($('spielTitel'), `Selbst spielen: ${SPIELNAME[ZIMMER[i].spiel]}`);

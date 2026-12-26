@@ -36,10 +36,10 @@ function element(name) {
   } else Object.defineProperty(e, 'innerHTML', { set(h) { kinder.length = 0; for (const _ of h.match(/<(b|span|p)>/g) ?? []) kinder.push(element()); } });
   return e;
 }
-export const B = globalThis.BUEHNE = { formen: new Set(), bilder: new Set(), schleife: null, szene: null, aufrufe: 0, dreiecke: 0, gezeichnet: 0, punkte: 0 }; // punkte: Bildpunkte je CSS-Pixel, gezeichnet: Bilder bisher
+export const B = globalThis.BUEHNE = { formen: new Set(), bilder: new Set(), schleife: null, szene: null, aufrufe: 0, dreiecke: 0, gezeichnet: 0, punkte: 0, anpassen: null }; // punkte: Bildpunkte je CSS-Pixel, gezeichnet: Bilder bisher, anpassen(): dem Raum melden, dass behaelter eine andere Grösse hat
 export const bewegung = { matches: false }; // true = der Browser meldet „weniger Bewegung“
 let uhr = 1000;
-Object.assign(globalThis, { document: { createElement: element }, matchMedia: () => bewegung, ResizeObserver: class { observe() {} }, IntersectionObserver: class { constructor(f) { this.melden = f; } observe() { this.melden([{ isIntersecting: true }]); } }, devicePixelRatio: 1 });
+Object.assign(globalThis, { document: { createElement: element }, matchMedia: () => bewegung, ResizeObserver: class { constructor(f) { B.anpassen = f; } observe() {} }, IntersectionObserver: class { constructor(f) { this.melden = f; } observe() { this.melden([{ isIntersecting: true }]); } }, devicePixelRatio: 1 });
 performance.now = () => uhr;
 export const behaelter = Object.assign(element('div'), { clientWidth: 1600, clientHeight: 900 });
 // Bilder zeichnen, sekunden lang in Schritten von dt. je: nach jedem Bild

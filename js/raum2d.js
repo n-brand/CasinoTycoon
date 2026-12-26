@@ -47,8 +47,8 @@ export function raum2dBauen(behaelter) {
   const schnittstelle = {
     atmosphaere: false,
     rennlage: () => rang,
-    eigenerAutomat() {},
-    eigeneRunde() {},
+    nahansicht() {},
+    rennwahl() {},
     anhalten() {},
     platzMachen() {}, // macht hier das Stylesheet
     diaImBild: () => false, // hier läuft niemand hinaus

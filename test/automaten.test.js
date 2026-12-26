@@ -62,20 +62,19 @@ test('Bausatz: umfärben rechnet nur die Farben des Lacks neu, die Form teilen s
 
 const { automatHolen } = await import('../js/teile/automaten.js');
 const { GENERATIONEN, SYMBOLE } = await import('../js/balance.js');
-const alle = Object.keys(GENERATIONEN).flatMap((id) => GENERATIONEN[id].namen.flatMap((name, gen) => [false, true].map((eigen) => ({ was: `${name}${eigen ? ', eigener' : ''}`, spiel: id === 'crash' ? 'crash' : 'automat', gen, eigen }))));
+const alle = Object.entries({ automaten: 'automat', crash: 'crash' }).flatMap(([id, spiel]) => GENERATIONEN[id].namen.map((was, gen) => ({ was, spiel, gen })));
 const dreiecke = (g) => netze(g).reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0);
 
-test('Automaten: in der Reihe schmal, niedrig genug für das Schild und sparsam, der eigene darf mehr', (t) => {
-  for (const { was, spiel, gen, eigen } of alle) {
-    const { g } = automatHolen({ generation: gen, farbe: 0xb01028, spiel, eigen, trabanten: gen === 5 ? 12 : 0 }), fest = new THREE.Box3();
+test('Automaten: schmal, niedrig genug für das Schild und sparsam', (t) => {
+  for (const { was, spiel, gen } of alle) {
+    const { g } = automatHolen({ generation: gen, farbe: 0xb01028, spiel, trabanten: gen === 5 ? 12 : 0 }), fest = new THREE.Box3();
     g.updateMatrixWorld(true);
     for (const n of netze(g)) if (!n.userData.schein) fest.expandByObject(n); // Lichtschein zählt nicht als Körper
     const { x, y, z } = fest.getSize(new THREE.Vector3()), d = dreiecke(g), n = netze(g).length;
     t.diagnostic(`${was}: ${x.toFixed(2)} x ${y.toFixed(2)} x ${z.toFixed(2)} m, ${Math.round(d)} Dreiecke, ${n} Netze`);
     assert.ok(Math.abs(fest.min.y) < 0.03, `${was} steht auf dem Boden: ${fest.min.y}`);
-    assert.ok(d <= (eigen ? 70_000 : 5000), `${was}: ${Math.round(d)} Dreiecke`);
-    assert.ok(n <= (eigen ? 14 : gen === 5 ? 10 : 9), `${was}: ${n} Netze`); // die kleinen Diamanten kreisen für sich, das kostet eines mehr
-    if (eigen) continue;
+    assert.ok(d <= 5000, `${was}: ${Math.round(d)} Dreiecke`);
+    assert.ok(n <= (gen === 5 ? 10 : 9), `${was}: ${n} Netze`); // die kleinen Diamanten kreisen für sich, das kostet eines mehr
     assert.ok(x <= 1.3 && y <= 3.0 && z <= 1.35, `${was}: ${x.toFixed(2)} x ${y.toFixed(2)} x ${z.toFixed(2)} m`);
   }
 });
@@ -86,14 +85,13 @@ const MERKMALE = {
   crash: [['riss', 0, false], ['schirm', 0, true], ['schirm', 1, false], ['neon', 1, false], ['schirm', 1, false], ['schirm', 1, true]],
 };
 test('Automaten: jeder hat Hebel und Anzeige, jede Generation sieht anders aus, die erste ist klein und schlicht', () => {
-  for (const { was, spiel, gen, eigen } of alle) {
-    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, eigen, trabanten: 0 }), [art, leuchten, bewegt] = MERKMALE[spiel][gen], hoch = new THREE.Box3();
+  for (const { was, spiel, gen } of alle) {
+    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, trabanten: 0 }), [art, leuchten, bewegt] = MERKMALE[spiel][gen], hoch = new THREE.Box3();
     a.g.updateMatrixWorld(true);
     for (const n of netze(a.g)) if (!n.userData.schein) hoch.expandByObject(n);
     assert.equal(a.art, art, `${was}: Anzeige`);
     assert.equal(netze(a.g).filter((n) => n.userData.schein).length, leuchten, `${was}: Lichtschein am Boden`);
     assert.equal(!!a.bewegen, bewegt, `${was}: bewegt sich`);
-    assert.equal(!!a.tafel, eigen && gen === 3, `${was}: Leuchttafel`);
     assert.ok(Math.abs(hoch.max.y - a.hoehe) < 0.15, `${was}: ${hoch.max.y.toFixed(2)} m hoch, gemeldet ${a.hoehe.toFixed(2)}`);
     assert.ok(gen ? a.hoehe > 2.4 : a.hoehe < 2, `${was}: ${a.hoehe}`);
     let oben = a.hebel;
@@ -101,15 +99,15 @@ test('Automaten: jeder hat Hebel und Anzeige, jede Generation sieht anders aus, 
     assert.equal(oben, a.g, `${was}: Hebel hängt am Automaten`);
     assert.ok(a.anzeige?.isMesh && a.anzeige.geometry.attributes.uv, `${was}: Anzeige`);
   }
-  for (const spiel of ['automat', 'crash']) for (const eigen of [false, true]) {
-    const formen = [0, 1, 2, 3, 4, 5].map((generation) => netze(automatHolen({ generation, farbe: 1, spiel, eigen }).g).map((n) => n.geometry.attributes.position.count).join());
-    assert.equal(new Set(formen).size, 6, `${spiel}, eigen ${eigen}: sechs verschiedene Modelle`);
+  for (const spiel of ['automat', 'crash']) {
+    const formen = [0, 1, 2, 3, 4, 5].map((generation) => netze(automatHolen({ generation, farbe: 1, spiel }).g).map((n) => n.geometry.attributes.position.count).join());
+    assert.equal(new Set(formen).size, 6, `${spiel}: sechs verschiedene Modelle`);
   }
 });
 
 test('Automaten: mit jeder weiteren Verdopplung kreisen mehr kleine Diamanten, aber nur um den grossen', () => {
   for (const spiel of ['automat', 'crash']) {
-    const viele = (generation, trabanten) => dreiecke(automatHolen({ generation, farbe: 1, spiel, eigen: false, trabanten }).g), [ohne, zwei, zwoelf] = [0, 2, 12].map((n) => viele(5, n));
+    const viele = (generation, trabanten) => dreiecke(automatHolen({ generation, farbe: 1, spiel, trabanten }).g), [ohne, zwei, zwoelf] = [0, 2, 12].map((n) => viele(5, n));
     assert.ok(ohne < zwei && zwei < zwoelf, `${ohne}, ${zwei}, ${zwoelf}`);
     assert.ok(Math.abs((zwoelf - ohne) / (zwei - ohne) - 6) < 0.01, 'zwölf sind sechsmal so viele wie zwei');
     assert.equal(viele(4, 12), viele(4, 0), 'Gold hat keine');
@@ -136,24 +134,20 @@ test('Walzen: Was unter der Gewinnlinie steht, wirkt nie wie ein knapp verpasste
   assert.ok(felder[ueberSieben] <= 2, `die Sieben steht nur unter einem seltenen Symbol, nicht unter ${ueberSieben}`);
 });
 
-test('Automaten: zwei gleiche teilen sich alle Formen, auch Podest und kleine Diamanten', () => { // sonst wächst der Speicher mit jedem Zimmerwechsel
-  for (const gen of [0, 1, 2, 3, 4, 5]) for (const eigen of [false, true]) {
-    const [a, b] = [0, 1].map(() => automatHolen({ generation: gen, farbe: 0x0f7a4a, spiel: 'automat', eigen, trabanten: gen === 5 ? 4 : 0 }));
+test('Automaten: zwei gleiche teilen sich alle Formen, auch die kleinen Diamanten', () => { // sonst wächst der Speicher mit jedem Zimmerwechsel
+  for (const gen of [0, 1, 2, 3, 4, 5]) {
+    const [a, b] = [0, 1].map(() => automatHolen({ generation: gen, farbe: 0x0f7a4a, spiel: 'automat', trabanten: gen === 5 ? 4 : 0 }));
     assert.notEqual(a.g, b.g);
     netze(a.g).forEach((n, i) => assert.equal(n.geometry, netze(b.g)[i].geometry, `Generation ${gen}, Netz ${n.name}`));
   }
 });
 
-test('Automaten: beim Wechsel kann man sie dehnen, das Podest des eigenen bleibt dabei liegen', () => {
-  const hoehe = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).max.y; };
-  for (const eigen of [false, true]) {
-    const a = automatHolen({ generation: 1, farbe: 0x1a4ab0, spiel: 'automat', eigen }), vorher = hoehe(a.g), breit = eigen && new THREE.Box3().setFromObject(a.g.children.at(-1)).max.x;
-    a.dehnen(1.1, 0.5);
-    assert.ok(hoehe(a.g) < vorher * 0.6);
-    if (eigen) assert.equal(new THREE.Box3().setFromObject(a.g.children.at(-1)).max.x, breit);
-    a.dehnen(1, 1);
-    assert.ok(Math.abs(hoehe(a.g) - vorher) < 1e-9, 'wieder wie vorher');
-  }
+test('Automaten: beim Wechsel kann man sie dehnen, danach stehen sie wieder wie vorher', () => {
+  const hoehe = (o) => { o.updateMatrixWorld(true); return new THREE.Box3().setFromObject(o).max.y; }, a = automatHolen({ generation: 1, farbe: 0x1a4ab0, spiel: 'automat' }), vorher = hoehe(a.g);
+  a.dehnen(1.1, 0.5);
+  assert.ok(hoehe(a.g) < vorher * 0.6);
+  a.dehnen(1, 1);
+  assert.ok(Math.abs(hoehe(a.g) - vorher) < 1e-9);
 });
 
 const { funkenBauen } = await import('../js/teile/funken.js');
@@ -178,8 +172,8 @@ test('Funken: dreissig Geräte auf einmal sprengen den Vorrat nicht, und beim Le
 });
 
 test('Automaten: beim Bewegen drehen sich nur Propeller, Diamant, UFO und die kleinen Diamanten, das Gehäuse steht still', () => {
-  for (const { was, spiel, gen, eigen } of alle) {
-    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, eigen, trabanten: gen === 5 ? 4 : 0 }), lage = () => { a.g.updateMatrixWorld(true); return netze(a.g).map((n) => [...n.matrixWorld.elements]); };
+  for (const { was, spiel, gen } of alle) {
+    const a = automatHolen({ generation: gen, farbe: 0x1a4ab0, spiel, trabanten: gen === 5 ? 4 : 0 }), lage = () => { a.g.updateMatrixWorld(true); return netze(a.g).map((n) => [...n.matrixWorld.elements]); };
     a.bewegen?.(0);
     const vorher = lage();
     a.bewegen?.(1.3);

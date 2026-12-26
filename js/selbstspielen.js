@@ -1,6 +1,6 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
-//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)    api.design() -> Ausführung des Geräts, 0 bis 5
-//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null    api.verpasst()
+//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.design() -> Ausführung des Geräts, 0 bis 5
+//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null    api.raum({ tier, laeuft })    api.verpasst()
 import { SYMBOLE, RENNEN, CRASH } from './balance.js';
 import { runde } from './automat.js';
 import {
@@ -20,7 +20,8 @@ const bewegen = (el, bilder, ms, easing) => {
   const a = el.animate(bilder, { duration: ms, easing });
   return Promise.race([a.finished.catch(() => {}), warten(ms + 60)]);
 };
-const kartenHtml = (karten, verdeckt = 0) => karten.map((k) => `<span class="spielkarte${karteRot(k) ? ' rot' : ''}">${karteText(k)}</span>`).join('') + '<span class="spielkarte zu"></span>'.repeat(verdeckt);
+// Wert und Farbe stehen in der Ecke, so erkennt man eine Karte auch, wenn die nächste darüberliegt. \uFE0E: als Schriftzeichen in der Farbe der Karte, nicht als Emoji
+const kartenHtml = (karten, verdeckt = 0) => karten.map((k) => { const text = karteText(k), farbe = `${text.at(-1)}\uFE0E`; return `<span><span class="spielkarte${karteRot(k) ? ' rot' : ''}"><b>${text.slice(0, -1)}</b><i>${farbe}</i><em aria-hidden="true">${farbe}</em></span></span>`; }).join('') + '<span><span class="spielkarte zu"></span></span>'.repeat(verdeckt);
 
 // Farbe der Kurve beim Crash je Ausführung: im Flug, gewonnen, abgestürzt
 const KURVE = [['#8ff09a', '#c8ffb0', '#ff8a6a'], ['#a81c12', '#1c7a34', '#5a0c08'], ['#ffd84a', '#8dffb0', '#ff5a5a'], ['#ff3cc0', '#5dffa0', '#ff5a5a'], ['#ffd24a', '#a8f0a0', '#ff7a5a'], ['#a8ecff', '#a4ffc4', '#ff8a9a']];
@@ -34,7 +35,6 @@ const BAUEN = {
       const e = api.einsetzen();
       if (!e) return;
       const r = runde(e.vorteil);
-      api.raum({ ...r, gewinn: r.faktor * e.betrag });
       api.klang('hebel');
       api.klang('walzenAn');
       api.sagen('Die Walzen drehen sich');
@@ -130,13 +130,12 @@ const BAUEN = {
       const gewaehlt = wette, z = kugelWerfen(), start = RAD.indexOf(z);
       api.klang('walzenAn');
       api.sagen('Die Kugel rollt');
-      // Das Band zeigt die echte Reihenfolge im Kessel, die Zahl landet in der Mitte.
+      // Das Band zeigt die echte Reihenfolge im Kessel, die Zahl landet in der Mitte. Gemessen am Kessel (--z in style.css), so stimmt es auch, wenn das Fenster danach eine andere Grösse bekommt.
       const felder = Array.from({ length: 74 }, (_, k) => RAD[(start - 66 + k + 37 * 3) % 37]);
       band.innerHTML = felder.map(zelle).join('');
-      const breite = band.firstElementChild.getBoundingClientRect().width || 44, mitte = band.parentElement.clientWidth / 2;
-      const ziel = `translateX(${mitte - (66 + 0.5) * breite}px)`;
+      const mitten = (k) => `translateX(calc(50cqw - ${k + 0.5} * var(--z)))`, ziel = mitten(66);
       band.style.transform = ziel;
-      await bewegen(band, [{ transform: `translateX(${mitte - 4.5 * breite}px)` }, { transform: ziel }], 2600, 'cubic-bezier(.15,.6,.2,1)');
+      await bewegen(band, [{ transform: mitten(4) }, { transform: ziel }], 2600, 'cubic-bezier(.15,.6,.2,1)');
       api.klang('walzenAus');
       api.klang('walze');
       const r = rouletteErgebnis(gewaehlt, z, e.vorteil);
@@ -305,10 +304,10 @@ const BAUEN = {
 };
 
 // Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde. gesperrt: So heisst einer, solange man ihn nicht drücken kann.
-export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum, design, ...mehr }) {
+export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, design, ...mehr }) {
   let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
   const api = {
-    ...mehr, klang, raum, design,
+    ...mehr, klang, design,
     sagen(text) { ergebnis.className = 'ergebnis'; ergebnis.textContent = text; },
     einsetzen() { const e = einsetzen(); if (e) zustand = 'laeuft'; api.einsatz = e?.betrag; return e; },
     sperren(ja) { zustand = ja ? 'laeuft' : 'dran'; aktualisieren(); },

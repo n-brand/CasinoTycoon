@@ -139,19 +139,6 @@ function atlasMalen(c, stil, spiel) {
 const kunstwerke = {};
 export const kunst = (stil, spiel) => (kunstwerke[`${stil}/${spiel}`] ??= (() => { const t = canvasTex(ATLAS.B, ATLAS.H, (c) => atlasMalen(c, stil, spiel)); t.anisotropy = 8; return new THREE.MeshBasicMaterial({ map: t }); })());
 
-// ---- Leuchtturm über dem eigenen Neon-Automaten: was drei Sieben beim Einsatz der Gäste gerade zahlen, bei Crash der Rekord. Leinwand 460 x 512 ----
-export const TAFEL = [460, 512];
-export function tafelMalen(c, spiel, was, betrag) {
-  const [B, H] = TAFEL;
-  c.fillStyle = verlauf(c, [0, 0, 0, H], [[0, '#05021a'], [0.6, '#2a0a5e'], [1, '#6a0f6e']]); c.fillRect(0, 0, B, H);
-  c.strokeStyle = 'rgba(61,240,255,.28)'; c.lineWidth = 2; c.beginPath();
-  for (let i = 1; i < 10; i++) { c.moveTo(i * B / 10, 0); c.lineTo(i * B / 10, H); c.moveTo(0, i * H / 10); c.lineTo(B, i * H / 10); }
-  c.stroke();
-  if (spiel === 'crash') flugMalen(c, 'neon', B / 2, 140, 210); else for (const [k, s, y] of [[-1, 120, 150], [1, 120, 150], [0, 170, 135]]) symbolMalen(c, 'sieben', B / 2 + k * 128, y, s);
-  schreiben(c, was, B / 2, 286, 46, '#8ff6ff', { schein: '#3df0ff', max: B - 50 });
-  schreiben(c, betrag, B / 2, 392, 104, '#ffffff', { rand: '#ff2fb0', schein: '#ff2fb0', max: B - 50 });
-}
-
 // ---- Was auf dem Automaten steht: Walzen oder Faktor, dazu die Bilanz des Gastes. Leinwand 320 x 256. ----
 export const LEINWAND = [320, 256];
 // Was unter der Gewinnlinie steht, hängt fest am Symbol darüber. Jedes hat ein anderes darunter: So stehen dort drei gleiche nur, wenn auch auf der Linie drei gleiche stehen,

@@ -1,7 +1,7 @@
 // Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
 import { SYMBOLE, ZIMMER, SCHMUCK, RATEN, DIA, DRECK, RENNEN } from './balance.js';
-import { vipRang, vipFaktor, einsatz, rundenDauer } from './spiel.js';
+import { vipRang, vipFaktor, rundenDauer } from './spiel.js';
 import { generation, trabanten, stil, schmuck } from './aussehen.js';
 import { zahl, geld } from './zahlen.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
@@ -11,7 +11,7 @@ import { canvasTex } from './teile/helfer.js';
 import { leuchtzeit, zufall } from './teile/bausatz.js';
 import { dreckBauen } from './teile/dreck.js';
 import { automatHolen, GLANZ } from './teile/automaten.js';
-import { anzeigeMalen, tafelMalen, zufallssymbol, LEINWAND, TAFEL } from './teile/automatenbild.js';
+import { anzeigeMalen, zufallssymbol, LEINWAND } from './teile/automatenbild.js';
 import { funkenBauen } from './teile/funken.js';
 import { tischHolen, TISCHMASS, imUmriss } from './teile/tische.js';
 import { turmMalen, TURM } from './teile/tischbild.js';
@@ -27,13 +27,15 @@ import { fassadeBauen, GEHWEG } from './teile/fassade.js';
 const TEMPO = 4.2; // Meter pro Sekunde
 const GEHTEMPO = 2.3, RECHTS = 0.3; // so schnell gehen Menschen, und so weit rechts halten sie sich in der Tür
 const ANDRANG = 26; // mehr Leute zeigt der Eingang nicht gleichzeitig, die übrigen kommen ungesehen herein
-const FARBEN = [0x6a1ab0, 0xb01028, 0x1a4ab0, 0x0f7a4a, 0x8a6a10], EIGENER = 0xb01028; // Lack der Automaten in den Reihen und des eigenen
-const UMRISS = { reihe: [-0.55, -0.76, 0.55, 0.45], eigen: [-0.7, -0.7, 0.7, 0.7] }; // so viel Platz braucht ein Automat am Boden, in jeder Generation gleich
+const FARBEN = [0x6a1ab0, 0xb01028, 0x1a4ab0, 0x0f7a4a, 0x8a6a10]; // Lack der Automaten
+const UMRISS = [-0.55, -0.76, 0.55, 0.45]; // so viel Platz braucht ein Automat am Boden, in jeder Generation gleich
 // Neue Generation: Die Automaten tauschen nacheinander, in Sekunden. warten: nach dem Betreten des Zimmers, damit man die alten noch sieht.
 const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, warten: 0.5 };
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
 const OBEN = new THREE.Vector3(0, 1, 0);
+// Beim Selbstspielen: Von hier aus schaut die Kamera auf das Gerät, Tische sieht man eher vom Ende her, so füllen sie den schmalen Platz neben dem Fenster. Nirgends hängt dann eine Lampe davor (ein Test prüft es). fuellt: Anteil vom freien Platz
+const NAH = { automat: new THREE.Vector3(0.25, 0.57, 0.78).normalize(), tisch: new THREE.Vector3(0.75, 0.6, 0.27).normalize(), fuellt: 0.94 };
 export const WACHPLAETZE = [[1, 0.95, 2], [-1, 0.95, 2], [-1, 1.9, 2.6], [1, 1, 3.5], [-1, 1, 3.5]]; // Security am Eingang: Seite, neben dem Portal, vor der Mauer
 export const BUSCH = (tor) => (tor.n < 5 ? 1 : 1.75); // so weit neben dem Portal stehen die Buchsbäume, bei den grossen neben den Säulen
 const PUTZKNOEPFE = { hoechstens: 4, abstand: 1.3 }; // so viele schweben gleichzeitig über dem Dreck, und so viele Meter liegen sie mindestens auseinander
@@ -77,46 +79,33 @@ export function grundriss(nr, { groesse, einheiten }, rang) {
   ] };
 }
 
-// Ein Automat in der Reihe oder der eigene in der Ecke. aussehen: { generation, trabanten }. Beim Ausbauen wechselt nur das Modell (anziehen), Gast und Anzeige bleiben.
-function automatBauen([x, z, dx, dz], farbe, spiel, aussehen, eigen = false) {
+// Ein Automat. aussehen: { generation, trabanten }. Beim Ausbauen wechselt nur das Modell (anziehen), Gast und Anzeige bleiben.
+function automatBauen([x, z, dx, dz], farbe, spiel, aussehen) {
   const g = new THREE.Group(), tex = canvasTex(...LEINWAND, () => {}), schirm = new THREE.MeshBasicMaterial({ map: tex });
-  let tafel = null, darauf = '';
   g.position.set(x, 0, z);
   g.rotation.y = Math.atan2(-dx, -dz);
-  g.userData.umriss = eigen ? UMRISS.eigen : UMRISS.reihe;
+  g.userData.umriss = UMRISS;
   const a = {
     becher: [[x - dz * 0.675 + dx * 0.62, 0, z + dx * 0.675 + dz * 0.62]], // rechts vorne, zwischen zwei Geräten
     g, tex, walzen: [zufallssymbol(), zufallssymbol(), zufallssymbol()], zug: 0, gastId: null,
     sitze: [{ ort: new THREE.Vector3(x + dx * 1.2, 0, z + dz * 1.2), blick: Math.atan2(dx, dz) }], hebelArm: true,
-    text: spiel === 'crash' ? 'Crash' : undefined, gemalt: { zeile: eigen ? 'für dich' : 'frei', an: eigen },
+    text: spiel === 'crash' ? 'Crash' : undefined, gemalt: { zeile: 'frei', an: false },
     malen(o) {
       this.gemalt = o;
       anzeigeMalen(tex.image.getContext('2d'), this.modell.art, { walzen: this.walzen, text: this.text, ...o });
       tex.needsUpdate = true;
     },
-    holen: (neu) => automatHolen({ ...neu, farbe, spiel, eigen }),
+    holen: (neu) => automatHolen({ ...neu, farbe, spiel }),
     anziehen(m) {
       if (this.modell) g.remove(this.modell.g);
       this.modell = m;
       m.anzeige.material = schirm;
       this.hebel = m.hebel;
       this.hoehe = Math.min(2.75, m.hoehe + 0.2);
-      tafel?.map.dispose();
-      tafel?.dispose();
-      darauf = '';
-      tafel = m.tafel && new THREE.MeshBasicMaterial({ map: canvasTex(...TAFEL, () => {}) });
-      if (tafel) m.tafel.material = tafel;
       g.add(m.g);
       this.malen(this.gemalt);
     },
-    // Leuchttafel, die nur der eigene Neon-Automat hat. Es stehen nur echte Beträge darauf.
-    anschreiben(was, betrag) {
-      if (!tafel || darauf === was + betrag) return;
-      darauf = was + betrag;
-      tafelMalen(tafel.map.image.getContext('2d'), spiel, was, betrag);
-      tafel.map.needsUpdate = true;
-    },
-    wegraeumen() { for (const m of [schirm, tafel]) { m?.map.dispose(); m?.dispose(); } },
+    wegraeumen() { tex.dispose(); schirm.dispose(); },
   };
   a.anziehen(a.holen(aussehen));
   return a;
@@ -306,14 +295,14 @@ export function halleBauen(behaelter) {
 
   // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
   let bau = null, gebaut = '';
-  let aussehen = null, leuchtuhr = 0, nahVersatz = [0, 0]; // welche Generation die Automaten oder Tische hier zeigen (null = Zimmer ohne), Uhr aller Lichter, so weit rückt die Nahansicht zur Seite
+  let aussehen = null, leuchtuhr = 0; // welche Generation die Automaten oder Tische hier zeigen (null = Zimmer ohne), Uhr aller Lichter
   let betreten = false; // das Zimmer wurde gerade erst gezeigt, und seither hat man es noch nicht im Hellen gesehen
   let gesehen = [], gezeichnet = null; // Aussehen je Zimmer, als man es zuletzt sah oder das Spiel begann, und der Spielstand dazu. Was im Büro dazukam, sieht man so beim nächsten Besuch entstehen.
   const funken = funkenBauen(), schatten = schattenBauen();
   szene.add(funken.g, schatten.netz);
   let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
-  let empfang, buesche, eintreiber = [], team, eigener, automaten = [], rennbahn = null, tuer, treffpunkt, personalplaetze;
-  const geraete = () => [...automaten, eigener, rennbahn].filter(Boolean); // alles, was beim Ausbauen sein Modell wechselt
+  let empfang, buesche, eintreiber = [], team, automaten = [], rennbahn = null, tuer, treffpunkt, personalplaetze;
+  const geraete = () => (rennbahn ? [...automaten, rennbahn] : automaten); // alles, was beim Ausbauen sein Modell wechselt
   let gross = 0, huelle = null, fassade = null, einzug = null; // gezeigte Grösse, Boden, Wände und Licht dazu (raum.js) oder das Haus von aussen (fassade.js), und wie weit neue Wände schon gewachsen sind
   let zier = null, zierDa = '', zierListe = [], bandzeit = 0; // Werbung, Getränke und was sonst dazukam (schmuck.js)
   const putzknoepfe = []; // { el, k: Nummer der Stelle in schmutz, ort: [x, z] }
@@ -322,7 +311,6 @@ export function halleBauen(behaelter) {
   let auftritt = null, fokus = null, parkend = null; // Ankunft des Diamant-VIPs, Nahblick darauf, geparkte VIP-Limousine
   const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 140);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
-  let nahAnsicht;
   const blick = ANSICHT.ziel.clone(); // dahin schaut die Kamera
   let pendelzeit = 0;
   const versatz = new THREE.Vector2(), verdeckt = new THREE.Vector2(); // versatz: Pixel, um die die Mitte nach links und nach oben rückt. verdeckt: so viele Pixel verdeckt „Ausbauen“ rechts oder unten
@@ -331,7 +319,7 @@ export function halleBauen(behaelter) {
   let leute = null, umgebung = -1, gastgeberin = null; // wer wo geht (gehen.js), wie viele Dinge beim letzten Ablesen im Raum standen, Dame am Empfang
   const personal = [], tuersteher = [];
   const texteInLuft = [];
-  let flug = null, eigeneRunde = null, nah = false, nachbau = false, steht = false;
+  let flug = null, nah = null, nachbau = false, steht = false; // nah: Beim Selbstspielen schaut die Kamera nur auf das erste Gerät, siehe nahansicht
 
   // sitz: Nummer des Gästeplatzes im Zimmer -> Automat oder Tisch und Stuhl
   const sitzFinden = ({ platz, vip }) => {
@@ -360,8 +348,7 @@ export function halleBauen(behaelter) {
     bau = new THREE.Group();
     szene.add(bau);
     automaten = [];
-    eigener = rennbahn = null;
-    eigeneRunde = null;
+    rennbahn = null;
     personal.length = tuersteher.length = 0;
     putzbar = false;
     eintreiber = [];
@@ -386,9 +373,8 @@ export function halleBauen(behaelter) {
     abstandSetzen();
     if (flug) { versatz.copy(flug.versatz); flug = null; ausschnittSetzen(); } // mitten im Flug neu gebaut: gleich am Ziel
     pendelzeit = 0;
-    const da = nah ? nahAnsicht : ANSICHT;
-    kamera.position.copy(da.ort);
-    blick.copy(da.ziel);
+    kamera.position.copy(ANSICHT.ort);
+    blick.copy(ANSICHT.ziel);
     kamera.lookAt(blick);
   }
 
@@ -477,12 +463,7 @@ export function halleBauen(behaelter) {
     if (empfang) bau.add(empfang, buesche);
     const neu = aussehenVon(s), alt = gesehen[s.aktuell];
     aussehen = alt?.generation < neu?.generation ? alt : neu;
-    if (spiel === 'automat' || spiel === 'crash') {
-      eigener = automatBauen([W / 2 - 1.05, -D / 2 + 1.05, -Math.SQRT1_2, Math.SQRT1_2], EIGENER, spiel, aussehen, true);
-      bau.add(eigener.g);
-    }
     if (spiel === 'rennen') bahnAufstellen(plan);
-    nahSetzen(plan);
     ansichtSetzen(W, D, aussen ? plan.tor.n : 0, vip ? 1.9 : 0);
     return plan;
   }
@@ -490,20 +471,6 @@ export function halleBauen(behaelter) {
 
   // ---- Aussehen der Automaten und Tische: beim Bau des Zimmers gleich richtig, beim Ausbauen wechseln sie sichtbar ----
   const aussehenVon = (s, i = s.aktuell) => { const { id } = ZIMMER[i], { stufen } = s.zimmer[i], g = generation(id, stufen); return g === null ? null : { generation: g, trabanten: trabanten(id, stufen) }; };
-  // Beim Selbstspielen: vor dem eigenen Automaten, für hohe Modelle etwas weiter weg, sonst schräg vor dem ersten Tisch. So hängt kein Kronleuchter vor der Kamera, und der ganze Tisch passt neben das Fenster.
-  function nahSetzen({ stellplaetze, spiel, bahn } = plan) {
-    if (bahn) { // wie beim Fernsehen: über den Köpfen, von dort schwenkt sie mit dem eigenen Tier mit (rennenVerfolgen)
-      nahAnsicht = { ort: new THREE.Vector3(0, 4.4 + 0.5 * bahn.mass, bahn.vorne + 3.4 + 1.6 * bahn.mass), ziel: meinTier(bahn) };
-      return;
-    }
-    if (!eigener) {
-      const [tx, tz] = stellplaetze[0], frei = (behaelter.clientWidth - 2 * nahVersatz[0]) / behaelter.clientHeight, hoch = 2 * 4.4 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)), k = Math.max(1, (spiel === 'blackjack' ? 2.7 : 3.4) / (hoch * frei));
-      nahAnsicht = { ort: new THREE.Vector3(tx + 2.5 * k, 0.9 + 2.4 * k, tz + 2.7 * k), ziel: new THREE.Vector3(tx, 0.95, tz) };
-      return;
-    }
-    const { x, z } = eigener.g.position, h = eigener.modell.hoehe, k = Math.max(1, (h + 0.05) / 2.95);
-    nahAnsicht = { ort: new THREE.Vector3(x - 3.3 * k, 2.35 + 0.4 * k, z + 3.4 * k), ziel: new THREE.Vector3(x, 1.45 + Math.max(0, h - 2.55) * 0.42, z) };
-  }
   function aussehenAbgleichen(s) {
     const neu = aussehenVon(s), alt = aussehen;
     gesehen[s.aktuell] = neu;
@@ -515,7 +482,7 @@ export function halleBauen(behaelter) {
       const modell = a.holen(neu); // jetzt gleich für alle, sonst stockt mitten im Wechsel das Bild
       a.modell.dehnen(1, 1); // falls der vorige Wechsel noch läuft
       a.wechsel = zurueck || ruhig.matches ? null : { t: -i * schritt - (betreten ? WECHSEL.warten : 0), gross, modell };
-      if (!a.wechsel) umziehen(a, modell); else if (!i || a === eigener || a === rennbahn) renderer.compile(modell.g, kamera, szene); // damit das erste Bild danach nicht stockt
+      if (!a.wechsel) umziehen(a, modell); else if (!i || a === rennbahn) renderer.compile(modell.g, kamera, szene); // damit das erste Bild danach nicht stockt
     });
     alteFreigeben();
   }
@@ -531,9 +498,7 @@ export function halleBauen(behaelter) {
   function umziehen(a, modell) {
     bilderVon(a, (b) => alteBilder.add(b));
     a.anziehen(modell);
-    if (a !== eigener) return;
-    nahSetzen();
-    if (nah) fliegen(nahAnsicht, ...nahVersatz);
+    if (nah && a === automaten[0]) nahFliegen();
   }
   // Das alte Modell duckt sich hinter dem Lichtring, das neue springt heraus. Ohne modell: gerade gekauft, vorher stand dort nichts.
   function wechselBewegen(a, dt) {
@@ -556,9 +521,10 @@ export function halleBauen(behaelter) {
     bau.add(rennbahn.g);
   }
   const meinTier = ({ mass }) => new THREE.Vector3(rennbahn.eigenes[0], 1.05 * mass, rennbahn.eigenes[1]);
+  const rennplatz = ({ mass, vorne }) => new THREE.Vector3(0, 4.4 + 0.5 * mass, vorne + 3.4 + 1.6 * mass); // wie beim Fernsehen: über den Köpfen, von dort schwenkt sie mit dem eigenen Tier mit
   function rennenVerfolgen(dt) {
-    blick.lerp(meinTier(plan.bahn), 1 - Math.exp(-dt * 5));
-    kamera.position.copy(nahAnsicht.ort);
+    blick.lerp(meinTier(plan.bahn), 1 - Math.exp(-dt * 9)); // straff, denn neben dem Fenster ist nur ein schmaler Streifen frei
+    kamera.position.copy(rennplatz(plan.bahn));
     kamera.lookAt(blick);
   }
   const aufPodest = (x, z) => (rennbahn ? automaten.reduce((hoch, { g: { position: o } }) => Math.max(hoch, podesthoehe(x - o.x, z - o.z)), 0) : 0);
@@ -1007,9 +973,7 @@ export function halleBauen(behaelter) {
     }
     if (aussehen && !dunkel) { aussehenAbgleichen(s); betreten = false; }
     rennbahn?.zeigen(z, rundenDauer(s, s.aktuell));
-    if (eigener) {
-      if (plan.spiel === 'crash') eigener.anschreiben('REKORD IM HAUS', geld(s.statistik.gaeste.hoechster)); else eigener.anschreiben('ZAHLT GÄSTEN', geld(einsatz(s, s.aktuell) * SYMBOLE[0].faktor));
-    }
+    if (nah && nachbau && (rennbahn || automaten[0].modell)) { nahFliegen(); flug.t = 1; } // neu gebaut, während man selbst spielt: gleich dort
     gaesteAbgleichen(s);
     const neuGebaut = nachbau;
     nachbau = false;
@@ -1099,7 +1063,7 @@ export function halleBauen(behaelter) {
     if (plan.spiel === 'roulette') a.gefallen(e.ergebnis.zahl);
     if (rennbahn && e.gewinn > e.einsatz && figuren.has(e.gast.id)) figuren.get(e.gast.id).jubelBis = leuchtuhr + 3; // auf den Sieger gesetzt
     a.zug = 1;
-    if (rennbahn) a.summe = (a.summe ?? 0) + e.einnahme; else betragZeigen(e.einnahme, a.hebelArm ? a.g.position : p.sitz.ort, a.hoehe);
+    if (rennbahn) a.summe = (a.summe ?? 0) + e.einnahme; else if (!nah || a === automaten[0]) betragZeigen(e.einnahme, a.hebelArm ? a.g.position : p.sitz.ort, a.hoehe); // bei der Nahansicht schwebten die Beträge der Nachbarn riesig vor der Kamera
   }
   function betragZeigen(betrag, { x, z }, hoehe) {
     if (ruhig.matches || texteInLuft.length > 30 || !betrag) return;
@@ -1110,13 +1074,33 @@ export function halleBauen(behaelter) {
     texteInLuft.push({ t, alter: 0 });
   }
 
-  // Kamera zum eigenen Automaten oder zurück. rechts, unten: so viele Pixel rückt die Mitte nach links und nach oben, weil dort ein Fenster steht.
-  function eigenerAutomat(neu, rechts = 0, unten = 0) {
-    if (neu === nah) return;
-    nah = neu;
-    nahVersatz = [rechts, unten];
+  // Selbst spielen: Die Kamera schaut schräg auf das erste Gerät der Reihe. frei: [links, oben, rechts, unten] in Bildpunkten, so viel vom Bild liegt neben dem Fenster. null = zurück zum ganzen Zimmer
+  function nahansicht(frei) {
+    if (String(frei) === String(nah)) return;
+    nah = frei;
     if (rennbahn && !nah) rennbahn.tier = null;
-    if (nah) { nahSetzen(); fliegen(nahAnsicht, rechts, unten); } else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2);
+    if (nah) nahFliegen(); else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2);
+  }
+  // So nah heran, dass das ganze Gerät samt Croupier gerade noch in den freien Teil des Bildes passt
+  function nahFliegen() {
+    const [links, oben, rechts, unten] = nah, hoch = behaelter.clientHeight;
+    if (rennbahn) return fliegen({ ort: rennplatz(plan.bahn), ziel: meinTier(plan.bahn) }, (behaelter.clientWidth - links - rechts) / 2, (hoch - oben - unten) / 2);
+    const { g, modell, mitarbeiter, hebelArm } = automaten[0], lupe = hoch / 2 / Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2));
+    const her = hebelArm ? NAH.automat : NAH.tisch, quer = new THREE.Vector3().crossVectors(OBEN, her).normalize(), auf = new THREE.Vector3().crossVectors(her, quer), ziel = g.position.clone().setY(1);
+    const ecken = [], p = new THREE.Vector3(), merken = () => { p.sub(ziel); ecken.push([p.dot(quer), p.dot(auf), p.dot(her)]); }; // so weit rechts, oben und zur Kamera hin
+    modell.dehnen(1, 1); // falls es gerade erst erschienen ist und noch federt
+    g.updateWorldMatrix(true, true);
+    modell.g.traverse((o) => { const orte = o.isMesh && !o.userData.schein && o.geometry.attributes.position; for (let i = 0; i < orte?.count; i++) { p.fromBufferAttribute(orte, i).applyMatrix4(o.matrixWorld); merken(); } });
+    if (mitarbeiter) { mitarbeiter.g.getWorldPosition(p).y = 1.8; merken(); }
+    const imBild = (weit) => { // was das Gerät aus dieser Entfernung bedeckt, in Bildpunkten von der Mitte aus
+      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const [x, y, z] of ecken) { const k = lupe / (weit - z); x0 = Math.min(x0, x * k); x1 = Math.max(x1, x * k); y0 = Math.min(y0, y * k); y1 = Math.max(y1, y * k); }
+      return [x0, x1, y0, y1];
+    };
+    let nahe = 2.5, weit = 60;
+    for (let i = 0; i < 16; i++) { const mitte = (nahe + weit) / 2, [x0, x1, y0, y1] = imBild(mitte); if (x1 - x0 < (rechts - links) * NAH.fuellt && y1 - y0 < (unten - oben) * NAH.fuellt) weit = mitte; else nahe = mitte; }
+    const [x0, x1, y0, y1] = imBild(weit);
+    fliegen({ ort: ziel.clone().addScaledVector(her, weit), ziel }, (behaelter.clientWidth + x0 + x1 - links - rechts) / 2, (hoch - y0 - y1 - oben - unten) / 2);
   }
   function fliegen({ ort, ziel }, links, hoch) {
     flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz.clone(), ort, ziel, versatz: new THREE.Vector2(links, hoch) };
@@ -1129,13 +1113,8 @@ export function halleBauen(behaelter) {
     if (!nah) fliegen(ANSICHT, rechts / 2, unten / 2);
   }
 
-  // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis. Beim Rennen { tier, laeuft }: Über diesem schwebt ein Pfeil, solange das Fenster offen ist oder die Wette läuft.
-  function eigeneRundeZeigen(r) {
-    if (rennbahn) rennbahn.tier = nah || r.laeuft ? r.tier : null;
-    if (!eigener || !r.walzen) return;
-    eigener.zug = 1;
-    eigeneRunde = { r, t: ruhig.matches ? 9 : 0, bild: 0 };
-  }
+  // Beim Rennen { tier, laeuft }: Über diesem schwebt ein Pfeil, solange das Fenster offen ist oder die Wette läuft.
+  function rennwahl({ tier, laeuft }) { if (rennbahn) rennbahn.tier = nah || laeuft ? tier : null; }
 
   // f.weg ist der Auftrag einer Figur. Wer ihn neu setzt (figurSchicken), schickt sie los, leer heisst angekommen. Den genauen Weg um alle anderen herum sucht gehen.js.
   // Wer neu dazukommt (f.kommt), erscheint erst, wenn an seinem Anfang Platz ist. An der Drehtür (f.tuergang) steht still, wer auf ein freies Viertel wartet oder darin mitgeht.
@@ -1330,18 +1309,6 @@ export function halleBauen(behaelter) {
       x.t.position.y += dt * 0.7;
       if (x.alter > 0.9) { szene.remove(x.t); texteInLuft.splice(i, 1); }
     }
-    if (eigeneRunde) {
-      const e = eigeneRunde;
-      e.t += dt;
-      e.bild -= dt;
-      const fertig = e.t >= 1.25;
-      if (fertig || e.bild <= 0) {
-        e.bild = 0.07;
-        eigener.walzen = e.r.walzen.map((id, i) => (e.t >= 0.65 + i * 0.3 ? id : zufallssymbol()));
-        eigener.malen({ gewinn: fertig && e.r.gewinn > 0, zeile: !fertig ? '' : e.r.gewinn ? `+${zahl(e.r.gewinn)}` : 'kein Gewinn' });
-        if (fertig) eigeneRunde = null;
-      }
-    }
     (huelle ?? fassade)?.bewegen(leuchtuhr);
     zier?.bewegen(leuchtuhr, ruhig.matches ? 0 : dt);
     if (einzug !== null) { // neue Wände wachsen aus dem Boden und federn etwas nach, dann kommt das Schild
@@ -1389,6 +1356,7 @@ export function halleBauen(behaelter) {
     kamera.updateProjectionMatrix();
     abstandSetzen();
     ausschnittSetzen();
+    if (nah) nahFliegen();
     if (steht) { renderer.render(szene, kamera); schilderStellen(); } // nach dem Ändern der Grösse wäre das Bild sonst leer
   }
   new ResizeObserver(anpassen).observe(behaelter);
@@ -1416,6 +1384,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, nahansicht, rennwahl, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
   return schnittstelle;
 }
