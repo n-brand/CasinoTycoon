@@ -2,7 +2,7 @@
 
 **Live:** [https://n-brand.github.io/CasinoTycoon/](https://n-brand.github.io/CasinoTycoon/)
 
-Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Von Anfang an offen sind Spielautomaten, Bar, Eingang und Toiletten. Freischalten kann man Blackjack, Roulette, Crash und Poker, danach endlos.
+Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Von Anfang an offen sind Spielautomaten, Bar, Eingang und Toiletten. Freischalten kann man Blackjack, Roulette, Crash, Poker und zuletzt das Pferderennen, danach endlos.
 
 Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 
@@ -25,6 +25,7 @@ Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 - Unten in der Mitte stehen immer die Werte des gezeigten Zimmers: Einnahmen pro Minute, Preis und Dauer einer Runde, Anzahl Automaten oder Tische und Gäste. Rechts daneben sind Hausvorteil, Selbst spielen und Ausbauen. Das Fenster „Ausbauen“ ist von Anfang an offen und zeigt immer das gezeigte Zimmer. Der Raum bleibt daneben zu sehen, so siehst du sofort, was dazukommt.
 - Oben stehen Kasse, Uhr und Datum im Spiel. Ein Spieltag dauert 10 gespielte Minuten. Unter der Glocke stehen die Meldungen, unter dem Pokal die Erfolge.
 - Escape öffnet das Pausenmenü (auf dem Handy über die Einstellungen). Alles steht still und braucht kaum Leistung.
+- Im Pferderennen wetten alle Gäste auf dasselbe Rennen. Spielst du selbst, wählst du eines der sechs Tiere und gibst den Start frei, die Kamera folgt ihm bis ins Ziel. Mit höheren Einsätzen werden aus Eseln Ponys, Rennpferde und am Schluss Einhörner aus Diamant.
 - VIPs tragen Anzug oder Abendkleid mit etwas Gold und setzen in den Spielzimmern ein Mehrfaches. Mehr davon bringt der Eingang, ab Stufe 3 der VIP-Betreuung mit einer eigenen Tür.
 - Alle 15 Minuten fährt ein Diamant-VIP mit Limousine und Leibwächtern vor, wann der nächste kommt, steht oben neben der Uhr. Er setzt 10-mal so viel wie ein VIP. Mit „Folgen“ in der Meldung, oben neben der Uhr oder einem Klick auf ihn geht die Ansicht mit ihm mit, vom Vorfahren bis zur Abfahrt. Danach steht seine Bewertung in der Zeitung: Gefällt es ihm, kommen eine Weile mehr Gäste und der nächste früher. Am meisten zählt dabei ein niedriger Hausvorteil. Fährt man mit der Maus über ihn oder einen Geldeintreiber, steht da, was es mit ihm auf sich hat.
 - Am Anfang ist alles sehr dreckig, und Dreck vertreibt Gäste. Klick auf die Besen über dem Dreck und putze selbst, oder stelle je Zimmer eine Putzkraft ein, sie kostet einen festen Lohn pro Minute.

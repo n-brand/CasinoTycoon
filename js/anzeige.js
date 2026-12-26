@@ -47,7 +47,7 @@ const SPIELHINWEIS = {
   roulette: 'Das Rad hat 37 gleich wahrscheinliche Zahlen. Der Hausvorteil ändert nur den Gewinn, nie das Rad.',
   crash: 'Der Faktor steigt, bis er abstürzt. Jeder Ausstieg ist im Schnitt gleich gut. Wechselst du den Tab, steigst du automatisch aus.',
   poker: 'Fünf Karten aus einem frischen Deck, bezahlt wird nach Blatt. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
-  rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Wer gewinnt, wird nach den Chancen ausgelost, egal worauf jemand setzt. Der Hausvorteil ändert nur die Quoten.',
+  rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Ausgelost wird nach den Chancen, egal worauf jemand setzt.',
 };
 
 const VORTEIL = {
@@ -357,6 +357,7 @@ export const speicherZeigen = (geklappt) => setzen($('speicherInfo'), geklappt
   ? 'Wird automatisch in diesem Browser gespeichert, alle 10 Sekunden und nach jedem Kauf. Die Lautstärken auch.'
   : 'Dieser Browser erlaubt gerade kein Speichern, zum Beispiel im privaten Modus. Dein Fortschritt geht beim Schließen verloren.');
 export const hatAtmosphaere = () => raum.atmosphaere;
+export const rennklang = () => raum.rennklang?.() ?? [0, 0]; // [Hufe, Publikum], in anderen Zimmern still
 export const anhalten = (ja) => raum.anhalten(ja);
 
 // ---- Anzeigen über der Halle ----
@@ -676,7 +677,7 @@ function spielenZeichnen(s) {
     spiel = spielBauen(ZIMMER[i].spiel, {
       feld: $('spielfeld'), knoepfe: $('spielknoepfe'), ergebnis: $('ergebnis'),
       einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.eigeneRunde(r), design: () => Number($('fenster-spielen').dataset.design),
-      zimmer: () => stand.zimmer[i], mitwetten: (tier) => aktion.mitwetten(i, tier), ergebnis: () => (stand.offen.betrag ? stand.offen.ergebnis ?? null : { faktor: 0, name: '' }), lage: () => raum.rennlage?.() ?? null, // nur beim Rennen
+      zimmer: () => stand.zimmer[i], mitwetten: (tier) => aktion.mitwetten(i, tier), ausgang: () => (stand.offen.betrag ? stand.offen.ergebnis ?? null : { faktor: 0, name: '' }), lage: () => raum.rennlage?.() ?? null, // nur beim Rennen
     });
     setzen($('spielTitel'), `Selbst spielen: ${SPIELNAME[ZIMMER[i].spiel]}`);
     setzen($('spielHinweis'), SPIELHINWEIS[ZIMMER[i].spiel]);

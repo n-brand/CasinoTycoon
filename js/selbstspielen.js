@@ -1,6 +1,6 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
 //   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)    api.design() -> Ausführung des Geräts, 0 bis 5
-//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ergebnis() -> { faktor, name } oder null    api.lage() -> Rang je Tier oder null
+//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null
 import { SYMBOLE, RENNEN } from './balance.js';
 import { runde } from './automat.js';
 import {
@@ -232,6 +232,7 @@ const BAUEN = {
     let tier = 0, uhr = null;
     function zeichnen() {
       const { rennen: r, hausvorteil } = api.zimmer(), lage = r?.folge ? api.lage() : null;
+      api.raum({ tier, laeuft: !!uhr }); // im Raum schwebt ein Pfeil über ihm
       zeilen.forEach((el, i) => {
         const text = r ? `${faktorText(rennQuote(r.folge ? r.vorteil : hausvorteil, RENNEN.chancen[r.form[i]]))}${lage ? ` · ${lage[i]}.` : ''}` : '';
         if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
@@ -244,14 +245,13 @@ const BAUEN = {
     return Object.assign([{ text: 'Start!', start: true, warten: () => (api.zimmer().rennen?.folge ? 'Rennen läuft …' : ''), tun() {
       if (!api.einsetzen()) return;
       api.mitwetten(tier);
-      api.raum({ tier });
       api.sagen(`${RENNEN.namen[tier]} läuft für dich`);
       uhr = setInterval(() => { // läuft auch weiter, wenn man das Fenster schliesst
-        const r = api.ergebnis();
-        if (!r) return;
+        const r = api.ausgang();
+        if (!r) return api.raum({ tier, laeuft: true });
         clearInterval(uhr);
         uhr = null;
-        api.raum(null);
+        api.raum({ tier });
         api.fertig(r.faktor, r.name);
       }, 120);
     } }], { zeichnen });

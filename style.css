@@ -242,6 +242,9 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .bilanz.plus { color: var(--gut); }
 .plusGeld { position: absolute; top: 26px; right: 0; font-weight: 700; color: #ffdf8f; text-shadow: 0 1px 3px #000; pointer-events: none; animation: steigen 1s ease-out forwards; }
 @keyframes steigen { to { transform: translateY(-26px); opacity: 0; } }
+/* Pferderennen in 2D: sechs Bahnen, rechts das Ziel */
+.bahnen { padding: 8px 12px; background: #a9845233; } .bahnen > div { display: grid; grid-template-columns: 24px 58px minmax(0, 1fr); align-items: center; gap: 8px; height: 27px; } .bahnen b { display: grid; place-items: center; height: 21px; border-radius: 5px; color: #fff; font-size: .85rem; } .bahnen span { font-size: .85rem; font-weight: 700; color: #ffe39a; }
+.bahnen i { position: relative; height: 24px; margin-right: 24px; border-bottom: 2px solid #e9e4d644; } .bahnen i::after { content: ""; position: absolute; left: 100%; top: 0; bottom: 0; width: 8px; background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 8px 8px; } .bahnen em { position: absolute; top: -1px; width: 24px; height: 24px; margin-left: -12px; transition: left .12s linear; } .bahnen em svg { width: 24px; height: 24px; } .bahnen .sieger { background: #ffd23a33; border-radius: 6px; }
 .warteschlange { display: flex; justify-content: center; height: 40px; padding: 4px 0; background: #4d1a15; }
 .warteschlange svg { width: 28px; }
 .kurz { display: grid; place-items: center; height: 28px; font-size: .72rem; font-weight: 700; color: #2b2418; background: var(--papier); border-radius: 2px; }
@@ -292,7 +295,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .nurZimmer .ausbau { display: flex; gap: 7px; margin: 0 -9px; padding: 0 9px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 9px; } .nurZimmer .ausbauKopf, .nurZimmer #verbesserungen { display: contents; }
   .nurZimmer .kauf, .nurZimmer .putzen { flex: 0 0 158px; display: grid; grid-template: "bild text" 1fr "knopf knopf" auto / 25px minmax(0, 1fr); gap: 5px 7px; align-items: start; padding: 6px 7px 7px; border: 1px solid var(--linie) !important; border-radius: 9px; background: var(--wand2); scroll-snap-align: start; } .nurZimmer .kauf[hidden] { display: none; }
   .nurZimmer .kauf .bild { height: 25px; } .nurZimmer .kauf b { display: block; font-size: .84rem; line-height: 1.15; } .nurZimmer .kauf small { display: block; font-size: .7rem; line-height: 1.25; } .nurZimmer .kauf p { display: none; font-size: .72rem; line-height: 1.2; } .nurZimmer .kauf .wirkung, .nurZimmer .kauf .bringt:not(:empty) { display: block; }
-  .nurZimmer .kauf button { grid-area: knopf; min-height: 34px; padding: 3px 6px; font-size: .92rem; } .nurZimmer .putzen button small:not(:empty) { display: inline; margin-left: 6px; font-size: .74rem; }
+  .nurZimmer .kauf button { grid-area: knopf; min-height: 34px; padding: 3px 6px; font-size: .92rem; } .nurZimmer .putzen button { white-space: normal; line-height: 1.12; } .nurZimmer .putzen button small:not(:empty) { display: inline-block; margin-left: 5px; font-size: .74rem; white-space: nowrap; }
   [data-fenster=ausbauen] .mitte { justify-self: stretch; } [data-fenster=ausbauen] .folgen { bottom: calc(var(--ueber, 385px) + 7px); } [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 168px); bottom: calc(var(--ueber, 385px) + 7px); } /* --ueber: so weit oben beginnt die Leiste (platzHalten) */
   .raumkacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .raumkachel { min-height: 170px; padding: 10px 12px; } .raumkachel svg { width: 64px; height: 64px; }
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }

@@ -2,7 +2,7 @@
 import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
-import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
+import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere, rennklang } from './ton.js';
 import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, FASSADEN, DRECK } from './balance.js';
 import { generation, stil } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
@@ -217,6 +217,7 @@ function takt() {
       for (const e of sp.schritt(stand, SCHRITT)) {
         if (schritte < 20) anzeige.ereignisZeigen(e);
         if (e.art === 'runde' && e.einsatz && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
+        if (e.art === 'rennen' && e.was === 'start' && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) ton('rennglocke');
         if (e.art === 'dia') diaEreignis(e);
         if (e.art === 'dreck') anzeige.melden(`${ZIMMER[e.zimmer].name}: ${DRECK.namen[e.stufe]}. ${anzeige.dreckText(stand, e.zimmer)}.`, zeigen(e.zimmer, 'Anschauen'));
         if (e.art === 'sieg') {
@@ -233,7 +234,7 @@ function takt() {
     }
   }
   erfolgeMelden();
-  if (anzeige.hatAtmosphaere()) atmosphaere(stand.zimmer[stand.aktuell].gaeste.length);
+  if (anzeige.hatAtmosphaere()) { atmosphaere(stand.zimmer[stand.aktuell].gaeste.length); rennklang(...anzeige.rennklang()); }
   if (!document.hidden) zeichnen();
 }
 

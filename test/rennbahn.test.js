@@ -161,18 +161,21 @@ test('Weniger Bewegung: Die Tiere stehen an der Startlinie, gerechnet wird trotz
   } finally { bewegung.matches = false; }
 });
 
-test('Kamera: Beim Selbstspielen sind Ziellinie und Bogen neben dem Fenster zu sehen, in jeder Grösse und Fensterbreite', () => {
+test('Kamera: Beim Selbstspielen bleibt das eigene Tier neben dem Fenster im Bild, vom Start bis ins Ziel, in jeder Grösse und Fensterbreite', () => {
   const { schleife } = B, { clientWidth, clientHeight } = behaelter;
   try {
-    for (const [breit, hoch, rechts, unten] of [[1920, 960, 480, 0], [1366, 730, 440, 0], [1024, 730, 420, 0], [375, 812, 0, 190]]) for (const groesse of [0, 2, 4]) {
+    for (const [breit, hoch, rechts, unten] of [[1920, 960, 790, 0], [1366, 730, 790, 0], [1024, 730, 620, 0], [375, 812, 0, 500]]) for (const groesse of [0, 4]) {
       Object.assign(behaelter, { clientWidth: breit, clientHeight: hoch });
-      const h = halleBauen(behaelter), s = haus((z) => Object.assign(z, { groesse, einheiten: 1 })), { zielX, z0, r, breit: b } = bahnmass(groesse);
-      h.zeichnen(s); h.eigenerAutomat(true, rechts / 2, unten); laufen(1.5);
-      B.kamera.updateMatrixWorld(); B.kamera.updateProjectionMatrix();
-      for (const [was, y, dz] of [['Ziellinie innen', 0, -b / 2], ['Ziellinie aussen', 0, b / 2], ['Zielbogen', 2.8, 0]]) {
-        const p = B.kamera.position.clone().set(zielX, y, z0 + r + dz).project(B.kamera), x = (p.x + 1) / 2 * breit, yy = (1 - p.y) / 2 * hoch;
-        assert.ok(p.z < 1 && x > -5 && x < breit - rechts + 5 && yy > 0 && yy < hoch - unten * 2, `${breit} × ${hoch}, Grösse ${groesse}: ${was} bei ${Math.round(x)}, ${Math.round(yy)}`);
-      }
+      const h = halleBauen(behaelter), s = haus((z) => { Object.assign(z, { groesse, einheiten: 1 }); z.stufen.personal = 6; }), rng = wuerfel(3);
+      h.zeichnen(s); h.eigenerAutomat(true, rechts / 2, unten / 2.6); h.eigeneRunde({ tier: 3, laeuft: true }); laufen(1.2);
+      let k = 0, kleinste = 9, groesste = 0;
+      laufen(sp.rundenDauer(s, RENN), { je: () => {
+        const mitte = ort(tiere()[3]), bild = [0, 1.2].map((y) => { const p = B.kamera.position.clone().set(mitte[0], y, mitte[1]).project(B.kamera); return [(p.x + 1) / 2 * breit, (1 - p.y) / 2 * hoch]; }), [[x, fuss], [, ruecken]] = bild;
+        assert.ok(x > 10 && x < breit - rechts - 10 && ruecken > 0 && fuss < hoch - unten + 25, `${breit} × ${hoch}, Grösse ${groesse}: bei ${Math.round(x)}, ${Math.round(ruecken)} bis ${Math.round(fuss)}`);
+        kleinste = Math.min(kleinste, (fuss - ruecken) / hoch); groesste = Math.max(groesste, (fuss - ruecken) / hoch);
+        if (++k % 3 === 0) { sp.schritt(s, 0.1, rng); h.zeichnen(s); }
+      } });
+      assert.ok(kleinste > 0.03 && groesste < 0.3, `gut zu erkennen: ${kleinste.toFixed(2)} bis ${groesste.toFixed(2)} der Bildhöhe`);
     }
   } finally { Object.assign(behaelter, { clientWidth, clientHeight }); B.schleife = schleife; }
 });

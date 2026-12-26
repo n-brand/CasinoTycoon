@@ -15,7 +15,7 @@ export function lautstaerkenLesen(text) {
 
 let an = lies(SCHLUESSEL.an) !== 'aus';
 const laut = lautstaerkenLesen(lies(SCHLUESSEL.laut));
-let kontext = null, regler = null, haupt = null, rauschen = null, musik = null, walzen = null, halle = null, letzterGast = 0;
+let kontext = null, regler = null, haupt = null, rauschen = null, musik = null, walzen = null, halle = null, rennen = null, letzterGast = 0;
 
 export const tonAn = () => an;
 export const lautstaerken = () => ({ ...laut });
@@ -145,6 +145,10 @@ const KLAENGE = {
   },
   wischen() { geraeusch(0, 0.13, { pegel: 0.2, hoehe: 1500, guete: 0.7 }); geraeusch(0.12, 0.17, { pegel: 0.24, hoehe: 2400, guete: 0.7 }); }, // zwei Züge mit dem Besen
   sauber() { KLAENGE.wischen(); folge([1175, 1568], 0.1, (h, t) => glocke(h, 0.3 + t, 0.4, 0.09)); },
+  rennglocke() { // die Boxen gehen auf, dazu schellt es
+    geraeusch(0, 0.09, { pegel: 0.3, hoehe: 700 });
+    for (let i = 0; i < 11; i++) glocke(1390, 0.03 + i * 0.075, 0.24, 0.07);
+  },
   kauf() {
     geraeusch(0, 0.03, { pegel: 0.2, hoehe: 3200 });
     glocke(988, 0.03, 0.12);
@@ -167,6 +171,27 @@ const KLAENGE = {
 
 export function ton(name) {
   if (name && kontext && kontext.state !== 'closed') KLAENGE[name]?.();
+}
+
+// Pferderennen: Hufschlag und Publikum, beide von 0 (still) bis 1. Das Publikum wird laut, wenn es spannend wird, unabhängig davon, wer gewinnt.
+function rennklangBauen() {
+  const rate = kontext.sampleRate, takt = 2.4, puffer = kontext.createBuffer(1, Math.round(rate * takt), rate), daten = puffer.getChannelData(0);
+  for (let tier = 0; tier < 6; tier++) for (let n = 5 + (tier % 2), sprung = 0; sprung < n; sprung++) for (const [k, versatz] of [0, 0.13, 0.44, 0.57].entries()) { // vier Hufe im Galopp, jedes Tier etwas anders
+    const ab = Math.floor((((sprung + versatz + tier * 0.29) / n) % 1) * daten.length), stark = 0.16 + 0.1 * ((tier * 5 + k * 3) % 4) / 3, tief = 62 + ((tier * 7 + k * 11) % 5) * 9;
+    let dumpf = 0;
+    for (let i = 0; i < rate * 0.09; i++) { const t = i / rate; dumpf += ((Math.random() * 2 - 1) - dumpf) * 0.12; daten[(ab + i) % daten.length] += stark * Math.exp(-t * 48) * (Math.sin(2 * Math.PI * tief * t * (1 - t * 2)) + dumpf * 1.5); }
+  }
+  const schleife = (kette, tempo = 1) => { const q = kontext.createBufferSource(), g = kontext.createGain(); q.loop = true; q.playbackRate.value = tempo; g.gain.value = 0; g.connect(haupt); kette(q, g); q.start(0, Math.random() * 2); return g; };
+  return {
+    hufe: schleife((q, g) => { q.buffer = puffer; q.connect(g); }),
+    jubel: schleife((q, g) => { q.buffer = rauschen; for (const [hoehe, guete, pegel, wackeln] of [[520, 2.4, 0.6, 3.3], [880, 3, 0.7, 4.7], [1350, 3.4, 0.45, 5.9]]) { const f = kontext.createBiquadFilter(), p = kontext.createGain(), w = kontext.createOscillator(), tiefe = kontext.createGain(); f.type = 'bandpass'; f.frequency.value = hoehe; f.Q.value = guete; p.gain.value = pegel; w.frequency.value = wackeln; tiefe.gain.value = pegel * 0.5; w.connect(tiefe).connect(p.gain); q.connect(f).connect(p).connect(g); w.start(); } }, 0.9),
+  };
+}
+export function rennklang(hufe, jubel) {
+  if (!kontext || (!rennen && !hufe && !jubel)) return;
+  rennen ??= rennklangBauen();
+  rennen.hufe.gain.setTargetAtTime(0.75 * hufe, kontext.currentTime, 0.12);
+  rennen.jubel.gain.setTargetAtTime(0.42 * jubel, kontext.currentTime, 0.3);
 }
 
 // Leises Klingeln aus der Halle, nur wenn ein Gast wirklich mehr als seinen Einsatz gewinnt.

@@ -10,23 +10,23 @@ export const JE_METER = 92; // Bildpunkte
 // sand: [hell, dunkel], wiese: [hell, dunkel]
 const FARBEN = [
   { sand: ['#a08b69', '#6f5a40'], wiese: ['#8b8148', '#5f5730'] }, { sand: ['#bb9a68', '#8a6a42'], wiese: ['#64a04c', '#3f7a34'] }, { sand: ['#c29d68', '#936f42'], wiese: ['#4c9a44', '#2e7434'] },
-  { sand: ['#23233c', '#0d0d1a'], wiese: ['#0f2a2c', '#07140f'] }, { sand: ['#ddb978', '#b0833f'], wiese: ['#2f8038', '#195424'] }, { sand: ['#8fbcf2', '#2a5fb4'], wiese: ['#17357e', '#081a4c'] },
+  { sand: ['#23233c', '#0d0d1a'], wiese: ['#0f2a2c', '#07140f'] }, { sand: ['#ddb978', '#b0833f'], wiese: ['#2f8038', '#195424'] }, { sand: ['#3f78c4', '#234f96'], wiese: ['#152f72', '#081a4c'] },
 ];
 function oval(c, g, R) { c.moveTo(-g, -R); c.lineTo(g, -R); c.arc(g, 0, R, -Math.PI / 2, Math.PI / 2); c.lineTo(-g, R); c.arc(-g, 0, R, Math.PI / 2, Math.PI * 1.5); c.closePath(); }
 const ring = (c, farbe, dick, g, R) => { c.strokeStyle = farbe; c.lineWidth = dick; c.beginPath(); oval(c, g, R); c.stroke(); };
-function facetten(c, x, y, b, h, gross, dunkel, hell, r) { // geschliffenes Eis
+function facetten(c, x, y, b, h, gross, dunkel, hell, r) { // geschliffenes Eis, dunkel und ruhig, damit man die Einhörner darauf gut sieht
   const nx = Math.round(b / gross), ny = Math.round(h / gross), P = [];
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([x + (i + (r() - 0.5) * 0.7) * b / nx, y + (j + (r() - 0.5) * 0.7) * h / ny]);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const [p, q, s, t] = [0, 1, nx + 1, nx + 2].map((k) => P[j * (nx + 1) + i + k]);
-    for (const D of r() < 0.5 ? [[p, q, s], [q, t, s]] : [[p, q, t], [p, t, s]]) { c.beginPath(); for (const e of D) c.lineTo(...e); c.closePath(); c.fillStyle = mischen(dunkel, hell, r()); c.fill(); c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 0.012; c.stroke(); }
+    for (const D of r() < 0.5 ? [[p, q, s], [q, t, s]] : [[p, q, t], [p, t, s]]) { c.beginPath(); for (const e of D) c.lineTo(...e); c.closePath(); c.fillStyle = mischen(dunkel, hell, r()); c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 0.012; c.stroke(); }
   }
 }
 export function bodenMalen(c, gen, { g, b, breit }) {
   const r = zufall(gen * 131 + 7), { sand, wiese } = FARBEN[gen], a = g + b, innen = b - breit, streuen = (n, tun) => { for (let i = 0; i < n; i++) tun((r() * 2 - 1) * a, (r() * 2 - 1) * b); }, m2 = 4 * a * b;
   // Sand
   c.save(); c.beginPath(); oval(c, g, b); c.clip();
-  if (gen === 5) facetten(c, -a, -b, 2 * a, 2 * b, 0.55, sand[1], sand[0], r); else flaeche(c, mischen(sand[0], sand[1], 0.35), -a, -b, 2 * a, 2 * b);
+  if (gen === 5) facetten(c, -a, -b, 2 * a, 2 * b, 0.9, sand[1], sand[0], r); else flaeche(c, mischen(sand[0], sand[1], 0.35), -a, -b, 2 * a, 2 * b);
   if (gen !== 3 && gen !== 5) {
     streuen(m2 * 1.6, (x, y) => wolke(c, r() < 0.5 ? '40,24,10' : '255,236,200', 0.05 + r() * 0.06, x, y, 0.2 + r() * 0.5));
     for (let R = innen; R < b; R += 0.075) ring(c, r() < 0.5 ? 'rgba(50,30,12,.13)' : 'rgba(255,240,210,.12)', 0.022, g, R + r() * 0.03); // Spuren der Egge

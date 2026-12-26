@@ -1,12 +1,12 @@
 # Plan
 
-## Fertig: acht Zimmer
+## Fertig: neun Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Automaten, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker, Pferderennen. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Automaten, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg.
 
-Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generationen, vom Klapptisch bis zum Diamanten (Teil 3 von `docs/ausbau-sichtbar.md`). Das Fenster „Ausbauen“ ist von Anfang an offen.
+Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generationen, vom Klapptisch bis zum Diamanten (Teil 3 von `docs/ausbau-sichtbar.md`). Das Fenster „Ausbauen“ ist von Anfang an offen. Neues letztes Zimmer nach Poker: das Pferderennen (`docs/pferderennen.md`), alle Gäste wetten auf dasselbe Rennen.
 
 Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Der Eingang hat je Grösse eine eigene Fassade, vom Bröckelputz bis zum Diamantpalast. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung, ihm (und nur ihm) kann man folgen. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
 
@@ -52,9 +52,9 @@ Aus dem Brainstorming vom 25.12.2026, noch nicht entschieden. Anlass: Gemütlich
 - Tag und Nacht am Eingang, Musik je Stil, Festtage nach echtem Datum
 - Kleine Ereignisse wie Reisebus oder Geburtstag, nie mit Strafe oder Zeitdruck
 
-Weitere Räume für später (Wunsch vom 26.12.2026: nur Ideen sammeln, gebaut wird davon vorerst nichts):
+Weitere Räume für später (Wunsch vom 26.12.2026: Ideen sammeln). Das Pferderennen daraus ist gebaut, offen sind:
 
-- Spiel: Pferderennen (alle setzen auf dasselbe Rennen, jede Minute eines), Bingo-Saal (viele Plätze, kleine Einsätze), Baccarat-Salon nur für VIPs, Glücksrad-Halle (das Rad gibt es schon), Würfeltisch
+- Spiel: Bingo-Saal (viele Plätze, kleine Einsätze), Baccarat-Salon nur für VIPs, Glücksrad-Halle (das Rad gibt es schon), Würfeltisch
 - Verkauf: Restaurant (Gäste bleiben länger im Haus), Juwelier (Gewinner geben ihr Geld gleich wieder aus), Hotel (Gäste kommen am nächsten Tag wieder)
 - Service: Tresorraum (das eigene Geld als Berg, mehr Einnahmen in der Abwesenheit), Showbühne (Stimmung im ganzen Haus), Dachterrasse mit Helikopter (Diamant-VIP kommt öfter)
 

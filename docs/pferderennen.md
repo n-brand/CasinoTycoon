@@ -1,6 +1,6 @@
 # Pferderennen
 
-Entwurf vom 26.12.2026, noch nicht freigegeben. Gebaut ist nur eine Skizze zum Anschauen: `entwurf/rennen.html` (nur lokal, http://localhost:4195/entwurf/rennen.html).
+Entwurf vom 26.12.2026, von Nicolas freigegeben und am selben Tag gebaut. Was beim Bauen anders wurde, steht unten.
 
 ## Worum es geht
 
@@ -19,7 +19,7 @@ Nicolas hat aus der Liste der Raumideen das Pferderennen gewählt. Es soll der g
 
 ## Was nicht passieren darf
 
-- Gestellte Spannung. Die Reihenfolge ist vor dem Start ehrlich ausgelost und hängt nie davon ab, worauf jemand setzt. Das Bild spielt sie nur nach.
+- Gestellte Spannung. Die Reihenfolge ist beim Start ehrlich ausgelost und hängt nie davon ab, worauf jemand setzt. Das Bild spielt sie nur nach.
 - Falsche Zahlen auf der Tafel. Quote und Chance gehören immer zum nächsten Rennen.
 - Pferde, die durcheinander hindurchlaufen, oder ein Raum, der ruckelt.
 
@@ -33,16 +33,16 @@ Nicolas hat aus der Liste der Raumideen das Pferderennen gewählt. Es soll der g
 
 ## Regeln
 
-- Ein Rennen dauert am Anfang 36 Sekunden: zwei Fünftel Pause zum Setzen, dann drei Runden. Mit „Personal“ folgen die Rennen schneller, ganz ausgebaut alle 10.6 Sekunden mit einer Runde.
+- Ein Rennen dauert am Anfang 36 Sekunden: zwei Fünftel Pause zum Setzen, dann höchstens vier Runden. Mit „Personal“ folgen die Rennen schneller, ganz ausgebaut alle 10.6 Sekunden mit ein bis zwei Runden.
 - Sechs Tiere mit den Chancen 26, 21, 18, 14, 12 und 9 Prozent. Wer Favorit ist, wird vor jedem Rennen neu ausgelost.
 - Quote = (1 − Hausvorteil) / Chance, bei 8 % also 3.5- bis 10.2-fach. Im Schnitt zahlt das Rennen genau 1 − Hausvorteil aus, nachgerechnet mit zwei Millionen Rennen.
-- Jeder Gast setzt auf ein Tier, eher auf Favoriten. Wer während eines Rennens kommt, ist beim nächsten dabei. Das Geld kommt nach dem Ziel auf einmal.
+- Jeder Gast setzt auf ein Tier, eher auf Favoriten. Wer während eines Rennens kommt, ist beim nächsten dabei. Das Geld kommt nach dem Ziel auf einmal. Damit niemand eine Stunde dasitzt, bleiben Gäste hier nur ein Fünftel so viele Runden wie an den Tischen (`bleiben` in `ZIMMER`).
 - Namen: Blitz, Karotte, Zuckerwürfel, Donner, Frau Möhre, Galoppo.
 
 ## Selbst spielen
 
 - Pferd antippen, Einsatz wählen, „Start!“. Man gibt den Start selbst frei: Der Klick beendet nur die Pause, die Gäste sind im selben Rennen dabei. Läuft gerade eines, wartet man, bis es im Ziel ist.
-- Die Kamera steht an der Ziellinie, über dem eigenen Pferd schwebt ein Pfeil.
+- Die Kamera steht über den Tribünen und schwenkt mit dem eigenen Tier mit, darüber schwebt ein Pfeil in seiner Farbe.
 - Das Fenster macht die sechs Ausführungen mit wie bei den anderen Spielen.
 
 ## Was man ausbaut
@@ -59,20 +59,16 @@ Nicolas hat aus der Liste der Raumideen das Pferderennen gewählt. Es soll der g
 
 Letztes Zimmer nach Poker, Preis 20 Trio. $, erster Einsatz 36 Brd. $, 6 Gäste je Tribüne. Simuliert geht es bei gutem Spiel nach 42 Minuten auf (Poker 31), gemütlich nach 108 (Poker 79), und bringt sofort 15 bis 51 % mehr. Die Zeiten der anderen Zimmer ändern sich nicht.
 
-## Für den Bau
+## So ist es gebaut
 
-- `js/rennen.js`: Auslosung, Zeiten und Lage aller Tiere auf der Bahn, reine Rechnung mit Tests. Der gemeinsame Takt steht im Spielstand des Zimmers, die übrige Rechnung bleibt wie in den anderen Spielzimmern.
-- `js/teile/pferd.js`: ein Körperbau für alle sechs Arten, je Tier mit Reiter ein einziges Netz. `js/teile/rennbahn.js`: Bahn, Geländer, Tafel, Zielbogen, Tribünen. Auf der hinteren Reihe stehen die Gäste eine Stufe höher.
-- Budget wie überall: höchstens 300 Zeichenaufrufe und 300'000 Dreiecke. Die Skizze hat voll besetzt 204'000 Dreiecke, aber noch bis zu 474 Aufrufe, weil jedes Pferd aus Einzelteilen besteht.
-- Dazu Hufe, Startglocke und Jubel als Klang, eine einfache 2D-Ansicht, Bild und Wände mit eigenem Zeichen, Eintrag in `sw.js`.
-- Tests: Jedes Tier gewinnt so oft wie angezeigt, die Auszahlung stimmt genau, im Ziel gilt die ausgeloste Reihenfolge, kein Tier läuft in ein anderes, alte Spielstände laden weiter, Budget und Zielzeiten.
+- `js/rennen.js`: Masse der Bahn je Zimmergrösse, Zeiten und Lage aller Tiere, reine Rechnung mit Tests. Ausgelost wird in `js/spiele.js`. Der gemeinsame Takt steht im Spielstand des Zimmers, die übrige Rechnung bleibt wie in den anderen Spielzimmern.
+- `js/teile/tiere.js`: ein Körperbau für alle sechs Arten, je Tier mit Reiter ein einziges Netz. `js/teile/rennbahn.js`: Bahn, Geländer, Tafel, Zielbogen, Tribünen und der Ablauf im Bild, alles Gemalte in `rennbahnbild.js`. In der hinteren Reihe stehen die Gäste eine Stufe höher.
+- Voll ausgebaut und besetzt sind es rund 120 Zeichenaufrufe und 289'000 Dreiecke, erlaubt sind 300 und 300'000.
+- Dazu Hufe, Startglocke und Jubel als Klang, eine einfache 2D-Ansicht mit sechs Bahnen, Bild und Wände mit Hufeisen.
+- Tests: Jedes Tier gewinnt so oft wie angezeigt, die Auszahlung stimmt genau, im Bild gewinnt, wer im Spielstand gewinnt, kein Tier läuft in ein anderes, alle Gäste kommen an ihren Platz, alte Spielstände laden weiter, Budget und Zielzeiten.
 
-## Reihenfolge
+## Anders als im Entwurf
 
-1. Regeln, Takt und Selbstspielen, geprüft ohne Bild
-2. Pferd und Rennbahn, danach die sechs Ausführungen
-3. Klang, 2D-Ansicht, Feinschliff
-
-## Dem Bauenden überlassen
-
-Genaue Formen, Farben, Klänge, Aufteilung in Module, wie viele Runden bei welchem Tempo gelaufen werden.
+- Das Ziel liegt links der Mitte, der Start rechts, beide auf der Geraden vor den Tribünen. So sieht man die Tiere in der Pause nebeneinander stehen, und der Zielbogen verdeckt die Mitte nicht.
+- Mit dem Zimmer wachsen auch die Bahn und die Tiere, vom kleinen Oval im Hinterzimmer bis zur vollen Grösse.
+- Beim Selbstspielen folgt die Kamera dem eigenen Tier. Von der Ziellinie aus sähe man es neben dem Fenster nur kurz vorbeilaufen.

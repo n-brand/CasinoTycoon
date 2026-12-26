@@ -492,9 +492,8 @@ export function halleBauen(behaelter) {
   const aussehenVon = (s, i = s.aktuell) => { const { id } = ZIMMER[i], { stufen } = s.zimmer[i], g = generation(id, stufen); return g === null ? null : { generation: g, trabanten: trabanten(id, stufen) }; };
   // Beim Selbstspielen: vor dem eigenen Automaten, für hohe Modelle etwas weiter weg, sonst schräg vor dem ersten Tisch. So hängt kein Kronleuchter vor der Kamera, und der ganze Tisch passt neben das Fenster.
   function nahSetzen({ stellplaetze, spiel, bahn } = plan) {
-    if (bahn) { // am Ziel, über die Köpfe hinweg
-      const x = bahn.zielX, z = bahn.z0 + bahn.r, k = bahn.breit / 2.6;
-      nahAnsicht = { ort: new THREE.Vector3(x + 4.2 * k, 3.4 + 0.3 * k, z + 3.7 * k), ziel: new THREE.Vector3(x - 0.4 * k, 0.75, z - 0.9 * k) };
+    if (bahn) { // wie beim Fernsehen: über den Köpfen, von dort schwenkt sie mit dem eigenen Tier mit (rennenVerfolgen)
+      nahAnsicht = { ort: new THREE.Vector3(0, 4.4 + 0.5 * bahn.mass, bahn.vorne + 3.4 + 1.6 * bahn.mass), ziel: meinTier(bahn) };
       return;
     }
     if (!eigener) {
@@ -555,6 +554,12 @@ export function halleBauen(behaelter) {
     rennbahn.g.userData.felder = bahn.felder(); // niemand geht über die Bahn
     rennbahn.beimSieg = (tier, x, z) => { if (!ruhig.matches && !nah) for (const s of [-1, 1]) funken.zuenden(x, z + s * bahn.breit * 0.4, 2.6, RENNEN.farben[tier], false); };
     bau.add(rennbahn.g);
+  }
+  const meinTier = ({ mass }) => new THREE.Vector3(rennbahn.eigenes[0], 1.05 * mass, rennbahn.eigenes[1]);
+  function rennenVerfolgen(dt) {
+    blick.lerp(meinTier(plan.bahn), 1 - Math.exp(-dt * 5));
+    kamera.position.copy(nahAnsicht.ort);
+    kamera.lookAt(blick);
   }
   const aufPodest = (x, z) => (rennbahn ? automaten.reduce((hoch, { g: { position: o } }) => Math.max(hoch, podesthoehe(x - o.x, z - o.z)), 0) : 0);
   function zuschauen(f) { // der Körper dreht sich nur wenig mit, den Rest macht der Kopf
@@ -1110,6 +1115,7 @@ export function halleBauen(behaelter) {
     if (neu === nah) return;
     nah = neu;
     nahVersatz = [rechts, unten];
+    if (rennbahn && !nah) rennbahn.tier = null;
     if (nah) { nahSetzen(); fliegen(nahAnsicht, rechts, unten); } else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 3);
   }
   function fliegen({ ort, ziel }, links, hoch) {
@@ -1123,9 +1129,9 @@ export function halleBauen(behaelter) {
     if (!nah) fliegen(ANSICHT, rechts / 2, unten / 3);
   }
 
-  // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis. Beim Rennen { tier }: Über diesem schwebt ein Pfeil, null = keiner.
+  // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis. Beim Rennen { tier, laeuft }: Über diesem schwebt ein Pfeil, solange das Fenster offen ist oder die Wette läuft.
   function eigeneRundeZeigen(r) {
-    if (rennbahn) rennbahn.tier = r?.tier ?? null;
+    if (rennbahn) rennbahn.tier = nah || r.laeuft ? r.tier : null;
     if (!eigener || !r.walzen) return;
     eigener.zug = 1;
     eigeneRunde = { r, t: ruhig.matches ? 9 : 0, bild: 0 };
@@ -1357,7 +1363,8 @@ export function halleBauen(behaelter) {
       kamera.position.lerp(fokus.ort, 1 - Math.exp(-dt * 2.6));
       blick.lerp(fokus.ziel, 1 - Math.exp(-dt * 3.5));
       kamera.lookAt(blick);
-    } else if (!nah && !ruhig.matches) { // langsam pendeln, immer von der Mitte aus beginnend
+    } else if (nah && rennbahn) rennenVerfolgen(dt);
+    else if (!nah && !ruhig.matches) { // langsam pendeln, immer von der Mitte aus beginnend
       pendelzeit += dt;
       const winkel = PENDEL.winkel * Math.sin((pendelzeit / PENDEL.sekunden) * Math.PI * 2);
       kamera.position.copy(ANSICHT.ort).sub(ANSICHT.ziel).applyAxisAngle(OBEN, winkel).add(ANSICHT.ziel);
@@ -1409,6 +1416,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen, rennlage: () => rennbahn?.lage() ?? null };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
   return schnittstelle;
 }

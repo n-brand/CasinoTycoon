@@ -146,7 +146,7 @@ function bildflaeche(b, h, [x, y, pb, ph]) {
 const schildgeo = (nr) => { const [, x, breit] = SCHILDER[nr]; return bildflaeche(0.98, 0.312, [x, TAFEL.h, breit, TAFEL.schild]); };
 
 // ---- Alles, was auf der Bahn steht und nicht läuft ----
-const BODENSTOFF = [{ roughness: 0.96 }, { roughness: 0.95 }, { roughness: 0.92 }, { roughness: 0.3, envMap: UMGEBUNG, envMapIntensity: 0.5, emissive: 0xffffff, emissiveIntensity: 0.85 }, { roughness: 0.75 }, { roughness: 0.16, envMap: UMGEBUNG, envMapIntensity: 0.7, emissive: 0xffffff, emissiveIntensity: 0.16 }];
+const BODENSTOFF = [{ roughness: 0.96 }, { roughness: 0.95 }, { roughness: 0.92 }, { roughness: 0.3, envMap: UMGEBUNG, envMapIntensity: 0.5, emissive: 0xffffff, emissiveIntensity: 0.85 }, { roughness: 0.75 }, { roughness: 0.2, envMap: UMGEBUNG, envMapIntensity: 0.45, emissive: 0xffffff, emissiveIntensity: 0.12 }];
 function kulisse(bahn, { generation: gen, trabanten }, tafelbild) {
   const { g, b, r, breit, z0, tiefe, auslauf, ort } = bahn, a = g + b, auf = sammler(), fest = sammler(), oben = new THREE.Group(), unten = new THREE.Group(), zufaellig = zufall(gen * 53 + 11);
   // Boden: Sand und Wiese, ein Bild
@@ -229,11 +229,11 @@ const ANFANG = [0, 1, 2, 3, 4, 5], ROTLICHT = 0xff3a2a, GRUENLICHT = 0x3aff6a;
 const WEISSLICHT = new THREE.Color(0xffffff), klemmen = (x) => Math.min(1, Math.max(0, x)), winkel = (w) => Math.atan2(Math.sin(w), Math.cos(w));
 
 // bahn: aus bahnmass. Was sonst in halle.js Geräte haben, gibt es auch hier: g, modell, holen(aussehen), anziehen(modell), ringe, wegraeumen().
-// zeigen(zimmer, Sekunden je Rennen): liest den Spielstand. schritt(Sekunden, ruhig): bewegt alles. lage(): Rang je Tier oder null. tier: Dieses bekommt einen Pfeil. spannung: 0 bis 1, vorne: [x, z] des führenden Tiers. beimSieg(Tier, x, z): Das erste ist im Ziel.
+// zeigen(zimmer, Sekunden je Rennen): liest den Spielstand. schritt(Sekunden, ruhig): bewegt alles. lage(): Rang je Tier oder null. klang(): [Hufe, Publikum], 0 bis 1. tier: Dieses bekommt einen Pfeil, eigenes: [x, z], wo es gerade ist. spannung: 0 bis 1, vorne: [x, z] des führenden Tiers. beimSieg(Tier, x, z): Das erste ist im Ziel.
 export function rennbahnBauen(bahn) {
-  const { ort, laenge, auslauf, breit, platz } = bahn, g = new THREE.Group(), mass = breit / 3.4, plaene = new Map(), tiere = ANFANG.map((nr) => ({ nr, takt: nr * 0.37, v: 0, p: 0, quer: platz(nr), seit: 0, rest: [0, 0], ort: null }));
+  const { ort, laenge, auslauf, mass, platz } = bahn, g = new THREE.Group(), plaene = new Map(), tiere = ANFANG.map((nr) => ({ nr, takt: nr * 0.37, v: 0, p: 0, quer: platz(nr), seit: 0, rest: [0, 0], ort: null }));
   const tafelbild = canvasTex(TAFEL.b, TAFEL.h + TAFEL.schild, () => {}), lampe = new THREE.Mesh(kugel(0.085, 12), new THREE.MeshBasicMaterial({ color: ROTLICHT, toneMapped: false }));
-  const pfeil = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.36, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+  const pfeil = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.44, 4).rotateX(Math.PI), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
   const schatten = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.3, depthWrite: false }), 6), matrix = new THREE.Matrix4(), drehung = new THREE.Quaternion(), HOCH = new THREE.Vector3(0, 1, 0), wo = new THREE.Vector3(), gross = new THREE.Vector3();
   let zimmer = null, uhr = null, soll = 0, dauer = 36, zeit = 0, gemalt = '', gemeldet = -1, vorher = null, still = false;
   schatten.frustumCulled = false;
@@ -242,7 +242,7 @@ export function rennbahnBauen(bahn) {
   g.add(schatten, lampe, pfeil);
 
   const geraet = {
-    g, hoehe: 2.2, zug: 0, malen() {}, tier: null, spannung: 0, vorne: ort(0), beimSieg: null, modell: null,
+    g, hoehe: 2.2, zug: 0, malen() {}, tier: null, eigenes: ort(auslauf), spannung: 0, vorne: ort(auslauf), beimSieg: null, modell: null,
     ringe: [[bahn.zielX, bahn.vorne], [0, bahn.z0], [-bahn.g - bahn.r, bahn.z0], [bahn.g + bahn.r, bahn.z0], [0, bahn.z0 - bahn.r]],
     holen(aussehen) {
       const k = kulisse(bahn, aussehen, tafelbild), m = new THREE.Group(), leute = ANFANG.map((nr) => tierHolen(aussehen.generation, nr)), art = ARTEN[aussehen.generation], q = mass * art.gross;
@@ -291,6 +291,7 @@ export function rennbahnBauen(bahn) {
       const t = laufzeit(jetzt, uhr - nr), p = jetzt.plan.lage(t), ziel = ANFANG.map((i) => jetzt.plan.zielzeit(i)), reihe = [...ANFANG].sort((a, b) => (t > ziel[a] || t > ziel[b] ? ziel[a] - ziel[b] : p[b].p - p[a].p));
       return ANFANG.map((i) => reihe.indexOf(i) + 1);
     },
+    klang: () => [klemmen(tiere.reduce((summe, x) => summe + x.v, 0) / 6 / 4), geraet.spannung],
     wegraeumen() {
       if (geraet.modell) abraeumen(geraet.modell);
       tafelbild.dispose();
@@ -327,12 +328,13 @@ export function rennbahnBauen(bahn) {
       galopp(gelenke, x.takt, kraft, ruhig ? x.nr : zeit + x.nr * 1.7, kurve);
       schatten.setMatrixAt(x.nr, matrix.compose(wo.set(mitte[0], 0.026, mitte[1]), drehung.setFromAxisAngle(HOCH, dreh), gross.set(0.34 * modell.q, 1, 1.05 * modell.q)));
       if (!erster || p > erster.p) erster = { p, mitte };
-      if (x.nr === geraet.tier) { pfeil.position.set(mitte[0], 2.45 * modell.q + 0.42 + (ruhig ? 0 : Math.sin(zeit * 5) * 0.06), mitte[1]); pfeil.material.color.setHex(RENNEN.farben[x.nr]).lerp(WEISSLICHT, 0.35); }
+      if (x.nr === geraet.tier) { pfeil.position.set(mitte[0], 2.45 * modell.q + 0.42 + (ruhig ? 0 : Math.sin(zeit * 5) * 0.06), mitte[1]); pfeil.material.color.setHex(RENNEN.farben[x.nr]).lerp(WEISSLICHT, 0.06); }
     }
     vorher = da ?? vorher;
     pfeil.visible = geraet.tier !== null;
     schatten.instanceMatrix.needsUpdate = true;
     geraet.vorne = erster.mitte;
+    geraet.eigenes = geraet.tier === null ? ort(auslauf, 0, -modell.q) : tiere[geraet.tier].ort;
     if (laeuft && gemeldet !== nr && t >= jetzt.plan.zielzeit(jetzt.folge[0])) { if (gemeldet >= 0 || t < jetzt.plan.zielzeit(jetzt.folge[0]) + 0.5) geraet.beimSieg?.(jetzt.folge[0], bahn.zielX, bahn.z0 + bahn.r); gemeldet = nr; }
   }
   return geraet;

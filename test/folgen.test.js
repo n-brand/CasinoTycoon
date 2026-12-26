@@ -14,7 +14,7 @@ function haus() { // ein mittleres Haus, in dem der Diamant-VIP gleich gerufen w
   const s = sp.neuerSpielstand();
   s.kasse = 1e30; s.raten = 3; s.rivale.besiegt = true;
   while (s.zimmer.length < ZIMMER.length) sp.zimmerKaufen(s);
-  for (const z of s.zimmer) { z.dreck = 0; z.einheiten = Math.max(z.einheiten, 2); }
+  s.zimmer.forEach((z, i) => { z.dreck = 0; z.einheiten = Math.max(z.einheiten, Math.min(2, ZIMMER[i].plaetze[z.groesse])); }); // vor die kleine Rennbahn passt nur eine Tribüne
   return s;
 }
 

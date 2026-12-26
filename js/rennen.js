@@ -23,7 +23,7 @@ export function bahnmass(groesse) {
   const breite = 13.4 + groesse * 1.5, tiefe = 12.4 + groesse * 0.95, b = (tiefe - 4.7) / 2, breit = 2.6 + (b - 3.85) * 0.526, z0 = b + 0.75 - tiefe / 2, g = breite / 2 - 0.8 - b, r = b - breit / 2;
   const dick = KOERPER.breit * breit * JE_METER, innen = r - (breit - dick) / 2, ideal = innen + dick, laenge = 4 * g + 2 * Math.PI * ideal, bogen = [0, 1, 0, 1, 0], stuecke = (R) => [g, Math.PI * R, 2 * g, Math.PI * R, g], rund = (x, n) => ((x % n) + n) % n, zielX = -0.55 * g;
   return {
-    breite, tiefe, b, g, r, z0, breit, laenge, auslauf: laenge * 0.14, enge: ideal / innen, vorne: z0 + b, zielX,
+    breite, tiefe, b, g, r, z0, breit, laenge, mass: breit * JE_METER, auslauf: laenge * 0.14, enge: ideal / innen, vorne: z0 + b, zielX,
     platz: (k) => ((2 * k) / 5 - 1) * (breit - dick) / 2, // Startplatz 0 bis 5 von innen, als Meter neben der Bahnmitte
     // Alles innerhalb des äusseren Geländers als Punkte [x, z], für die Wege der Leute darum herum (gehen.js)
     felder() {
