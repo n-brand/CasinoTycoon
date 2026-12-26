@@ -518,64 +518,19 @@ test('Spieluhr: ein Tag beginnt um Mitternacht, mit Wochentag und Datum', () => 
   assert.deepEqual([1, 32, 366].map(datum), ['Montag, 1. Januar', 'Donnerstag, 1. Februar', 'Dienstag, 1. Januar']);
 });
 
-// Spielt bis Mitternacht. summe: Einnahmen bis dahin, rest: was im selben Schritt schon zum neuen Tag gehört.
-function tagSpielen(s, rng, summe = 0) {
-  const geldVon = (ereignisse) => ereignisse.reduce((n, e) => n + (e.einnahme ?? 0), 0);
-  for (let k = 0; k < TAG.sekunden * 10 + 5; k++) {
-    const ereignisse = sp.schritt(s, 0.1, rng), um = ereignisse.findIndex((e) => e.art === 'tag');
-    if (um >= 0) return { summe: summe + geldVon(ereignisse.slice(0, um)), rest: geldVon(ereignisse.slice(um)) };
-    summe += geldVon(ereignisse);
-  }
-  assert.fail('der Tag geht nie zu Ende');
-}
-
-test('Gestern: Einnahmen, Gäste und Ausgaben des letzten ganzen Tages', () => {
-  const s = sp.neuerSpielstand(), rng = zufall(11);
-  s.kasse = 1000;
-  sp.kaufen(s, 0, 'einsatz', 3);
-  const ausgegeben = 1000 - s.kasse;
-  assert.equal(s.tag.gestern.nummer, 0, 'am ersten Tag gibt es noch kein Gestern');
-  const { summe: tag1, rest } = tagSpielen(s, rng), g = s.tag.gestern;
-  assert.deepEqual([g.nummer, g.vorher], [1, 0]);
-  nah(g.einnahmen, tag1, 1e-6, 'Einnahmen');
-  nah(s.zimmer.reduce((n, z) => n + z.gestern, 0), tag1, 1e-6, 'Summe der Zimmer');
-  assert.ok(s.zimmer[0].gestern > 0 && s.zimmer[sp.nummer('bar')].gestern > 0 && s.zimmer[sp.nummer('eingang')].gestern === 0);
-  nah(g.ausgegeben, ausgegeben, 1e-9, 'Ausgaben');
-  assert.ok(g.gaeste > 0 && g.gaeste < s.statistik.besucher, 'wer durch Eingang oder Toiletten geht, zählt nicht doppelt');
-  const { summe: tag2 } = tagSpielen(s, rng, rest);
-  assert.equal(s.tag.gestern.nummer, 2);
-  nah(s.tag.gestern.einnahmen, tag2, 1e-6, 'zweiter Tag');
-  nah(s.tag.gestern.vorher, tag1, 1e-6, 'Vergleich mit dem Tag davor');
-  assert.equal(s.tag.gestern.ausgegeben, 0);
-});
-
-test('Ausgaben des Tages: jeder Kauf zählt, eigene Einsätze nicht', () => {
-  const s = sp.neuerSpielstand();
-  s.kasse = 1e9;
-  sp.kaufen(s, 0, 'werbung', 2);
-  sp.zimmerKaufen(s);
-  sp.rateZahlen(s);
-  sp.aktionStarten(s, 'kampagne');
-  s.raten = RATEN.length;
-  sp.freispieleStarten(s);
-  nah(s.tag.ausgegeben, 1e9 - s.kasse, 1e-3, 'Ausgaben');
-  const vorher = s.tag.ausgegeben;
-  sp.einsetzen(s, 0, 10);
-  assert.equal(s.tag.ausgegeben, vorher);
-});
-
-test('Gestern übersteht das Speichern, ein angefangener Tag aus alten Ständen zählt nicht als ganzer', () => {
-  const s = sp.neuerSpielstand(), rng = zufall(12);
-  laufen(s, 300, rng);
-  const geladen = lesen(schreiben(s, 0)).stand;
-  assert.equal(geladen.zimmer[0].heute, s.zimmer[0].heute);
-  const { summe } = tagSpielen(geladen, rng, s.zimmer.reduce((n, z) => n + z.heute, 0));
-  nah(geladen.tag.gestern.einnahmen, summe, 1e-6, 'ganzer Tag trotz Speichern');
-  const alt = lesen('{"stand":{"version":4,"zeit":900,"zimmer":[{"id":"automaten","einheiten":3}]}}').stand;
-  tagSpielen(alt, rng);
-  assert.equal(alt.tag.gestern.nummer, 0, 'der angefangene Tag fehlt');
-  tagSpielen(alt, rng);
-  assert.deepEqual([alt.tag.gestern.nummer, alt.tag.gestern.vorher], [3, 0]);
+test('Um Mitternacht beginnt nur ein neuer Tag: kein Ereignis, keine Tagesbilanz, und Spielstände mit alter Bilanz laden weiter', () => {
+  const s = sp.neuerSpielstand(), rng = zufall(11), arten = new Set();
+  s.zeit = TAG.sekunden - 1;
+  for (let k = 0; k < 30; k++) for (const e of sp.schritt(s, 0.1, rng)) arten.add(e.art);
+  const ohne = (x) => !('tag' in x) && x.zimmer.every((z) => !('heute' in z) && !('gestern' in z));
+  assert.equal(sp.spieltag(s), 2);
+  assert.ok(!arten.has('tag') && ohne(s));
+  const alt = JSON.parse(schreiben(s, 0));
+  alt.stand.tag = { ab: 0, gaeste: 5, ausgegeben: 9, gestern: { nummer: 1, einnahmen: 10, gaeste: 3, ausgegeben: 1, vorher: 0 } };
+  Object.assign(alt.stand.zimmer[0], { heute: 12, gestern: 7 });
+  const { stand } = lesen(JSON.stringify(alt));
+  assert.deepEqual([stand.kasse, stand.zeit, stand.zimmer.length], [s.kasse, s.zeit, s.zimmer.length]);
+  assert.ok(ohne(stand));
 });
 
 test('Erfolge: am Anfang keiner, jeder nur einmal, mit Spieltag', () => {

@@ -57,7 +57,7 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - Von Anfang an offen sind Automaten, Bar und alle Zimmer ohne Einnahmen. Die Bar soll das Haus beleben und bringt anfangs nur wenig, darum ist ihr Ausbau vergleichsweise teuer (`wert`). Von den gesperrten wird nur das nächste gezeigt.
 - Zielzeiten für gutes Spiel: Blackjack ungefähr 6, Roulette 16, Crash 25 und Poker 33 Minuten, gemütlich etwa doppelt bis dreimal so lange (`npm run simulation`, ein Test prüft es).
 - Einsätze rechnen in ganzen Dollar, nur Zimmer mit Grundpreis unter 10 $ (Bar) auf den Cent. Die Rundung bestimmt das Tempo mit, nie ohne Simulation ändern.
-- Ein Spieltag dauert 10 gespielte Minuten (`TAG`). Die Uhr ist nur Anzeige und schliesst um Mitternacht die Tagesbilanz für „Gestern“ ab, sie verändert nichts am Spiel.
+- Ein Spieltag dauert 10 gespielte Minuten (`TAG`). Die Uhr ist nur Anzeige, um Mitternacht passiert nichts. Eine Auswertung des vorigen Tages gibt es auf Wunsch von Nicolas nicht mehr.
 - Ausbau soll man in 3D sehen, aber nicht jede Stufe. Bestehende Bilder aus `js/symbole.js` bleiben, neue Knopfbilder sind einfache Striche (`LINIE` in `anzeige.js`).
 - Das Spiel soll vorerst simpel bleiben. Der Parkplatz ist abgeschaltet (`aus: true` in `balance.js`), der Code liegt noch da.
 - Lokaler Port ist 4195. Nicht 4190, den sperren Browser.

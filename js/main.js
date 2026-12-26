@@ -6,7 +6,6 @@ import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, ge
 import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, DRECK } from './balance.js';
 import { generation, stil } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
-import { zahl } from './zahlen.js';
 import { artikel } from './zeitung.js';
 
 const SCHRITT = 0.1;
@@ -219,10 +218,6 @@ function takt() {
         if (e.art === 'runde' && e.einsatz && e.zimmer === stand.aktuell && anzeige.hatAtmosphaere()) gastGewinn(e.gewinn / e.einsatz);
         if (e.art === 'dia') diaEreignis(e);
         if (e.art === 'dreck') anzeige.melden(`${ZIMMER[e.zimmer].name}: ${DRECK.namen[e.stufe]}. ${anzeige.dreckText(stand, e.zimmer)}.`, zeigen(e.zimmer, 'Anschauen'));
-        if (e.art === 'tag' && stand.tag.gestern.nummer === e.nummer) {
-          const { einnahmen, gaeste } = stand.tag.gestern;
-          anzeige.melden(`Tag ${e.nummer} ist vorbei: ${anzeige.geld(einnahmen)} eingenommen, ${zahl(gaeste)} Gäste.`);
-        }
         if (e.art === 'sieg') {
           ton('sieg');
           sichern();
