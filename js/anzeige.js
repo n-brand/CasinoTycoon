@@ -38,15 +38,16 @@ const REITER = ['ausbau', 'aktionen', 'statistik'];
 const CHEAT_BETRAEGE = [1e6, 1e9, 1e12, 1e18, 1e24];
 const MENGEN = [[1, '1'], [10, '10'], [Infinity, 'Max.']];
 const KAEUFE = ['einheit', 'vergroessern', ...sp.STUFEN];
-const SPIELNAME = { automat: 'Spielautomat', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker' };
+const SPIELNAME = { automat: 'Spielautomat', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker', rennen: 'Pferderennen' };
 // Was oben auf dem Gerät steht, je Ausführung wie im Raum. Tische tragen immer den Namen des Spiels.
-const GERAETESCHILD = { automat: ['Automat', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'] };
+const GERAETESCHILD = { automat: ['Automat', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'], rennen: ['Eselrennen', 'Ponyrennen', 'Renntag', 'Neon-Derby', 'Goldpokal', 'Einhorn-Derby'] };
 const SPIELHINWEIS = {
   automat: 'Der Hausvorteil ändert die Chancen, die Gewinne bleiben gleich.',
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   roulette: 'Das Rad hat 37 gleich wahrscheinliche Zahlen. Der Hausvorteil ändert nur den Gewinn, nie das Rad.',
   crash: 'Der Faktor steigt, bis er abstürzt. Jeder Ausstieg ist im Schnitt gleich gut. Wechselst du den Tab, steigst du automatisch aus.',
   poker: 'Fünf Karten aus einem frischen Deck, bezahlt wird nach Blatt. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
+  rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Wer gewinnt, wird nach den Chancen ausgelost, egal worauf jemand setzt. Der Hausvorteil ändert nur die Quoten.',
 };
 
 const VORTEIL = {
@@ -57,7 +58,7 @@ const VORTEIL = {
 };
 
 // Bild eines Zimmers: dasselbe wie beim Kauf eines Automaten, Tisches oder einer Theke
-const zimmerbild = (i) => ({ automat: 'automaten', crash: 'automaten', bar: 'getraenke', wc: 'kabine', eingang: 'tuer', parkplatz: 'auto' })[ZIMMER[i].spiel] ?? 'tisch';
+const zimmerbild = (i) => ({ automat: 'automaten', crash: 'automaten', bar: 'getraenke', wc: 'kabine', eingang: 'tuer', parkplatz: 'auto', rennen: 'pferd' })[ZIMMER[i].spiel] ?? 'tisch';
 const bildSetzen = (el, bild) => { if (el.dataset.bild !== bild) { el.dataset.bild = bild; el.innerHTML = VERBESSERUNGSBILD[bild]; } };
 // Einfache Striche für Knöpfe, zu denen es kein Bild in symbole.js gibt
 const LINIE = {
@@ -420,15 +421,15 @@ function leisteZeichnen(s) {
 // Leiste unten in der Mitte: [Bild, Wert, Name, Erklärung] je Wert des gezeigten Zimmers
 const wertfelder = [];
 function raumwerte(s, i) {
-  const z = s.zimmer[i], d = ZIMMER[i], sitzend = z.gaeste.filter((g) => g.platz >= 0).length, wartend = z.gaeste.length - sitzend, runde = dauer(sp.rundenDauer(s, i));
+  const z = s.zimmer[i], d = ZIMMER[i], sitzend = z.gaeste.filter((g) => g.platz >= 0).length, wartend = z.gaeste.length - sitzend, runde = dauer(sp.rundenDauer(s, i)), je = d.spiel === 'rennen' ? 'Rennen' : 'Runde';
   const gaeste = (name) => ['gaeste', `${sitzend} von ${sp.sitze(s, i)}`, wartend ? `${wartend} ${wartend === 1 ? 'wartet' : 'warten'}` : name, 'Besetzte Plätze'];
   const anzahl = [zimmerbild(i), `${z.einheiten} von ${d.plaetze[z.groesse]}`, z.einheiten === 1 && d.id !== 'eingang' ? d.einheit : d.mehrzahl, 'So viele stehen hier, und so viele haben Platz'];
   if (d.id === 'eingang') return [['vip', pz(sp.vipAnteil(s)), 'VIP-Gäste', 'So viele Gäste in den Spielzimmern sind VIPs'], ['einsatz', `${sp.vipFaktor(s)}-mal`, 'setzt ein VIP', 'So viel mehr als andere setzt ein VIP'], ['tuer', `Stufe ${z.einheiten}`, 'Eingang', 'Grösse des Eingangs'], ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'kommen an', 'Neue Gäste im Haus'], ['gaeste', zahl(z.gaeste.length), 'vor der Tür', 'Gäste, die gerade ankommen']];
   if (d.id === 'toiletten') return [['seife', pz(sp.zufriedenheit(s)), 'Zufriedenheit', 'So viel mehr setzen Gäste in den Spielzimmern'], ['einsatz', pz(sp.trinkgeld(s)), 'Trinkgeld', 'Trinkgeld an der Bar'], anzahl, ['runde', runde, 'Dauer je Besuch', 'So lange ist eine Kabine besetzt'], gaeste('besetzt')];
   return [
     ['geld', `${einnahmen(s, i)}/min`, 'Einnahmen', 'So viel bringt dieses Zimmer gerade in der Minute'],
-    ['einsatz', geld(sp.einsatz(s, i)), d.art === 'spiel' ? 'Preis je Runde' : 'Preis je Getränk', d.art === 'spiel' ? 'So viel setzt ein Gast pro Runde' : 'So viel kostet ein Getränk'],
-    ['runde', runde, d.art === 'spiel' ? 'Dauer je Runde' : 'Dauer je Getränk', d.art === 'spiel' ? 'So lange dauert eine Runde' : 'So lange sitzt jemand an einem Getränk'],
+    ['einsatz', geld(sp.einsatz(s, i)), d.art === 'spiel' ? `Preis je ${je}` : 'Preis je Getränk', d.art === 'spiel' ? `So viel setzt ein Gast pro ${je}` : 'So viel kostet ein Getränk'],
+    ['runde', runde, d.art === 'spiel' ? `Dauer je ${je}` : 'Dauer je Getränk', d.spiel === 'rennen' ? 'So lange dauert es von einem Rennen zum nächsten' : d.art === 'spiel' ? 'So lange dauert eine Runde' : 'So lange sitzt jemand an einem Getränk'],
     anzahl,
     ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'neue Gäste', 'So viele Gäste wollen hier in der Minute herein'],
     gaeste(d.art === 'spiel' ? 'spielen' : 'trinken'),
@@ -518,6 +519,7 @@ function verwaltenZeichnen(s) {
 // Was jede Verbesserung tut (zweck) und was sie bringt (wirkung): jetziger Wert und, wenn noch etwas zu kaufen ist, der neue.
 const ZWECK = {
   spiel: { einheit: 'Mehr Gäste können gleichzeitig spielen', einsatz: 'Gäste setzen pro Runde mehr Geld', werbung: 'Lockt mehr Gäste in dieses Zimmer', getraenke: 'Gäste bleiben länger und spielen mehr', personal: 'Runden laufen schneller' },
+  rennen: { einheit: 'Mehr Gäste können zuschauen und setzen', einsatz: 'Gäste setzen pro Rennen mehr Geld', werbung: 'Lockt mehr Gäste zu den Rennen', getraenke: 'Gäste bleiben für mehr Rennen', personal: 'Die Rennen folgen schneller aufeinander' },
   bar: { einheit: 'Mehr Gäste können gleichzeitig trinken', einsatz: 'Getränke kosten mehr', werbung: 'Lockt mehr Gäste an die Bar', getraenke: 'Gäste bleiben länger und trinken mehr', personal: 'Getränke kommen schneller' },
   parkplatz: { einheit: 'Mehr Autos, und mehr Gäste im ganzen Haus', einsatz: 'Parken kostet mehr', werbung: 'Lockt mehr Autos an', personal: 'Autos fahren schneller ein und aus, du verdienst öfter' },
   eingang: { einheit: 'Ein grösserer Eingang zieht mehr VIPs an', getraenke: 'Roter Teppich, ab Stufe 3 ein eigener VIP-Eingang', personal: 'Wachleute und Metalldetektoren ziehen mehr VIPs an' },
@@ -664,6 +666,7 @@ function spielenZeichnen(s) {
     spiel = spielBauen(ZIMMER[i].spiel, {
       feld: $('spielfeld'), knoepfe: $('spielknoepfe'), ergebnis: $('ergebnis'),
       einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.eigeneRunde(r), design: () => Number($('fenster-spielen').dataset.design),
+      zimmer: () => stand.zimmer[i], mitwetten: (tier) => aktion.mitwetten(i, tier), ergebnis: () => (stand.offen.betrag ? stand.offen.ergebnis ?? null : { faktor: 0, name: '' }), lage: () => raum.rennlage?.() ?? null, // nur beim Rennen
     });
     setzen($('spielTitel'), `Selbst spielen: ${SPIELNAME[ZIMMER[i].spiel]}`);
     setzen($('spielHinweis'), SPIELHINWEIS[ZIMMER[i].spiel]);

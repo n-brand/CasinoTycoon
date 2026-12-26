@@ -1,10 +1,11 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
 //   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)    api.design() -> Ausführung des Geräts, 0 bis 5
-import { SYMBOLE } from './balance.js';
+//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ergebnis() -> { faktor, name } oder null    api.lage() -> Rang je Tier oder null
+import { SYMBOLE, RENNEN } from './balance.js';
 import { runde } from './automat.js';
 import {
   karteZiehen, karteText, karteRot, handWert, blackjackTipp, blackjackErgebnis, dealerSpielen,
-  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, absturzZiehen, crashFaktor, blattZiehen, SPIELE,
+  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, absturzZiehen, crashFaktor, blattZiehen, rennQuote, SPIELE,
 } from './spiele.js';
 import { WALZENBILD } from './symbole.js';
 import { flugMalen, FLUGSTILE } from './teile/flieger.js';
@@ -223,13 +224,45 @@ const BAUEN = {
       api.fertig(r.faktor, r.name ?? 'Kein Paar');
     } }];
   },
+
+  // Das eigene Rennen ist dasselbe, auf das alle im Raum wetten. Der Klick beendet nur die Pause, wer gewinnt, meldet die Spiellogik.
+  rennen(feld, api) {
+    feld.innerHTML = `<div class="renner" role="group" aria-label="Auf wen setzt du?">${RENNEN.namen.map((name, i) => `<button type="button"><b style="background:#${RENNEN.farben[i].toString(16).padStart(6, '0')}">${i + 1}</b><span>${name}</span><small></small></button>`).join('')}</div>`;
+    const zeilen = [...feld.querySelectorAll('button')];
+    let tier = 0, uhr = null;
+    function zeichnen() {
+      const { rennen: r, hausvorteil } = api.zimmer(), lage = r?.folge ? api.lage() : null;
+      zeilen.forEach((el, i) => {
+        const text = r ? `${faktorText(rennQuote(r.folge ? r.vorteil : hausvorteil, RENNEN.chancen[r.form[i]]))}${lage ? ` · ${lage[i]}.` : ''}` : '';
+        if (el.lastElementChild.textContent !== text) el.lastElementChild.textContent = text;
+        el.setAttribute('aria-pressed', i === tier);
+        el.disabled = !!uhr;
+        el.classList.toggle('vorne', lage?.[i] === 1);
+      });
+    }
+    zeilen.forEach((el, i) => el.addEventListener('click', () => { tier = i; zeichnen(); }));
+    return Object.assign([{ text: 'Start!', start: true, warten: () => (api.zimmer().rennen?.folge ? 'Rennen läuft …' : ''), tun() {
+      if (!api.einsetzen()) return;
+      api.mitwetten(tier);
+      api.raum({ tier });
+      api.sagen(`${RENNEN.namen[tier]} läuft für dich`);
+      uhr = setInterval(() => { // läuft auch weiter, wenn man das Fenster schliesst
+        const r = api.ergebnis();
+        if (!r) return;
+        clearInterval(uhr);
+        uhr = null;
+        api.raum(null);
+        api.fertig(r.faktor, r.name);
+      }, 120);
+    } }], { zeichnen });
+  },
 };
 
 // Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde.
-export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum, design }) {
+export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum, design, ...mehr }) {
   let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
   const api = {
-    klang, raum, design,
+    ...mehr, klang, raum, design,
     sagen(text) { ergebnis.className = 'ergebnis'; ergebnis.textContent = text; },
     einsetzen() { const e = einsetzen(); if (e) zustand = 'laeuft'; api.einsatz = e?.betrag; return e; },
     sperren(ja) { zustand = ja ? 'laeuft' : 'dran'; aktualisieren(); },
@@ -242,7 +275,7 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
     },
   };
   let genug = true;
-  const liste = BAUEN[art](feld, api).map((k) => {
+  const teile = BAUEN[art](feld, api), liste = teile.map((k) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'haupt gross';
@@ -254,9 +287,11 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
   api.sagen('Wähle deinen Einsatz.');
   function aktualisieren(hatGeld = genug) {
     genug = hatGeld;
+    teile.zeichnen?.();
     for (const k of liste) {
-      k.el.disabled = k.start ? zustand !== 'bereit' || !genug : zustand !== 'dran';
-      const text = k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : k.text;
+      const wartet = k.warten?.();
+      k.el.disabled = !!wartet || (k.start ? zustand !== 'bereit' || !genug : zustand !== 'dran');
+      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : k.text);
       if (k.el.textContent !== text) k.el.textContent = text;
     }
   }

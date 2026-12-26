@@ -423,6 +423,7 @@ function rennenSchritt(s, i, dt, rng, ereignisse) { // zurück: das Rennen, das 
   if (r.stand < 1) return null;
   const { nr, form, folge, saat, vorteil } = r, fertig = { nr, form, folge, saat, vorteil };
   z.rennen = neuesRennen(rng, fertig, Math.min(r.stand - 1, RENNEN.pause / 2));
+  if (s.offen.betrag && s.offen.zimmer === i && s.offen.rennen === nr) s.offen.ergebnis = rennErgebnis(s.offen.tipp, fertig, s.offen.vorteil); // wartet, bis es abgerechnet wird
   ereignisse.push({ art: 'rennen', was: 'ziel', zimmer: i, folge });
   return fertig;
 }
@@ -431,6 +432,13 @@ export function rennenStarten(s, i) {
   const r = s.zimmer[i]?.rennen;
   if (!r || r.folge) return false;
   r.stand = Math.max(r.stand, RENNEN.pause);
+  return true;
+}
+
+// Nach einsetzen(): Der eigene Einsatz gilt dem nächsten Rennen, und das beginnt jetzt. Das Ergebnis steht nachher in offen.ergebnis.
+export function mitwetten(s, i, tipp) {
+  if (!rennenStarten(s, i)) return false;
+  Object.assign(s.offen, { tipp, rennen: s.zimmer[i].rennen.nr });
   return true;
 }
 

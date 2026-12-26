@@ -54,6 +54,7 @@ export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele si
 // sieg und letzter: Anteil des Rennens, nach dem das erste und spätestens das letzte Tier im Ziel ist. tempo: Meter pro Sekunde, danach richtet sich, wie viele Runden gelaufen werden, höchstens runden.
 export const RENNEN = {
   chancen: [0.26, 0.21, 0.18, 0.14, 0.12, 0.09], namen: ['Blitz', 'Karotte', 'Zuckerwürfel', 'Donner', 'Frau Möhre', 'Galoppo'],
+  farben: [0xd02030, 0x2266cc, 0xe0a020, 0x1f9a4a, 0x8a3ab8, 0xf07a20], // Trikot und Nummer, überall gleich
   pause: 0.4, sieg: 0.84, letzter: 0.96, tempo: 5.5, runden: 3,
 };
 

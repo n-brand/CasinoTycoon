@@ -161,3 +161,30 @@ test('Lauf: gleiche Saat gleiches Rennen, und wer zur Halbzeit führt, gewinnt n
   assert.ok(vorne / alle.length > 0.2 && vorne / alle.length < 0.8, `in ${(vorne / alle.length * 100).toFixed(0)} % gewinnt, wer zur Halbzeit führt`);
   assert.ok(alle.every(({ plan }) => plan.runden >= 1 && plan.runden <= RENNEN.runden && [...plan.bahnenDanach].sort().join() === '0,1,2,3,4,5'));
 });
+
+test('Selbst wetten: Der Einsatz gilt dem nächsten Rennen, der Klick gibt den Start frei, und das Ergebnis geht auch im Hintergrund nicht verloren', () => {
+  let gewonnen = 0, verloren = 0;
+  for (let saat = 1; saat < 60; saat++) {
+    const s = haus(), rng = zufall(saat), tipp = saat % 6;
+    s.kasse = 1e20; s.aktuell = RENN;
+    sp.schritt(s, 0.1, rng);
+    const { form, nr } = s.zimmer[RENN].rennen, e = sp.einsetzen(s, RENN, 5);
+    assert.ok(e.betrag > 0);
+    assert.equal(sp.mitwetten(s, RENN, tipp), true);
+    let folge = null;
+    for (let k = 0; k < 900; k++) for (const x of sp.schritt(s, 0.1, rng)) if (x.art === 'rennen' && x.was === 'ziel') folge ??= x.folge; // mehrere Rennen lang schaut niemand hin
+    assert.ok(s.zimmer[RENN].rennen.nr > nr + 1);
+    const { ergebnis } = s.offen;
+    assert.equal(ergebnis.faktor > 0, folge[0] === tipp);
+    if (ergebnis.faktor) nah(ergebnis.faktor, rennQuote(e.vorteil, RENNEN.chancen[form[tipp]]), 1e-12, 'Quote');
+    ergebnis.faktor ? gewonnen++ : verloren++;
+    const vorher = s.kasse, gewinn = sp.abrechnen(s, ergebnis.faktor);
+    nah((s.kasse - vorher) / e.betrag, ergebnis.faktor + e.vorteil, 1e-6, 'Gewinn und Anteil des Hauses kommen in die Kasse');
+    assert.deepEqual(s.offen, { betrag: 0, zimmer: 0, vorteil: 0 });
+    assert.ok(gewinn >= 0);
+  }
+  assert.ok(gewonnen > 3 && verloren > 30, `${gewonnen} gewonnen, ${verloren} verloren`);
+  const s = haus(), rng = zufall(2);
+  while (!s.zimmer[RENN].rennen?.folge) sp.schritt(s, 0.1, rng);
+  assert.equal(sp.mitwetten(s, RENN, 1), false, 'auf ein laufendes Rennen wettet niemand mehr');
+});

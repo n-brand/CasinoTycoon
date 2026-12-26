@@ -101,6 +101,7 @@ anzeige.aufbauen({
     if (e) sichern();
     return e;
   },
+  mitwetten: (i, tier) => sp.mitwetten(stand, i, tier),
   abrechnen(faktor) {
     const { betrag } = stand.offen, gewinn = sp.abrechnen(stand, faktor);
     ton(gewinnKlang(gewinn, betrag));
