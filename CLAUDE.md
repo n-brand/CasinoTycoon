@@ -34,14 +34,14 @@ HTML, CSS und JS-Module ohne Framework und ohne Abhängigkeiten. Start und Tests
 - `lib/`: Three.js 0.160.0, gleiche Version wie Batverse, nicht bearbeiten.
 - `3D/index.html`: leitet nur die alte Adresse weiter.
 - `sw.js`: neue Dateien in `DATEIEN` eintragen (ein Test prüft `js/` und `lib/`).
-- Das Büro ist kein Eintrag in `ZIMMER`, sondern ein Fenster (`fenster-verwalten`): alle Zimmer verwalten, Aktionen fürs ganze Haus (`AKTIONEN` in `balance.js`) und Statistik. „Ausbauen“ ist dasselbe Fenster nur für das gezeigte Zimmer. Es ist auf Wunsch von Nicolas von Anfang an offen und kommt nach jedem anderen Fenster wieder (`ausbauenZeigen` in `anzeige.js`), bis man es mit dem Kreuz oder seinem Knopf schliesst. Es steht rechts neben dem Raum, bis 820 px Breite als Leiste über den Knöpfen mit Karten zum Wischen. Der Raum bleibt hell und rückt zur Seite (`platzMachen` in `halle.js`): Beim Kaufen soll man immer sehen, was sich verändert.
+- Das Büro ist kein Eintrag in `ZIMMER`, sondern ein Fenster (`fenster-verwalten`): alle Zimmer verwalten, Aktionen fürs ganze Haus (`AKTIONEN` in `balance.js`) und Statistik. „Ausbauen“ ist dasselbe Fenster nur für das gezeigte Zimmer. Es ist auf Wunsch von Nicolas von Anfang an offen und kommt nach jedem anderen Fenster wieder (`ausbauenZeigen` in `anzeige.js`), bis man es mit dem Kreuz oder seinem Knopf schliesst. Es steht rechts neben dem Raum, bis 820 px Breite als Leiste über den Knöpfen mit Karten zum Wischen. Bei wenig Höhe, etwa einem Handy quer, geht es nur auf Wunsch auf (`niedrig`). Der Raum bleibt hell und rückt zur Seite (`platzMachen` in `halle.js`): Beim Kaufen soll man immer sehen, was sich verändert.
 
 ## Regeln
 
 - Die Seite scrollt nie. Nur Erfolge und Meldungen dürfen in ihrem Fenster scrollen, alle anderen Fenster müssen ab 1366 × 730 auch bei vollem Ausbau ganz hineinpassen. Auf dem Handy scrollen Fenster.
 - Unterste Zeile (`.fusszeile`): Räume und Büro, die Werte des gezeigten Zimmers mit Bild (`raumwerte` in `anzeige.js`), die Knöpfe. Die Werte sind immer da, und bei keiner Breite darf sich etwas überlappen, auch nicht mit Beträgen wie „160 Mrd. $/min“.
 - Farben der Knöpfe: Gold kauft und baut aus, Magenta ist „Selbst spielen“, Rot entlässt die Putzkraft und zeigt den gesparten Lohn.
-- Escape schliesst ein offenes Fenster, sonst kommt die Pause. „Ausbauen“ zählt dabei nicht, es steht nach der Pause wieder da. In der Pause läuft nichts: kein Takt, kein 3D-Bild, kein Ton. Die Zeit zählt nicht.
+- Escape schliesst ein offenes Fenster, sonst kommt die Pause. „Ausbauen“ zählt dabei nicht, es bleibt offen. Kleine Fenster schliessen beim Klick daneben, nie schon beim Drücken, sonst liegt ein Kaufknopf unter dem Finger. In der Pause läuft nichts: kein Takt, kein 3D-Bild, kein Ton. Die Zeit zählt nicht.
 - Geld wird überall pro Minute angezeigt (`/min`), nie pro Sekunde, und nur alle paar Sekunden neu gerechnet (`ruhigerWert`).
 - Nur Spielgeld: keine Zahlungen, echten Gewinne oder Werbung.
 - Keine Tricks: keine gestellten Beinahe-Gewinne, versteckten Quoten, künstlicher Zeitdruck oder Strafen fürs Aufhören. Angezeigte Chancen müssen zu `automat.js` passen.
