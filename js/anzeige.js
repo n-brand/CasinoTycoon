@@ -73,6 +73,7 @@ const linie = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${LINIE[nam
 let raum, aktion, stand = null; // stand: zuletzt gezeichnet, wird hier nur gelesen
 const aktionszeilen = {}, kaufzeilen = {}, kacheln = [], listenknoepfe = [], einsatzKnoepfe = [], mengenKnoepfe = [];
 let offen = null, oeffner = null; // offenes Fenster und der Knopf dazu
+let ausbauenZu = false; // „Ausbauen“ ist von Anfang an offen und kommt nach jedem anderen Fenster wieder, ausser man hat es selbst geschlossen
 let verwaltet = 0, nurZimmer = false, reiter = 'ausbau'; // Büro: welches Zimmer. nurZimmer: über "Ausbauen" geöffnet, dann nur das Zimmer, in dem man steht
 let einsatzProzent = 5, menge = 1, spiel = null, spielZimmer = -1, tabelleFuer = '';
 let karteInfo, karteAusbau;
@@ -93,7 +94,7 @@ const UEBER_ALLEM = ['raeume', 'verwalten', 'erfolge']; // verdunkeln die Halle,
 const daneben = (id) => id === 'verwalten' && nurZimmer; // „Ausbauen“ steht neben dem Raum, damit man sieht, was sich verändert
 const verdunkelt = () => UEBER_ALLEM.includes(offen) && !daneben(offen);
 export const raumZuSehen = (i) => stand?.aktuell === i && !verdunkelt();
-function fensterSchliessen(zurueck = true) {
+function wegnehmen(zurueck) { // schliesst, was offen ist, ohne dass „Ausbauen“ wiederkommt
   if (!offen) return;
   $(`fenster-${offen}`).hidden = $('abdunkeln').hidden = true;
   delete document.body.dataset.fenster;
@@ -103,24 +104,43 @@ function fensterSchliessen(zurueck = true) {
   if (zurueck) oeffner?.focus({ preventScroll: true });
   offen = oeffner = null;
 }
-function fensterOeffnen(id, knopf) {
+function fensterSchliessen(zurueck = true) {
+  if (!offen) return;
+  if (daneben(offen)) ausbauenZu = true;
+  wegnehmen(zurueck);
+  ausbauenZeigen();
+}
+function ausbauenZeigen() {
+  if (ausbauenZu || offen) return;
+  nurZimmer = true;
+  reiter = 'ausbau';
+  fensterOeffnen('verwalten', $('ausbauenKnopf'), false);
+}
+// Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein
+function platzHalten() {
+  if (!daneben(offen)) return;
+  const el = $('fenster-verwalten'), breit = innerWidth > 820;
+  raum.platzMachen(breit ? el.offsetWidth + 14 : 0, breit ? 0 : el.offsetHeight);
+}
+function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fenster, nicht wenn es von selbst aufgeht
   if (offen === id && oeffner === knopf) return fensterSchliessen();
-  fensterSchliessen(false);
+  wegnehmen(false);
   offen = id;
   oeffner = knopf;
+  if (daneben(id)) ausbauenZu = false;
   const el = $(`fenster-${id}`);
   el.hidden = false;
   $('abdunkeln').hidden = !verdunkelt();
   document.body.dataset.fenster = daneben(id) ? 'ausbauen' : id;
   knopf.setAttribute('aria-expanded', 'true');
   aktion.neuZeichnen();
-  if (daneben(id)) raum.platzMachen(innerWidth > 820 ? el.offsetWidth + 14 : 0, innerWidth > 820 ? 0 : el.offsetHeight);
+  platzHalten();
   if (id === 'spielen') raum.eigenerAutomat(true, innerWidth > 820 ? Math.max(0, el.offsetWidth - 340) / 2 : 0); // Mitte zwischen Ziel links und Fenster rechts
   if (id === 'meldungen') { ungelesen = 0; meldungenZeichnen(); }
-  el.focus({ preventScroll: true });
+  if (hinein) el.focus({ preventScroll: true });
 }
 function pauseOeffnen() {
-  fensterSchliessen(false);
+  wegnehmen(false);
   aktion.pause(true);
   setzen($('pauseInfo'), `Tag ${sp.spieltag(stand)}, ${uhrText(stand)} Uhr. Kasse: ${geld(Math.max(0, stand.kasse))}. Dein Spielstand ist gespeichert.`);
   $('pause').showModal();
@@ -217,17 +237,24 @@ export function aufbauen(aktionen, raumBauen) {
   $('ausbauenKnopf').addEventListener('click', () => verwaltenOeffnen(true, $('ausbauenKnopf')));
   document.querySelectorAll('.schliesser').forEach((k) => { k.innerHTML = linie('kreuz'); k.addEventListener('click', () => fensterSchliessen()); });
   $('abdunkeln').addEventListener('click', () => fensterSchliessen());
-  addEventListener('keydown', (e) => { // Escape schliesst erst das Fenster, dann kommt die Pause
+  addEventListener('keydown', (e) => { // Escape schliesst das Fenster, sonst kommt die Pause. „Ausbauen“ zählt nicht, es ist immer da.
     if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog[open]')) return;
     e.preventDefault(); // sonst schlösse derselbe Tastendruck die Pause gleich wieder
-    if (offen) fensterSchliessen(); else pauseOeffnen();
+    if (offen && !daneben(offen)) fensterSchliessen(); else pauseOeffnen();
   });
-  $('pause').addEventListener('close', () => aktionen.pause(false));
+  $('pause').addEventListener('close', () => { aktionen.pause(false); ausbauenZeigen(); });
+  addEventListener('resize', platzHalten);
+  $('feld-ausbau').lastElementChild.addEventListener('wheel', (e) => { // in schmalen Fenstern liegen die Karten nebeneinander, dann schiebt das Mausrad sie seitlich
+    const el = e.currentTarget;
+    if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    e.preventDefault();
+    el.scrollLeft += e.deltaY;
+  }, { passive: false });
   $('pauseWeiter').addEventListener('click', () => $('pause').close());
   $('pauseEinstellungen').addEventListener('click', () => $('einstellungenKnopf').click());
   $('pauseKnopf').addEventListener('click', () => { $('einstellungen').close(); if (!$('pause').open) pauseOeffnen(); });
   addEventListener('pointerdown', (e) => { // kleine Fenster gehen zu, wenn man daneben klickt
-    if ((offen === 'info' || offen === 'meldungen') && !e.target.closest(`#fenster-${offen}`) && !oeffner.contains(e.target)) fensterSchliessen(false);
+    if ((offen === 'info' || offen === 'meldungen') && !e.target.closest(`#fenster-${offen}, #ausbauenKnopf`) && !oeffner.contains(e.target)) fensterSchliessen(false); // der Knopf „Ausbauen“ wechselt selbst
   });
 
   $('zielKlappe').insertAdjacentHTML('beforeend', linie('pfeil'));
@@ -435,7 +462,7 @@ const diaTaetigkeit = (s, { was, zimmer, gast }) => {
   return `${gast.platz < 0 ? 'wartet auf einen Platz' : s.zeit - gast.seit < 10 ? 'geht zu' : 'spielt'}: ${ZIMMER[zimmer].name}`;
 };
 function folgenZeichnen(s) {
-  const wo = s.dia.folgt ? sp.diaOrt(s) : null, imBild = raum.diaImBild(), ziel = ansichtFolgt({ zimmer: wo?.zimmer ?? null, aktuell: s.aktuell, imBild, gesperrt: !!offen, zeit: s.zeit });
+  const wo = s.dia.folgt ? sp.diaOrt(s) : null, imBild = raum.diaImBild(), ziel = ansichtFolgt({ zimmer: wo?.zimmer ?? null, aktuell: s.aktuell, imBild, gesperrt: !!offen && !daneben(offen), zeit: s.zeit });
   $('folgen').hidden = !wo;
   if (!wo) return;
   setzen($('folgenWo'), diaTaetigkeit(s, wo));
@@ -578,7 +605,7 @@ function ausbauZeichnen(s, i) {
       setzen(zeile.geld, plus > 0 ? `Bringt etwa +${proMinute(plus)}` : `Bringt gerade nichts: ${id === 'werbung' || id === 'getraenke' ? 'schon genug Gäste' : 'zu wenig Gäste'}`);
     } else setzen(zeile.geld, '');
     if (sperre === 'max') stufe = ''; // „Max.“ steht schon auf dem Knopf
-    else if (sperre === 'platz') stufe += ', erst vergrössern';
+    else if (sperre === 'platz') stufe = 'erst vergrössern'; // wie viele Platz haben, steht eine Zeile darunter
     else if (d.id === 'eingang' && id === 'getraenke' && sp.vipRang(s) < VIP.raenge) stufe += `, VIP-Eingang ${sp.vipRang(s) ? 'wächst' : 'kommt'} ab ${(sp.vipRang(s) + 1) * VIP.rangAlle}`;
     else if (stufen) { const [kurz, lang] = naechsterSprung(d, id, z.stufen[id]); stufe += kurz; genau = lang; }
     setzen(zeile.stufe, stufe);
@@ -716,11 +743,12 @@ export function melden(text, extra, artikel) {
   notieren(text, artikel);
   const el = document.createElement('div');
   el.textContent = text;
-  if (extra) knopfBauen(el, () => { el.remove(); fensterSchliessen(false); extra.klick(); }, 'haupt').textContent = extra.knopf;
+  if (extra) knopfBauen(el, () => { el.remove(); if (!daneben(offen)) fensterSchliessen(false); extra.klick(); }, 'haupt').textContent = extra.knopf;
   $('meldungen').append(el);
   setTimeout(() => el.remove(), extra ? 9000 : 5000);
 }
 
+let gezeigtes = -1;
 export function zeichnen(s) {
   stand = s;
   if (nurZimmer || verwaltet >= s.zimmer.length) verwaltet = s.aktuell;
@@ -735,6 +763,8 @@ export function zeichnen(s) {
   else if (offen === 'spielen') spielenZeichnen(s);
   else if (offen === 'info') karteInfo(s, s.aktuell);
   else if (offen === 'erfolge') erfolgeZeichnen(s);
+  else ausbauenZeigen(); // beim ersten Mal
+  if (gezeigtes !== s.aktuell) { gezeigtes = s.aktuell; platzHalten(); } // nicht jedes Zimmer hat gleich viele Verbesserungen
 }
 
 export const ereignisZeigen = (e) => raum.ereignis(e);

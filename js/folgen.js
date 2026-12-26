@@ -1,5 +1,5 @@
 // Dem Diamant-VIP folgen: Wann geht die Ansicht mit ihm mit? Reine Rechnung, geprüft in test/folgen.test.js.
-// Das Spiel ist schneller als die Figuren. Darum wird erst gewechselt, wenn er aus dem Bild gegangen ist, spätestens aber nach WARTEN Sekunden, und nie, solange ein Fenster offen ist.
+// Das Spiel ist schneller als die Figuren. Darum wird erst gewechselt, wenn er aus dem Bild gegangen ist, spätestens aber nach WARTEN Sekunden, und nie, solange ein Fenster offen ist („Ausbauen“ zählt nicht, es ist immer da).
 // Wer inzwischen selbst in ein anderes Zimmer geht, wird nicht zurückgeholt, erst wenn der Diamant-VIP das nächste Mal weitergeht.
 const WARTEN = 6.5;
 

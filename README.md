@@ -22,7 +22,7 @@ Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 
 - Die Halle füllt den Bildschirm, die Kamera pendelt langsam. Mit dem Ausbau kommt Deko dazu, und die Automaten werden immer prächtiger, von der verbeulten Blechkiste bis zum Diamanten.
 - „Räume“ unten links wechselt das Zimmer, im „Büro“ lässt sich jedes Zimmer verwalten.
-- Unten in der Mitte stehen immer die Werte des gezeigten Zimmers: Einnahmen pro Minute, Preis und Dauer einer Runde, Anzahl Automaten oder Tische und Gäste. Rechts daneben sind Hausvorteil, Selbst spielen und Ausbauen. Beim Ausbauen bleibt der Raum neben dem Fenster zu sehen, so siehst du sofort, was dazukommt.
+- Unten in der Mitte stehen immer die Werte des gezeigten Zimmers: Einnahmen pro Minute, Preis und Dauer einer Runde, Anzahl Automaten oder Tische und Gäste. Rechts daneben sind Hausvorteil, Selbst spielen und Ausbauen. Das Fenster „Ausbauen“ ist von Anfang an offen und zeigt immer das gezeigte Zimmer. Der Raum bleibt daneben zu sehen, so siehst du sofort, was dazukommt.
 - Oben stehen Kasse, Uhr und Datum im Spiel. Ein Spieltag dauert 10 gespielte Minuten. Unter der Glocke stehen die Meldungen, unter dem Pokal die Erfolge.
 - Escape öffnet das Pausenmenü (auf dem Handy über die Einstellungen). Alles steht still und braucht kaum Leistung.
 - VIPs tragen Anzug oder Abendkleid mit etwas Gold und setzen in den Spielzimmern ein Mehrfaches. Mehr davon bringt der Eingang, ab Stufe 3 der VIP-Betreuung mit einer eigenen Tür.

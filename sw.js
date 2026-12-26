@@ -1,5 +1,5 @@
 // Zuerst Netz, sonst Zwischenspeicher: online immer aktuell, offline spielbar.
-const SPEICHER = 'casinotycoon-26';
+const SPEICHER = 'casinotycoon-27';
 const DATEIEN = [
   './', 'index.html', 'style.css', 'geraete.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'js/main.js', 'js/anzeige.js', 'js/symbole.js', 'js/ton.js', 'js/musik.js', 'js/klavier.js', 'js/spiel.js', 'js/automat.js', 'js/balance.js', 'js/aussehen.js', 'js/erfolge.js', 'js/speicher.js', 'js/zahlen.js', 'js/zeitung.js', 'js/spiele.js', 'js/selbstspielen.js',

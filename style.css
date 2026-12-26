@@ -258,11 +258,12 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   [data-fenster=ausbauen] .mitte { justify-self: start; } [data-fenster=ausbauen] #raumleiste small { display: none; } [data-fenster=ausbauen] #raumleiste .bild { grid-row: auto; } /* macht dem Fenster rechts Platz */
 }
 @media (min-width: 821px) { [data-fenster=ausbauen] .halle.flach { right: 484px; } }
+@media (min-width: 821px) and (max-width: 1340px) { [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 156px); left: var(--rand); } } /* unter dem Ziel ist mehr Platz als daneben */
 /* Meldungen stehen zwischen dem Ziel links und „Ausbauen“ rechts, ist dort kein Platz, unter dem Raum. So sieht man die Geräte, die sich gerade verändern. */
 @media (min-width: 1200px) { [data-fenster=ausbauen] #meldungen { left: calc(50vw - 66px); width: min(480px, calc(100vw - 840px)); } }
 @media (min-width: 821px) and (max-width: 1199px) { [data-fenster=ausbauen] #meldungen { top: auto; bottom: calc(var(--unten) + 116px); left: calc((100vw - 476px) / 2); width: min(480px, calc(100vw - 500px)); } }
 @media (max-width: 1100px) {
-  #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 64px); max-height: calc(100dvh - var(--oben) - 64px - var(--unten) - 116px); }
+  #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 64px); max-height: calc(100dvh - var(--oben) - 64px - var(--unten) - 116px); padding: 8px 14px 6px; } .nurZimmer .kauf { padding: 1px 0; }
   #fenster-spielen { width: min(440px, calc(100vw - 2 * var(--rand))); } .spielspalten { grid-template-columns: minmax(0, 1fr); }
   .statistik { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -281,7 +282,15 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #raumleiste { padding: 5px 0; } #raumleiste > div { flex: 1; grid-template-columns: 1fr; justify-items: center; gap: 2px; min-height: 0; padding: 0 2px; } #raumleiste .bild { width: 20px; height: 20px; } #raumleiste b { font-size: .72rem; }
   footer { bottom: 4px; }
   .fenster { top: calc(var(--oben) + 54px); left: var(--rand); transform: none; width: auto; right: var(--rand); max-height: calc(100dvh - var(--oben) - 54px - 8px); padding: 12px 13px 14px; }
-  #fenster-erfolge { width: auto; } #fenster-verwalten.nurZimmer { top: auto; left: var(--rand); right: var(--rand); bottom: 8px; width: auto; max-height: 47dvh; } .nurZimmer h2 { font-size: 1.12rem; } .nurZimmer .menge { top: 12px; right: 60px; } .nurZimmer .menge button { min-width: 42px; }
+  #fenster-erfolge { width: auto; }
+  /* „Ausbauen“ ist hier eine Leiste über den Knöpfen: Karten nebeneinander, man wischt seitlich. So bleibt der Raum zu sehen. */
+  #fenster-verwalten.nurZimmer { z-index: 11; top: auto; left: var(--rand); right: var(--rand); bottom: calc(var(--unten) + 162px); width: auto; max-height: none; padding: 5px 9px 8px; overflow: hidden; }
+  .nurZimmer > header { min-height: 36px; margin-bottom: 5px; } .nurZimmer h2 { font-size: 1.05rem; } .nurZimmer > header .schliesser { width: 36px; height: 34px; min-height: 0; padding: 6px; } .nurZimmer .menge { top: 5px; right: 52px; } .nurZimmer .menge button { min-width: 42px; min-height: 32px; padding: 2px 8px; }
+  .nurZimmer .ausbau { display: flex; gap: 7px; margin: 0 -9px; padding: 0 9px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 9px; } .nurZimmer .ausbauKopf, .nurZimmer #verbesserungen { display: contents; }
+  .nurZimmer .kauf, .nurZimmer .putzen { flex: 0 0 158px; display: grid; grid-template: "bild text" 1fr "knopf knopf" auto / 25px minmax(0, 1fr); gap: 5px 7px; align-items: start; padding: 6px 7px 7px; border: 1px solid var(--linie) !important; border-radius: 9px; background: var(--wand2); scroll-snap-align: start; } .nurZimmer .kauf[hidden] { display: none; }
+  .nurZimmer .kauf .bild { height: 25px; } .nurZimmer .kauf b { display: block; font-size: .84rem; line-height: 1.15; } .nurZimmer .kauf small { display: block; font-size: .7rem; line-height: 1.25; } .nurZimmer .kauf p { display: none; font-size: .72rem; line-height: 1.2; } .nurZimmer .kauf .wirkung, .nurZimmer .kauf .bringt:not(:empty) { display: block; }
+  .nurZimmer .kauf button { grid-area: knopf; min-height: 34px; padding: 3px 6px; font-size: .92rem; } .nurZimmer .putzen button small:not(:empty) { display: inline; margin-left: 6px; font-size: .74rem; }
+  [data-fenster=ausbauen] .mitte { justify-self: stretch; } [data-fenster=ausbauen] .folgen { bottom: calc(var(--unten) + 350px); } [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 168px); bottom: calc(var(--unten) + 364px); }
   .raumkacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .raumkachel { min-height: 170px; padding: 10px 12px; } .raumkachel svg { width: 64px; height: 64px; }
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }
   .verwaltung, #verbesserungen, .statistik, .ausbau .karte { grid-template-columns: minmax(0, 1fr); gap: 12px; } #verbesserungen { gap: 0; } .ausbau .karte { gap: 0; } .ausbau .karte dl { grid-area: auto; }
