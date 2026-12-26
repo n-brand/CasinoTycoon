@@ -7,6 +7,7 @@ import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { folgenBauen } from './folgen.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
+import { RAUMBILD, RAUMBILD_KLEIN } from './raumbilder.js';
 import { naechstesNeues, spieldesign } from './aussehen.js';
 import { zahl, geld, kosten, prozent, dauer, faktorText, datum } from './zahlen.js';
 
@@ -30,7 +31,7 @@ function ruhigerWert(name, stand, rechnen) {
 }
 const ausbauStand = (s) => JSON.stringify([Object.values(s.aktionen).map((rest) => rest > 0), s.raten, s.rivale.besiegt, s.dia.bonus > 0, s.zimmer.map((z, i) => [z.einheiten, z.groesse, z.hausvorteil, sp.dreckstufe(s, i), ...Object.values(z.stufen)])]);
 const proMinute = (n) => `${geld(n * 60)}/min`;
-const einnahmen = (s, i) => geld(ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)));
+const einnahmenWert = (s, i) => ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)), einnahmen = (s, i) => geld(einnahmenWert(s, i));
 const pz = (n) => `+${zahl(n * 100)} %`;
 
 const REGLER = ['gesamt', 'musik', 'effekte'];
@@ -59,7 +60,7 @@ const VORTEIL = {
 
 // Bild eines Zimmers: dasselbe wie beim Kauf eines Automaten, Tisches oder einer Theke
 const zimmerbild = (i) => ({ automat: 'automaten', crash: 'automaten', bar: 'getraenke', wc: 'kabine', eingang: 'tuer', parkplatz: 'auto', rennen: 'pferd' })[ZIMMER[i].spiel] ?? 'tisch';
-const bildSetzen = (el, bild) => { if (el.dataset.bild !== bild) { el.dataset.bild = bild; el.innerHTML = VERBESSERUNGSBILD[bild]; } };
+const bildSetzen = (el, bild, liste = VERBESSERUNGSBILD) => { if (el.dataset.bild !== bild) { el.dataset.bild = bild; el.innerHTML = liste[bild]; } };
 // Einfache Striche für Knöpfe, zu denen es kein Bild in symbole.js gibt
 const LINIE = {
   glocke: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15z" /><path d="M10 20.500a2 2 0 0 0 4 0" />',
@@ -270,10 +271,12 @@ export function aufbauen(aktionen, raumBauen) {
   $('zielKlappe').insertAdjacentHTML('beforeend', linie('pfeil'));
   klappeBauen('ziel', $('zielKlappe'), $('zielMehr'), false);
 
-  ZIMMER.forEach((_, i) => {
+  $('raumkacheln').innerHTML = '<h3>Spielräume</h3><div class="spielraeume"></div><h3>Weitere Räume</h3><div class="weitereRaeume"></div>';
+  ZIMMER.forEach((d, i) => {
     const waehlen = () => { aktionen.zimmer(i); return i < stand.zimmer.length; };
-    const kachel = knopfBauen($('raumkacheln'), () => { if (waehlen()) fensterSchliessen(); }, 'raumkachel');
-    kachel.innerHTML = '<span class="bild"></span><b></b><span class="wert"></span><span class="gaeste"></span><em>Du bist hier</em>';
+    const kachel = knopfBauen($('raumkacheln').querySelector(d.art === 'spiel' ? '.spielraeume' : '.weitereRaeume'), () => { if (waehlen()) fensterSchliessen(); }, 'raumkachel');
+    kachel.innerHTML = `<span class="buehne">${RAUMBILD[d.id]}</span><b></b><span class="wert"></span><span class="gaeste"></span><strong hidden></strong><em>Du bist hier</em>`;
+    kachel.dataset.raum = d.id; // Farbe in style.css
     kacheln.push(kachel);
     const knopf = knopfBauen($('zimmerliste'), () => { if (i < stand.zimmer.length || waehlen()) verwaltet = i; aktionen.neuZeichnen(); });
     knopf.innerHTML = '<b></b><span></span>';
@@ -420,7 +423,7 @@ function zielZeichnen(s) {
 
 function leisteZeichnen(s) {
   const i = s.aktuell, art = ZIMMER[i].id;
-  bildSetzen($('raeumeBild'), zimmerbild(i));
+  bildSetzen($('raeumeBild'), art, RAUMBILD_KLEIN);
   setzen($('raeumeName'), `Hier: ${ZIMMER[i].name}`);
   setzen($('infoKnopf'), sp.istSpiel(i) ? `Hausvorteil ${Math.round(s.zimmer[i].hausvorteil * 100)} %`
     : art === 'eingang' ? `VIP-Gäste ${pz(sp.vipAnteil(s))}` : art === 'bar' ? `Trinkgeld ${pz(sp.trinkgeld(s))}` : `Zufriedenheit ${pz(sp.zufriedenheit(s))}`);
@@ -484,15 +487,19 @@ function folgenZeichnen(s) {
 
 // ---- Fenster: Räume, Büro und Ausbauen ----
 const wertText = (s, i) => (ZIMMER[i].id === 'toiletten' ? `Zufriedenheit ${pz(sp.zufriedenheit(s))}` : ZIMMER[i].id === 'eingang' ? `VIP-Gäste ${pz(sp.vipAnteil(s))}` : null);
+const RANG = { bester: ['Bester Raum', 'Verdient gerade am meisten von allen Spielräumen'], schlechtester: ['Schlechtester Raum', 'Verdient gerade am wenigsten von allen Spielräumen'] };
 function raeumeZeichnen(s) {
+  const { bester, schlechtester } = sp.raumrang(s, (i) => einnahmenWert(s, i)); // mit den Zahlen, die auf den Kacheln stehen
+  $('raumkacheln').style.setProperty('--n', ZIMMER.filter((z, i) => z.art === 'spiel' && i <= s.zimmer.length).length); // so viele Spielräume stehen nebeneinander
   kacheln.forEach((el, i) => {
-    const z = ZIMMER[i], da = i < s.zimmer.length, kaufbar = i === s.zimmer.length && s.kasse >= z.preis, [bild, name, wert, gaeste] = el.children;
+    const z = ZIMMER[i], da = i < s.zimmer.length, kaufbar = i === s.zimmer.length && s.kasse >= z.preis, [, name, wert, gaeste, rang] = el.children, art = i === bester ? 'bester' : i === schlechtester ? 'schlechtester' : null;
     el.hidden = i > s.zimmer.length; // nur das nächste gesperrte zeigen
     if (el.hidden) return;
+    rang.hidden = !art;
+    if (art && rang.className !== art) { rang.className = art; [rang.textContent, rang.title] = RANG[art]; }
     el.className = `raumkachel${da ? '' : kaufbar ? ' kaufbar' : ' zu'}`;
     el.disabled = !da && !kaufbar;
     el.setAttribute('aria-current', da && i === s.aktuell);
-    bildSetzen(bild, zimmerbild(i));
     setzen(name, z.name);
     setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Kostet ${geld(z.preis)}`);
     setzen(gaeste, da ? `${s.zimmer[i].gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)} besetzt${sp.dreckstufe(s, i) ? `, ${DRECK.namen[sp.dreckstufe(s, i)].toLowerCase()}` : ''}` : kaufbar ? 'Freischalten' : `Noch ${kosten(z.preis - s.kasse)}`);

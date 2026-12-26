@@ -150,6 +150,12 @@ const schnitt = (liste) => (liste.length ? liste.reduce((a, b) => a + b, 0) / li
 export const einnahmenProMinute = (s, i) => 60 * (i === undefined
   ? s.zimmer.reduce((summe, z) => summe + schnitt(z.einnahmen), 0) : schnitt(s.zimmer[i].einnahmen));
 
+// Welcher Spielraum verdient gerade am meisten, welcher am wenigsten? Bar, Eingang und Toiletten zählen nicht mit. Leer, solange es nur einen gibt oder alle gleich viel verdienen.
+export function raumrang(s, wert = (i) => einnahmenProMinute(s, i)) {
+  const l = s.zimmer.map((_, i) => i).filter(istSpiel).sort((a, b) => wert(b) - wert(a)), [bester, schlechtester] = [l[0], l.at(-1)];
+  return wert(bester) > wert(schlechtester) ? { bester, schlechtester } : {};
+}
+
 // ---- Preise ----
 const grundwert = (i) => ZIMMER[i].wert ?? (ZIMMER[i].sitze * ZIMMER[i].einsatz * (istSpiel(i) ? START.hausvorteil : 1)) / ZIMMER[i].dauer; // Einnahmen pro Sekunde des ersten Automaten oder Tisches
 const runden2 = (n) => { if (n < 100) return Math.round(n); const p = 10 ** (Math.floor(Math.log10(n)) - 2); return Math.round(n / p) * p; };

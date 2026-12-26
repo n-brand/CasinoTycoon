@@ -92,14 +92,20 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 .klappe { position: fixed; z-index: 45; padding: 15px 17px; border: 1px solid var(--linie); border-radius: 12px; background: var(--wand); box-shadow: 0 14px 44px #000a; }
 .klappe .karte { padding: 0; border: 0; background: none; }
 
-.raumkacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-.raumkachel { position: relative; display: flex; flex-direction: column; min-height: min(300px, 33dvh); padding: 14px 16px; border: 1px solid var(--linie); border-radius: 10px; background: var(--flaeche); text-align: left; line-height: 1.3; }
-.raumkachel:not(:disabled):hover { border-color: var(--messing); }
-.raumkachel .bild { flex: 1; display: grid; place-items: center; } .raumkachel svg { width: 104px; height: 104px; }
-.raumkachel b { font-size: 1.2rem; } .raumkachel .wert { color: var(--messing); font-weight: 700; } .raumkachel .gaeste { font-size: .9rem; color: var(--leise); }
-.raumkachel em { display: none; position: absolute; top: 11px; right: 11px; padding: 1px 9px; border-radius: 6px; background: var(--messing); color: #2a1a04; font-size: .78rem; font-style: normal; font-weight: 700; }
-.raumkachel[aria-current=true] { box-shadow: 0 0 0 2px var(--messing); } .raumkachel[aria-current=true] em { display: block; }
-.raumkachel.zu, .zimmerliste .zu { background: none; border-style: dashed; color: var(--leise); } .raumkachel.zu .bild { opacity: .45; } .raumkachel.zu .wert { color: inherit; }
+/* Übersicht: oben die Spielräume mit grossem Bild in ihrer Farbe, darunter die übrigen Räume quer */
+.raumkacheln h3 { margin: 0 0 7px; font-size: 1rem; color: var(--leise); } .raumkacheln > div + h3 { margin-top: 15px; }
+.spielraeume, .weitereRaeume { display: grid; gap: 12px; } .spielraeume { grid-template-columns: repeat(var(--n, 5), minmax(0, 290px)); } .weitereRaeume { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.raumkachel { --hoch: min(186px, 25dvh); position: relative; display: flex; flex-direction: column; overflow: hidden; padding: 0 0 11px; border: 1px solid var(--linie); border-radius: 12px; background: var(--flaeche); text-align: left; line-height: 1.3; transition: border-color .15s, transform .15s; } .raumkachel[hidden] { display: none; }
+.raumkachel:not(:disabled):hover { border-color: var(--messing); transform: translateY(-2px); } .raumkachel svg { width: auto; height: 100%; max-width: 100%; transition: transform .2s; } .raumkachel:not(:disabled):hover svg { transform: scale(1.05); }
+.buehne { display: grid; place-items: center; height: var(--hoch); margin-bottom: 9px; padding: 12px 8px 8px; background: radial-gradient(circle at 50% 38%, var(--hell), var(--dunkel)); }
+.raumkachel > :is(b, .wert, .gaeste) { padding-inline: 13px; } .raumkachel b { font-size: 1.15rem; } .raumkachel .wert { color: var(--messing); font-weight: 700; } .raumkachel .gaeste { font-size: .88rem; color: var(--leise); }
+.weitereRaeume .raumkachel { --hoch: 104px; display: grid; grid-template: "bild name" 1fr "bild wert" auto "bild gaeste" 1fr / 148px minmax(0, 1fr); align-items: end; padding: 0; } .weitereRaeume .buehne { grid-area: bild; margin: 0; padding: 7px; } .weitereRaeume .gaeste { align-self: start; }
+[data-raum=automaten] { --hell: #a8283a; --dunkel: #3d0c16; } [data-raum=blackjack] { --hell: #2a8f5c; --dunkel: #0c3a24; } [data-raum=roulette] { --hell: #3560c8; --dunkel: #101f4a; } [data-raum=crash] { --hell: #7a40cc; --dunkel: #221044; } [data-raum=poker] { --hell: #b03046; --dunkel: #420d18; }
+[data-raum=rennen] { --hell: #c98a3a; --dunkel: #54300e; } [data-raum=bar] { --hell: #c07232; --dunkel: #4a2610; } [data-raum=eingang] { --hell: #46619a; --dunkel: #141d36; } [data-raum=toiletten] { --hell: #4aa8b8; --dunkel: #14444e; } [data-raum=parkplatz] { --hell: #6f8794; --dunkel: #26333b; }
+.raumkachel > :is(strong, em) { position: absolute; left: 8px; padding: 2px 9px; border-radius: 7px; font-size: .76rem; font-style: normal; font-weight: 700; line-height: 1.35; white-space: nowrap; box-shadow: 0 1px 5px #0007; }
+.raumkachel strong { top: 8px; } .raumkachel strong[hidden] { display: none; } .bester { background: #8fdc9a; color: #0d3318; } .schlechtester { background: #a8332a; color: #fff1e6; } .raumkachel strong::before { content: "▲ "; font-size: .62rem; vertical-align: 1px; } .raumkachel .schlechtester::before { content: "▼ "; }
+.raumkachel > em { display: none; top: calc(var(--hoch) - 30px); right: 8px; left: auto; background: var(--messing); color: #2a1a04; } .weitereRaeume em { right: auto; left: 8px; } .raumkachel[aria-current=true] { border-color: var(--messing); box-shadow: 0 0 0 2px var(--messing); } .raumkachel[aria-current=true] em { display: block; }
+.raumkachel.zu, .zimmerliste .zu { background: none; border-style: dashed; color: var(--leise); } .raumkachel.zu .buehne { filter: grayscale(.85) brightness(.62); } .raumkachel.zu .wert { color: inherit; }
 .raumkachel.kaufbar, .zimmerliste .kaufbar { background: var(--messing); border-color: var(--messing); color: #2a1a04; } .kaufbar .wert, .raumkachel.kaufbar .gaeste, .zimmerliste .kaufbar span { color: #4a3208; } .raumkachel.kaufbar .gaeste { font-weight: 700; }
 
 .reiter { display: flex; gap: 4px; margin-bottom: 12px; border-bottom: 1px solid var(--linie); }
@@ -269,6 +275,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 @media (min-width: 1200px) { [data-fenster=ausbauen] #meldungen { left: calc(50vw - 66px); width: min(480px, calc(100vw - 840px)); } }
 @media (min-width: 821px) and (max-width: 1199px) { [data-fenster=ausbauen] #meldungen { top: auto; bottom: calc(var(--unten) + 116px); left: calc((100vw - 476px) / 2); width: min(480px, calc(100vw - 500px)); } }
 @media (max-width: 1100px) {
+  .spielraeume { grid-template-columns: repeat(3, minmax(0, 1fr)); } .raumkachel { --hoch: min(150px, 16dvh); } .weitereRaeume .raumkachel { --hoch: 86px; grid-template-columns: 112px minmax(0, 1fr); }
   #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 64px); max-height: calc(100dvh - var(--oben) - 64px - var(--unten) - 116px); padding: 8px 14px 6px; } .nurZimmer .kauf { padding: 1px 0; }
   #fenster-spielen { width: min(440px, calc(100vw - 2 * var(--rand))); } .spielspalten { grid-template-columns: minmax(0, 1fr); }
   .statistik { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -297,7 +304,13 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .nurZimmer .kauf .bild { height: 25px; } .nurZimmer .kauf b { display: block; font-size: .84rem; line-height: 1.15; } .nurZimmer .kauf small { display: block; font-size: .7rem; line-height: 1.25; } .nurZimmer .kauf p { display: none; font-size: .72rem; line-height: 1.2; } .nurZimmer .kauf .wirkung, .nurZimmer .kauf .bringt:not(:empty) { display: block; }
   .nurZimmer .kauf button { grid-area: knopf; min-height: 34px; padding: 3px 6px; font-size: .92rem; } .nurZimmer .putzen button { white-space: normal; line-height: 1.12; } .nurZimmer .putzen button small:not(:empty) { display: inline-block; margin-left: 5px; font-size: .74rem; white-space: nowrap; }
   [data-fenster=ausbauen] .mitte { justify-self: stretch; } [data-fenster=ausbauen] .folgen { bottom: calc(var(--ueber, 385px) + 7px); } [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 168px); bottom: calc(var(--ueber, 385px) + 7px); } /* --ueber: so weit oben beginnt die Leiste (platzHalten) */
-  .raumkacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .raumkachel { min-height: 170px; padding: 10px 12px; } .raumkachel svg { width: 64px; height: 64px; }
+  :is([data-fenster=raeume], [data-fenster=verwalten], [data-fenster=erfolge]) .uhr { display: none; } /* läge sonst auf dem Titel des Fensters */
+  /* Übersicht der Räume: je Raum ein flacher Balken, links das Bild, in der Mitte der Name und darunter das Schild, rechts die Einnahmen */
+  .spielraeume, .weitereRaeume { grid-template-columns: minmax(0, 1fr); gap: 6px; } .raumkacheln h3 { margin-bottom: 4px; font-size: .88rem; } .raumkacheln > div + h3 { margin-top: 9px; }
+  .raumkachel, .weitereRaeume .raumkachel { --hoch: 54px; display: grid; grid-template: "bild name wert" 1fr "bild schild wert" 1fr / 78px minmax(0, 1fr) auto; column-gap: 11px; padding: 0 12px 0 0; border-radius: 10px; } .buehne, .weitereRaeume .buehne { grid-area: bild; margin: 0; padding: 4px; }
+  .raumkachel > :is(b, .wert, .gaeste) { padding: 0; } .raumkachel b { grid-area: name; align-self: end; font-size: 1rem; line-height: 1.25; } .raumkachel .wert { grid-area: wert; align-self: center; max-width: 118px; font-size: .92rem; line-height: 1.2; text-align: right; }
+  .raumkachel .gaeste, .weitereRaeume .gaeste, .raumkachel > :is(strong, em) { grid-area: schild; align-self: start; justify-self: start; font-size: .76rem; line-height: 1.35; } .raumkachel > :is(strong, em), .weitereRaeume em { position: static; margin-top: 1px; padding: 0 7px; border-radius: 6px; font-size: .7rem; box-shadow: none; }
+  .raumkachel:has(strong:not([hidden])) :is(.gaeste, em), .raumkachel[aria-current=true] .gaeste { display: none; } /* unter dem Namen ist nur für eines Platz, der goldene Rand zeigt ohnehin, wo man ist */
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }
   .verwaltung, #verbesserungen, .statistik, .ausbau .karte { grid-template-columns: minmax(0, 1fr); gap: 12px; } #verbesserungen { gap: 0; } .ausbau .karte { gap: 0; } .ausbau .karte dl { grid-area: auto; }
   .zimmerliste { display: flex; overflow-x: auto; scrollbar-width: none; } .zimmerliste button { flex: none; }
