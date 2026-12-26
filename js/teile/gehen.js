@@ -48,7 +48,7 @@ function haufenBauen() { // kleinstes f zuerst
 
 // Was in einem gebauten Raum im Weg steht, von oben gesehen: alles zwischen Knöchel und Kopf als Kästchen von 10 cm, dazu die Orte stehender Menschen
 // (userData.mensch). Liest die Three.js-Objekte nur. Neue Möbel und Deko werden dadurch von selbst umgangen.
-// Geräte aus vielen kleinen Teilen geben dafür nur ein Rechteck an (userData.umriss: [x0, z0, x1, z1]), das geht viel schneller.
+// Geräte aus vielen kleinen Teilen geben dafür nur ein Rechteck an (userData.umriss: [x0, z0, x1, z1]) oder die belegten Punkte (userData.felder: [[x, z], ...]), das geht viel schneller.
 export function umgebungLesen(wurzel) {
   const felder = new Set(), steht = [], a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0];
   const feld = (x, z) => felder.add((Math.round(x * 10) + 2048) * 4096 + Math.round(z * 10) + 2048);
@@ -81,9 +81,15 @@ export function umgebungLesen(wurzel) {
       for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * k / nz; feld(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]); }
       return;
     }
+    if (o.userData.felder) {
+      for (const [x, z] of o.userData.felder) feld(e[0] * x + e[8] * z + e[12], e[2] * x + e[10] * z + e[14]);
+      o.children.forEach(menschen);
+      return;
+    }
     if (o.isMesh) netzLesen(o.geometry, e);
     o.children.forEach(lesen);
   };
+  const menschen = (o) => { if (o.visible && o.userData.mensch) lesen(o); else if (o.visible) o.children?.forEach(menschen); }; // der Croupier steht am Tisch
   lesen(wurzel);
   return { moebel: Array.from(felder, (n) => [(Math.floor(n / 4096) - 2048) / 10, ((n % 4096) - 2048) / 10, 0.05, 0.05]), steht };
 }

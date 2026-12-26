@@ -295,7 +295,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }
   .verwaltung, #verbesserungen, .statistik, .ausbau .karte { grid-template-columns: minmax(0, 1fr); gap: 12px; } #verbesserungen { gap: 0; } .ausbau .karte { gap: 0; } .ausbau .karte dl { grid-area: auto; }
   .zimmerliste { display: flex; overflow-x: auto; scrollbar-width: none; } .zimmerliste button { flex: none; }
-  #fenster-spielen { top: auto; bottom: 8px; width: auto; max-height: 62dvh; }
+  #fenster-spielen { top: auto; bottom: 8px; width: auto; max-height: 62dvh; } [data-fenster=spielen] .schmutz { display: none; } /* darüber sieht man das Gerät */
   #fenster-info { left: var(--rand); width: auto; bottom: calc(var(--unten) + 116px); }
   #meldungen { top: calc(var(--oben) + 96px); }
   .halle.flach { inset: calc(var(--oben) + 230px) var(--rand) calc(var(--unten) + 146px); }

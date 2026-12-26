@@ -12,12 +12,14 @@ import { dreckBauen } from './teile/dreck.js';
 import { automatHolen, GLANZ } from './teile/automaten.js';
 import { anzeigeMalen, tafelMalen, zufallssymbol, LEINWAND, TAFEL } from './teile/automatenbild.js';
 import { funkenBauen } from './teile/funken.js';
+import { tischHolen, TISCHMASS, imUmriss } from './teile/tische.js';
+import { turmMalen, TURM } from './teile/tischbild.js';
 import { figurHolen, gelenkeVon, schattenBauen, FIG_PERSONAL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER } from './teile/figur.js';
 import { haltung } from './teile/haltung.js';
 import { leuteBauen, umgebungLesen } from './teile/gehen.js';
 import { raumBauen } from './teile/raum.js';
 import { schmuckBauen, putzwagenBauen, RADPLATZ } from './teile/schmuck.js';
-import { parkplatzBauen, schildBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen } from './teile/einrichtung.js';
+import { parkplatzBauen, schildBauen, reiheBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen } from './teile/einrichtung.js';
 import { fassadeBauen, GEHWEG } from './teile/fassade.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
@@ -134,12 +136,47 @@ const TUERSTEHER = LEIBWAECHTER.slice(0, 2).map((o) => ({ ...o, rolle: 'security
 // Was das Personal trägt: erst das T-Shirt vom Haus, ab 3 Weste und Fliege, ganz am Schluss Gold
 const KLEIDER = ['aushilfe', 'croupier', 'gala'], kleiderstufe = (personal) => (personal < 3 ? 0 : personal < 12 ? 1 : 2);
 
-function spieltischBauen([x, z], spiel, nr, spur) {
-  const { g, dreht, sitze, becher = [], croupier } = tischBauen(spiel);
+// Spieltische wechseln beim Ausbauen ihr Modell wie die Automaten. Croupier, Gäste und Getränke bleiben, wo sie sind, darum ist der Umriss immer gleich.
+const TURMRUHE = 0.8, tischfelder = {}; // so viele Sekunden steht der Turm mit den letzten Zahlen mindestens still
+const felderVon = (spiel) => (tischfelder[spiel] ??= Array.from({ length: 45 * 45 }, (_, k) => [(k % 45 - 22) / 10, (Math.floor(k / 45) - 22) / 10]).filter(([x, z]) => imUmriss(spiel, x, z, 0.05))); // dort geht niemand hindurch
+function tischmodell(g, spiel) {
+  const zahlen = []; // was an diesem Tisch zuletzt gefallen ist, das neueste vorne
+  let turm = null, neu = false, ruhe = 0;
+  g.userData.felder = felderVon(spiel);
+  return {
+    ringe: spiel === 'blackjack' ? [[0, 0.5]] : [[-0.9, 0], [0.9, 0]], // hier leuchtet es beim Wechsel
+    holen: (aussehen) => tischHolen({ ...aussehen, spiel }),
+    anziehen(m) {
+      if (this.modell) g.remove(this.modell.g);
+      if (m.dreht) m.dreht.rotation.y = this.dreht?.rotation.y ?? 0; // das Rad dreht weiter, wo es war
+      this.modell = m;
+      this.dreht = m.dreht;
+      g.add(m.g);
+      if (!m.tafel) return;
+      turm ??= new THREE.MeshBasicMaterial({ map: canvasTex(...TURM, () => {}), toneMapped: false });
+      m.tafel.material = turm;
+      neu = true;
+      ruhe = 0;
+    },
+    gefallen(zahl) { zahlen.unshift(zahl); zahlen.length = Math.min(zahlen.length, 7); neu = true; },
+    anschreiben(dt) {
+      ruhe -= dt;
+      if (!neu || !this.modell.tafel || ruhe > 0) return;
+      neu = false;
+      ruhe = TURMRUHE;
+      turmMalen(turm.map.image.getContext('2d'), this.modell.generation, zahlen);
+      turm.map.needsUpdate = true;
+    },
+    wegraeumen() { turm?.map.dispose(); turm?.dispose(); this.modell.freigeben(); },
+  };
+}
+// Spieltisch, Theke oder Parkreihe mit den Plätzen der Gäste
+function tischAufstellen([x, z], spiel, nr, spur, aussehen) {
+  const mass = TISCHMASS[spiel], { g, sitze, becher = [], croupier } = mass ? { g: new THREE.Group(), ...mass } : reiheBauen(spiel);
   g.position.set(x, 0, z);
   const gang = ABSTAND[spiel] / 2 + 0.1;
-  return {
-    g, dreht, hoehe: 2.1, zug: 0, malen() {}, becher: becher.map(([bx, y, bz]) => [x + bx, y, z + bz]), mitarbeiter: null,
+  const tisch = {
+    g, hoehe: 2.1, zug: 0, malen() {}, becher: becher.map(([bx, y, bz]) => [x + bx, y, z + bz]), mitarbeiter: null,
     // Croupier oder Barkeeper in der Kleidung dieser Stufe
     einkleiden(stufe) {
       if (!croupier || this.kleidung === stufe) return;
@@ -158,6 +195,9 @@ function spieltischBauen([x, z], spiel, nr, spur) {
       return { ort, blick: Math.atan2(sx * 0.6, sz), weg: [new THREE.Vector3(seite, 0, z + 2.05)], gang: true };
     }),
   };
+  if (mass) Object.assign(tisch, tischmodell(g, spiel));
+  tisch.anziehen?.(tisch.holen(aussehen));
+  return tisch;
 }
 
 // Formen, die nur für dieses Zimmer entstehen, werden beim Umbau wieder frei (freigeben). Nie für Kopien von Vorlagen.
@@ -244,7 +284,7 @@ export function halleBauen(behaelter) {
 
   // Alles, was zum angezeigten Zimmer gehört. Beim Wechseln oder Vergrössern wird es neu gebaut.
   let bau = null, gebaut = '';
-  let aussehen = null, leuchtuhr = 0, nahRechts = 0; // welche Generation die Automaten hier zeigen, Uhr aller Lichter, so weit rückt die Nahansicht zur Seite
+  let aussehen = null, leuchtuhr = 0, nahVersatz = [0, 0]; // welche Generation die Automaten oder Tische hier zeigen (null = Zimmer ohne), Uhr aller Lichter, so weit rückt die Nahansicht zur Seite
   let betreten = false; // das Zimmer wurde gerade erst gezeigt, und seither hat man es noch nicht im Hellen gesehen
   let gesehen = [], gezeichnet = null; // Aussehen je Zimmer, als man es zuletzt sah oder das Spiel begann, und der Spielstand dazu. Was im Büro dazukam, sieht man so beim nächsten Besuch entstehen.
   const funken = funkenBauen(), schatten = schattenBauen();
@@ -410,25 +450,27 @@ export function halleBauen(behaelter) {
     bau.add(team);
     if (extra) bau.add(extra);
     if (empfang) bau.add(empfang, buesche);
+    const neu = aussehenVon(s), alt = gesehen[s.aktuell];
+    aussehen = alt?.generation < neu?.generation ? alt : neu;
     if (spiel === 'automat' || spiel === 'crash') {
-      const neu = aussehenVon(s), alt = gesehen[s.aktuell];
-      aussehen = alt?.generation < neu.generation ? alt : neu;
       eigener = automatBauen([W / 2 - 1.05, -D / 2 + 1.05, -Math.SQRT1_2, Math.SQRT1_2], EIGENER, spiel, aussehen, true);
       bau.add(eigener.g);
-      nahSetzen();
-    } else {
-      const [x, z] = plan.stellplaetze[0];
-      nahAnsicht = { ort: new THREE.Vector3(x, 4.2, z + 4.9), ziel: new THREE.Vector3(x, 0.9, z - 0.1) };
     }
+    nahSetzen(plan);
     ansichtSetzen(W, D, aussen ? plan.tor.n : 0, vip ? 1.9 : 0);
     return plan;
   }
   let plan = null;
 
-  // ---- Aussehen der Automaten: beim Bau des Zimmers gleich richtig, beim Ausbauen wechseln sie sichtbar ----
-  const aussehenVon = (s, i = s.aktuell) => ({ generation: generation(ZIMMER[i].id, s.zimmer[i].stufen), trabanten: trabanten(ZIMMER[i].id, s.zimmer[i].stufen) });
-  // Vor dem eigenen Automaten, für hohe Modelle etwas weiter weg
-  function nahSetzen() {
+  // ---- Aussehen der Automaten und Tische: beim Bau des Zimmers gleich richtig, beim Ausbauen wechseln sie sichtbar ----
+  const aussehenVon = (s, i = s.aktuell) => { const { id } = ZIMMER[i], { stufen } = s.zimmer[i], g = generation(id, stufen); return g === null ? null : { generation: g, trabanten: trabanten(id, stufen) }; };
+  // Beim Selbstspielen: vor dem eigenen Automaten, für hohe Modelle etwas weiter weg, sonst schräg vor dem ersten Tisch. So hängt kein Kronleuchter vor der Kamera, und der ganze Tisch passt neben das Fenster.
+  function nahSetzen({ stellplaetze, spiel } = plan) {
+    if (!eigener) {
+      const [tx, tz] = stellplaetze[0], frei = (behaelter.clientWidth - 2 * nahVersatz[0]) / behaelter.clientHeight, hoch = 2 * 4.4 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)), k = Math.max(1, (spiel === 'blackjack' ? 2.7 : 3.4) / (hoch * frei));
+      nahAnsicht = { ort: new THREE.Vector3(tx + 2.5 * k, 0.9 + 2.4 * k, tz + 2.7 * k), ziel: new THREE.Vector3(tx, 0.95, tz) };
+      return;
+    }
     const { x, z } = eigener.g.position, h = eigener.modell.hoehe, k = Math.max(1, (h + 0.05) / 2.95);
     nahAnsicht = { ort: new THREE.Vector3(x - 3.3 * k, 2.35 + 0.4 * k, z + 3.4 * k), ziel: new THREE.Vector3(x, 1.45 + Math.max(0, h - 2.55) * 0.42, z) };
   }
@@ -437,7 +479,7 @@ export function halleBauen(behaelter) {
     gesehen[s.aktuell] = neu;
     if (neu.generation === alt.generation && neu.trabanten === alt.trabanten) return;
     aussehen = neu;
-    const alle = [...automaten, eigener], schritt = Math.min(WECHSEL.abstand, WECHSEL.zusammen / alle.length), gross = neu.generation > alt.generation;
+    const alle = eigener ? [...automaten, eigener] : automaten, schritt = Math.min(WECHSEL.abstand, WECHSEL.zusammen / alle.length), gross = neu.generation > alt.generation;
     const zurueck = !gross && (neu.generation < alt.generation || neu.trabanten < alt.trabanten); // alles zurückgesetzt
     alle.forEach((a, i) => {
       const modell = a.holen(neu); // jetzt gleich für alle, sonst stockt mitten im Wechsel das Bild
@@ -450,14 +492,14 @@ export function halleBauen(behaelter) {
     a.anziehen(modell);
     if (a !== eigener) return;
     nahSetzen();
-    if (nah) fliegen(nahAnsicht, nahRechts, 0);
+    if (nah) fliegen(nahAnsicht, ...nahVersatz);
   }
   // Das alte Modell duckt sich hinter dem Lichtring, das neue springt heraus. Ohne modell: gerade gekauft, vorher stand dort nichts.
   function wechselBewegen(a, dt) {
     const w = a.wechsel, { x, z } = a.g.position, { tausch, dauer } = WECHSEL;
     w.t += dt;
     if (w.t < 0) return;
-    if (!w.los) { w.los = true; funken.zuenden(x, z, a.modell.hoehe, GLANZ[aussehen.generation], w.gross); }
+    if (!w.los) { w.los = true; for (const [dx, dz] of a.ringe ?? [[0, 0]]) funken.zuenden(x + dx, z + dz, a.modell.hoehe, GLANZ[aussehen.generation], w.gross); }
     if (w.t >= (w.gross ? tausch : 0) && !w.da) { w.da = true; if (w.modell) umziehen(a, w.modell); }
     if (w.t >= dauer || !w.gross) { a.modell.dehnen(1, 1); a.wechsel = null; return; }
     const u = (w.t - tausch) / (dauer - tausch), feder = Math.exp(-5 * u) * Math.cos(8 * u);
@@ -888,7 +930,7 @@ export function halleBauen(behaelter) {
     const n = eingang ? 1 : z.einheiten;
     while (automaten.length < n) {
       const i = automaten.length, ort = plan.stellplaetze[i];
-      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel, aussehen) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : spieltischBauen(ort, plan.spiel, i, plan.breite / 2 - 1.7);
+      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel, aussehen) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : tischAufstellen(ort, plan.spiel, i, plan.breite / 2 - 1.7, aussehen);
       automaten.push(a);
       bau.add(a.g);
       if (a.modell && !nachbau && !ruhig.matches) a.wechsel = { t: 0, gross: true };
@@ -899,8 +941,8 @@ export function halleBauen(behaelter) {
       a.mitarbeiter?.g.removeFromParent();
       a.wegraeumen?.();
     }
+    if (aussehen && !dunkel) { aussehenAbgleichen(s); betreten = false; }
     if (eigener) {
-      if (!dunkel) { aussehenAbgleichen(s); betreten = false; }
       if (plan.spiel === 'crash') eigener.anschreiben('REKORD IM HAUS', geld(s.statistik.gaeste.hoechster)); else eigener.anschreiben('ZAHLT GÄSTEN', geld(einsatz(s, s.aktuell) * SYMBOLE[0].faktor));
     }
     gaesteAbgleichen(s);
@@ -959,7 +1001,7 @@ export function halleBauen(behaelter) {
     }
     // Kam etwas dazu oder weg, lesen die Gehenden neu ab, was im Raum steht. Was in einem Gerät mit festem Umriss steckt, zählt nicht.
     dreckig = z.dreck / DRECK.hoechstens;
-    const zaehlen = (o) => (!o.visible || o.userData.durchlaessig ? 0 : o.userData.umriss ? 1 : o.children.reduce((n, k) => n + zaehlen(k), 1)), dinge = zaehlen(bau);
+    const zaehlen = (o) => (!o.visible || o.userData.durchlaessig ? 0 : o.userData.umriss || o.userData.felder ? 1 : o.children.reduce((n, k) => n + zaehlen(k), 1)), dinge = zaehlen(bau);
     if (dinge !== umgebung) {
       umgebung = dinge;
       leute.einrichten(umgebungLesen(bau));
@@ -989,21 +1031,23 @@ export function halleBauen(behaelter) {
     if (e.ergebnis.walzen) a.walzen = e.ergebnis.walzen; else if (a.tex) a.text = e.ergebnis.kurz;
     a.gastId = a.tex ? e.gast.id : null;
     a.malen({ gewinn: e.gewinn > e.einsatz, zeile: bilanz(e.gast) });
+    if (plan.spiel === 'roulette') a.gefallen(e.ergebnis.zahl);
     a.zug = 1;
     if (ruhig.matches || texteInLuft.length > 30 || !e.einnahme) return;
     const t = schwebetext(`+${zahl(e.einnahme, e.einnahme < 10 ? 1 : 0)}`);
     if (a.hebelArm) t.position.copy(a.g.position); else t.position.copy(p.sitz.ort);
     t.position.y = a.hoehe;
+    if (nah) t.scale.multiplyScalar(0.5);
     szene.add(t);
     texteInLuft.push({ t, alter: 0 });
   }
 
-  // Kamera zum eigenen Automaten oder zurück. rechts: so viele Pixel rückt die Mitte nach links, weil rechts ein Fenster steht.
-  function eigenerAutomat(neu, rechts = 0) {
+  // Kamera zum eigenen Automaten oder zurück. rechts, unten: so viele Pixel rückt die Mitte nach links und nach oben, weil dort ein Fenster steht.
+  function eigenerAutomat(neu, rechts = 0, unten = 0) {
     if (neu === nah) return;
     nah = neu;
-    nahRechts = rechts;
-    fliegen(nah ? nahAnsicht : ANSICHT, nah ? rechts : verdeckt.x / 2, nah ? 0 : verdeckt.y / 3);
+    nahVersatz = [rechts, unten];
+    if (nah) { nahSetzen(); fliegen(nahAnsicht, rechts, unten); } else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 3);
   }
   function fliegen({ ort, ziel }, links, hoch) {
     flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz.clone(), ort, ziel, versatz: new THREE.Vector2(links, hoch) };
@@ -1200,6 +1244,7 @@ export function halleBauen(behaelter) {
         else t.fluegel.forEach((f, k) => { f.position.x = t.x + (k ? 1 : -1) * t.breite * (0.25 + t.offen * 0.5); });
       }
       if (a.wechsel) wechselBewegen(a, dt);
+      if (a.gefallen) a.anschreiben(dt);
       if (a.hebel) a.hebel.rotation.x = -Math.sin(a.zug * Math.PI) * 0.9;
       if (!ruhig.matches) a.modell?.bewegen?.(leuchtuhr);
     }

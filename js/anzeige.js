@@ -135,7 +135,10 @@ function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fens
   knopf.setAttribute('aria-expanded', 'true');
   aktion.neuZeichnen();
   platzHalten();
-  if (id === 'spielen') raum.eigenerAutomat(true, innerWidth > 820 ? Math.max(0, el.offsetWidth - 340) / 2 : 0); // Mitte zwischen Ziel links und Fenster rechts
+  if (id === 'spielen') { // Mitte zwischen Ziel links und Fenster rechts, auf dem Handy darüber. Tische sind niedrig und breit, sie dürfen unter das Ziel.
+    const ziel = ['automat', 'crash'].includes(ZIMMER[stand.aktuell].spiel) ? 340 : 0;
+    raum.eigenerAutomat(true, ...(innerWidth > 820 ? [Math.max(0, el.offsetWidth - ziel) / 2, 0] : [0, el.offsetHeight / 2.6]));
+  }
   if (id === 'meldungen') { ungelesen = 0; meldungenZeichnen(); }
   if (hinein) el.focus({ preventScroll: true });
 }

@@ -79,7 +79,7 @@ const KARTEN = {
   karo: (c) => { c.moveTo(0, -1); c.lineTo(0.7, 0); c.lineTo(0, 1); c.lineTo(-0.7, 0); c.closePath(); },
   kreuz: (c) => { c.arc(0, -0.46, 0.42, 0, 7); c.moveTo(-0.06, 0.2); c.arc(-0.48, 0.2, 0.42, 0, 7); c.moveTo(0.9, 0.2); c.arc(0.48, 0.2, 0.42, 0, 7); c.moveTo(0.08, 0.3); c.lineTo(0.28, 0.98); c.lineTo(-0.28, 0.98); c.lineTo(-0.08, 0.3); },
 };
-function karte(c, art, x, y, q) { const dick = c.lineWidth; c.save(); c.translate(x, y); c.scale(q, q); c.lineWidth = dick / q; c.beginPath(); KARTEN[art](c); c.restore(); }
+export function karte(c, art, x, y, q) { const dick = c.lineWidth; c.save(); c.translate(x, y); c.scale(q, q); c.lineWidth = dick / q; c.beginPath(); KARTEN[art](c); c.restore(); }
 const ZEICHEN = {
   automaten: (c, fertig) => { c.font = '900 64px Georgia, serif'; fertig('777', 0, 4); },
   blackjack: (c, fertig) => { c.font = '900 74px Georgia, serif'; fertig('21', -16, 4); karte(c, 'pik', 40, -4, 19); fertig(); },

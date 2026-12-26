@@ -108,6 +108,9 @@ export const AUSBAU = {
 export const GENERATIONEN = {
   automaten: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Blechkiste', 'Klassiker', 'Lichterkasten', 'Neon', 'Gold', 'Diamant'] },
   crash: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Papierflieger', 'Propeller', 'Düsenjet', 'Neonrakete', 'Goldrakete', 'UFO'] },
+  blackjack: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Klapptisch', 'Holz und Filz', 'Lichtertisch', 'Neon', 'Gold', 'Diamant'] },
+  roulette: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Rad auf dem Fass', 'Holz und Filz', 'Lichterkranz', 'Neon', 'Gold', 'Diamant'] },
+  poker: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Küchentisch', 'Holz und Filz', 'Lederrand', 'Leuchtbahn', 'Gold', 'Eis'] },
 };
 // Nach der letzten Generation geht es weiter: kleine Diamanten, die um den grossen kreisen.
 export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };
