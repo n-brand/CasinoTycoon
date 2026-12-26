@@ -67,6 +67,7 @@ const LINIE = {
   pokal: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M10 17h4" />',
   uhr: '<circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" />',
   pfeil: '<path d="M9 6l6 6-6 6" />',
+  pfeilLinks: '<path d="M15 6l-6 6 6 6" />',
   kreuz: '<path d="M6 6l12 12M18 6L6 18" />',
   vollbild: '<path d="M13.500 10.500L20 4M14 4h6v6M10.500 13.500L4 20M10 20H4v-6" />',
   vollbildZu: '<path d="M20 4l-6 6M20 10h-6V4M4 20l6-6M4 14h6v6" />',
@@ -105,6 +106,7 @@ function wegnehmen(zurueck) { // schliesst, was offen ist, ohne dass „Ausbauen
   oeffner?.setAttribute('aria-expanded', 'false');
   if (offen === 'spielen') raum.eigenerAutomat(false);
   raum.platzMachen(0, 0);
+  gehalten = -99;
   if (zurueck) oeffner?.focus({ preventScroll: true });
   offen = oeffner = null;
 }
@@ -114,18 +116,20 @@ function fensterSchliessen(zurueck = true) {
   wegnehmen(zurueck);
   ausbauenZeigen();
 }
-const niedrig = () => innerHeight < (innerWidth > 820 ? 520 : 640); // etwa ein Handy quer: Dort verdeckte „Ausbauen“ fast den ganzen Raum und geht nur auf, wenn man es will
+const niedrig = () => innerHeight < (innerWidth > 820 ? 520 : 540); // etwa ein Handy quer: Dort verdeckte „Ausbauen“ fast den ganzen Raum und geht nur auf, wenn man es will
 function ausbauenZeigen() {
   if (ausbauenZu || offen || niedrig()) return;
   nurZimmer = true;
   fensterOeffnen('verwalten', $('ausbauenKnopf'), false);
 }
-// Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein. Die Leiste auf dem Handy ist je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
+// Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein. Auf dem Handy ist das Menü je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
+let gehalten = -99;
 function platzHalten() {
   if (!daneben(offen)) return;
-  const el = $('fenster-verwalten'), breit = innerWidth > 820;
-  raum.platzMachen(breit ? el.offsetWidth + 14 : 0, breit ? 0 : 200);
-  document.body.style.setProperty('--ueber', `${innerHeight - el.offsetTop}px`); // so weit oben beginnt die Leiste, für alles, was darüber steht
+  const el = $('fenster-verwalten'), breit = innerWidth > 820, unten = innerHeight - el.offsetTop;
+  if (breit) raum.platzMachen(el.offsetWidth + 14, 0);
+  else if (Math.abs(unten - gehalten) > 24) raum.platzMachen(0, (gehalten = unten) - 96); // der Raum steht in der Mitte zwischen Kasse und Menü
+  document.body.style.setProperty('--ueber', `${unten}px`); // so weit oben beginnt das Menü, für alles, was darüber steht
 }
 function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fenster, nicht wenn es von selbst aufgeht
   if (offen === id && oeffner === knopf) return fensterSchliessen();
@@ -258,6 +262,10 @@ export function aufbauen(aktionen, raumBauen) {
   $('vollbild').addEventListener('click', () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p?.catch(() => {}); });
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) vollbildEnde = performance.now(); vollbildZeigen(); });
   vollbildZeigen();
+  for (const [id, um, bild] of [['raumZurueck', -1, 'pfeilLinks'], ['raumWeiter', 1, 'pfeil']]) { // reihum durch alle offenen Räume
+    $(id).innerHTML = linie(bild);
+    $(id).addEventListener('click', () => { const n = stand.zimmer.length; aktionen.zimmer((stand.aktuell + um + n) % n); });
+  }
   let vorherNiedrig = niedrig();
   addEventListener('resize', () => {
     if (niedrig() && !vorherNiedrig && daneben(offen)) wegnehmen(false); // Handy gedreht, zurückgedreht kommt es wieder
@@ -265,12 +273,6 @@ export function aufbauen(aktionen, raumBauen) {
     platzHalten();
   });
   new ResizeObserver(platzHalten).observe($('fenster-verwalten'));
-  $('feld-ausbau').lastElementChild.addEventListener('wheel', (e) => { // in schmalen Fenstern liegen die Karten nebeneinander, dann schiebt das Mausrad sie seitlich
-    const el = e.currentTarget;
-    if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    e.preventDefault();
-    el.scrollLeft += e.deltaY;
-  }, { passive: false });
   $('pauseWeiter').addEventListener('click', () => $('pause').close());
   $('pauseEinstellungen').addEventListener('click', () => $('einstellungenKnopf').click());
   $('pauseKnopf').addEventListener('click', () => { $('einstellungen').close(); if (!$('pause').open) pauseOeffnen(); });
@@ -289,7 +291,8 @@ export function aufbauen(aktionen, raumBauen) {
     kachel.dataset.raum = d.id; // Farbe in style.css
     kacheln.push(kachel);
     const knopf = knopfBauen($('zimmerliste'), () => { if (i < stand.zimmer.length || waehlen()) verwaltet = i; aktionen.neuZeichnen(); });
-    knopf.innerHTML = '<b></b><span></span>';
+    knopf.innerHTML = `<i class="bild">${RAUMBILD_KLEIN[d.id]}</i><b></b><span></span>`;
+    knopf.dataset.raum = d.id;
     listenknoepfe.push(knopf);
   });
   karteInfo = karteBauen($('fenster-info'));
@@ -328,6 +331,7 @@ export function aufbauen(aktionen, raumBauen) {
   $('einsatzPlus').addEventListener('click', () => einsatzSetzen(einsatzProzent + 1));
   for (const betrag of CHEAT_BETRAEGE) knopfBauen($('cheats'), () => aktionen.geldCheaten(betrag), 'haupt').textContent = `+${geld(betrag)}`;
   knopfBauen($('cheats'), () => aktionen.geldCheaten(null), 'haupt').textContent = 'Kasse mal 1000';
+  knopfBauen($('cheats'), aktionen.allesFreischalten, 'haupt breit').textContent = 'Alle Räume freischalten';
   knopfBauen($('cheats'), () => { $('einstellungen').close(); if ($('pause').open) $('pause').close(); aktionen.diaLosschicken(); }, 'haupt breit').textContent = 'Diamant-VIP losschicken';
   for (const id of REITER) $(`reiter-${id}`).addEventListener('click', () => { reiter = id; aktionen.neuZeichnen(); });
   $('zielKnopf').addEventListener('click', aktionen.zielKnopf);
@@ -435,6 +439,7 @@ function leisteZeichnen(s) {
   const i = s.aktuell, art = ZIMMER[i].id;
   bildSetzen($('raeumeBild'), art, RAUMBILD_KLEIN);
   setzen($('raeumeName'), `Hier: ${ZIMMER[i].name}`);
+  for (const [id, um, wie] of [['raumZurueck', -1, 'Voriger'], ['raumWeiter', 1, 'Nächster']]) { const n = s.zimmer.length, text = `${wie} Raum: ${ZIMMER[(i + um + n) % n].name}`; if ($(id).title !== text) { $(id).title = text; $(id).setAttribute('aria-label', text); } }
   setzen($('infoKnopf'), sp.istSpiel(i) ? `Hausvorteil ${Math.round(s.zimmer[i].hausvorteil * 100)} %`
     : art === 'eingang' ? `VIP-Gäste ${pz(sp.vipAnteil(s))}` : art === 'bar' ? `Trinkgeld ${pz(sp.trinkgeld(s))}` : `Zufriedenheit ${pz(sp.zufriedenheit(s))}`);
   $('spielenKnopf').hidden = !sp.selbstMoeglich(i);
@@ -524,8 +529,10 @@ function listeZeichnen(s) {
     el.className = da ? '' : kaufbar ? 'kaufbar' : 'zu';
     el.disabled = !da && !kaufbar;
     el.setAttribute('aria-current', i === verwaltet);
-    setzen(el.firstElementChild, z.name);
-    setzen(el.lastElementChild, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Freischalten: ${geld(z.preis)}`);
+    const [, name, wert] = el.children;
+    setzen(name, z.name);
+    setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Freischalten: ${geld(z.preis)}`);
+    el.setAttribute('aria-label', `${z.name}, ${wert.textContent}`); // auf dem Handy sieht man nur das Bild
   });
 }
 
@@ -615,6 +622,7 @@ function putzenZeichnen(s, i) {
 function ausbauZeichnen(s, i) {
   const z = s.zimmer[i], d = ZIMMER[i], ausbau = ausbauStand(s);
   setzen($('ausbauTitel'), d.name);
+  setzen($('ausbauWert'), wertText(s, i) ?? `${einnahmen(s, i)}/min`);
   putzenZeichnen(s, i);
   for (const m of mengenKnoepfe) m.el.setAttribute('aria-pressed', m.wert === menge);
   for (const id of KAEUFE) {
@@ -628,7 +636,7 @@ function ausbauZeichnen(s, i) {
     const [zweck, wirkung] = ausbauText(s, i, id, a?.anzahl ?? 0);
     setzen(zeile.text, zweck);
     setzen(zeile.wirkung, wirkung);
-    let genau = '', stufe = id === 'einheit' && !d.kauf ? `${z.einheiten} von ${sp.plaetze(s, i)} Plätzen` : `Stufe ${{ einheit: z.einheiten, vergroessern: z.groesse + 1 }[id] ?? z.stufen[id]}`;
+    let genau = '', stufe = id === 'einheit' && !d.kauf ? `${z.einheiten} von ${sp.plaetze(s, i)}${innerWidth > 820 ? ' Plätzen' : ''}` : `Stufe ${{ einheit: z.einheiten, vergroessern: z.groesse + 1 }[id] ?? z.stufen[id]}`;
     if (a && id !== 'vergroessern') {
       const plus = ruhigerWert(id, `${i}/${a.anzahl}/${ausbau}`, () => sp.bringtAusbau(s, i, id, a.anzahl));
       zeile.geld.classList.toggle('nichts', !(plus > 0));

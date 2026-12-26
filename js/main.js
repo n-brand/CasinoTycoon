@@ -143,6 +143,14 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
+  allesFreischalten() {
+    const vorher = stand.zimmer.length;
+    sp.allesFreischalten(stand);
+    ton('schulden');
+    anzeige.melden(stand.zimmer.length > vorher ? `Alle Räume sind offen, ${stand.zimmer.length - vorher} kamen dazu.` : 'Es sind schon alle Räume offen.');
+    sichern();
+    zeichnen();
+  },
   ton() {
     tonUmschalten();
     anzeige.tonZeigen(tonAn(), lautstaerken());

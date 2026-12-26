@@ -61,6 +61,10 @@
     </section>
   </div>
 
+  <!-- Links und rechts über dem Raum: voriger und nächster Raum -->
+  <button id="raumZurueck" class="raumpfeil linie" type="button"></button>
+  <button id="raumWeiter" class="raumpfeil linie" type="button"></button>
+
   <div class="fusszeile">
     <nav class="untenLinks" aria-label="Räume und Büro">
       <button id="raeumeKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="raeumeBild"></span><span><b>Räume</b><span id="raeumeName"></span></span></button>
@@ -88,14 +92,14 @@
   <section class="fenster" id="fenster-verwalten" role="dialog" aria-labelledby="verwaltenTitel" tabindex="-1" hidden>
     <header><h2 id="verwaltenTitel"></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
     <div class="reiter" role="tablist" id="reiter">
-      <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" type="button">Räume verwalten</button>
+      <button role="tab" id="reiter-ausbau" aria-controls="feld-ausbau" type="button">Räume<span class="lang"> verwalten</span></button>
       <button role="tab" id="reiter-aktionen" aria-controls="feld-aktionen" type="button">Aktionen</button>
       <button role="tab" id="reiter-statistik" aria-controls="feld-statistik" type="button">Statistik</button>
     </div>
     <div class="verwaltung" role="tabpanel" id="feld-ausbau" aria-labelledby="reiter-ausbau">
       <nav class="zimmerliste" id="zimmerliste" aria-label="Zimmer verwalten"></nav>
       <div class="ausbau">
-        <div class="ausbauKopf"><h3 id="ausbauTitel"></h3><div class="kauf putzen" id="putzen"><span class="bild"></span><div><b>Putzkraft</b> <small></small><p class="wirkung"></p><p class="bringt"></p></div><button type="button"></button></div><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div>
+        <div class="ausbauKopf"><h3 id="ausbauTitel"></h3><small id="ausbauWert"></small><div class="kauf putzen" id="putzen"><span class="bild"></span><div><b>Putzkraft</b> <small></small><p class="wirkung"></p><p class="bringt"></p></div><button type="button"></button></div><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div>
         <div id="ausbauKarte"></div>
         <div id="verbesserungen"></div>
       </div>

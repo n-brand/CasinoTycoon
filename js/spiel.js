@@ -156,6 +156,9 @@ export function raumrang(s, wert = (i) => einnahmenProMinute(s, i)) {
   return wert(bester) > wert(schlechtester) ? { bester, schlechtester } : {};
 }
 
+// Zum Testen: öffnet alle Räume, die noch gesperrt sind, ohne etwas zu bezahlen
+export function allesFreischalten(s) { while (s.zimmer.length < ZIMMER.length) s.zimmer.push(neuesZimmer()); }
+
 // ---- Preise ----
 const grundwert = (i) => ZIMMER[i].wert ?? (ZIMMER[i].sitze * ZIMMER[i].einsatz * (istSpiel(i) ? START.hausvorteil : 1)) / ZIMMER[i].dauer; // Einnahmen pro Sekunde des ersten Automaten oder Tisches
 const runden2 = (n) => { if (n < 100) return Math.round(n); const p = 10 ** (Math.floor(Math.log10(n)) - 2); return Math.round(n / p) * p; };

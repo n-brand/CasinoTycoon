@@ -376,7 +376,7 @@ export function halleBauen(behaelter) {
   let masse = [13, 11.5, 0, 0]; // Breite, Tiefe, von aussen gesehen (Grösse des Eingangs, sonst 0), Mitte des Bildes
   function abstandSetzen() {
     const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? Math.max(8, 13 * aspekt / 1.5) : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
-    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : 1.32) * (rennbahn ? 0.92 : 1); // beim Rennen will man nah dran sein
+    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : verdeckt.y ? 1.5 : 1.32) * (rennbahn ? 0.92 : 1); // beim Rennen will man nah dran sein
     ANSICHT.ort.set(x, 7.6 * k, 12.2 * k);
     ANSICHT.ziel.set(x, hoch ?? 0.7, -0.4);
   }
@@ -862,7 +862,7 @@ export function halleBauen(behaelter) {
     for (const l of a.leute) if (!l.los && t >= (a.ab ? 0 : ZEIT.losgehen) + l.spaet) { l.los = true; if (a.ab) l.raus(); else hineingehen(a, l); }
     // Solange er vorfährt und aussteigt, schaut die Kamera genau dorthin.
     if (!a.ab && t > ZEIT.vor - 0.4 && t < ZEIT.losgehen + 0.9 && !ruhig.matches) fokus = { ort: new THREE.Vector3(a.x - 5, 4.7, a.rand + 4.7), ziel: new THREE.Vector3(a.x + Math.min(6, a.wagen.visible ? a.wagen.position.x - a.x : 6), 0.9, a.rand - 1.3) }; // schräg von vorne oben, damit der Wagen niemanden verdeckt
-    else if (fokus) { fokus = null; fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 3); }
+    else if (fokus) { fokus = null; fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2); }
     if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; }
   }
 
@@ -1116,7 +1116,7 @@ export function halleBauen(behaelter) {
     nah = neu;
     nahVersatz = [rechts, unten];
     if (rennbahn && !nah) rennbahn.tier = null;
-    if (nah) { nahSetzen(); fliegen(nahAnsicht, rechts, unten); } else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 3);
+    if (nah) { nahSetzen(); fliegen(nahAnsicht, rechts, unten); } else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2);
   }
   function fliegen({ ort, ziel }, links, hoch) {
     flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz.clone(), ort, ziel, versatz: new THREE.Vector2(links, hoch) };
@@ -1126,7 +1126,7 @@ export function halleBauen(behaelter) {
     if (verdeckt.x === rechts && verdeckt.y === unten) return;
     verdeckt.set(rechts, unten);
     abstandSetzen();
-    if (!nah) fliegen(ANSICHT, rechts / 2, unten / 3);
+    if (!nah) fliegen(ANSICHT, rechts / 2, unten / 2);
   }
 
   // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis. Beim Rennen { tier, laeuft }: Über diesem schwebt ein Pfeil, solange das Fenster offen ist oder die Wette läuft.
