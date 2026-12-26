@@ -303,7 +303,7 @@ export function buildFigur(wunsch = {}) {
 // Gesicht und Kleidung teilen sich ein Bild: Einfarbiges zeigt auf dessen weisse Stelle (WEISS) und hat seine Farbe in den Ecken.
 // userData.mensch: daran erkennt gehen.js, wer im Raum steht. userData.merkmale: für haltung.js.
 const ALLE_GELENKE = ['huefte', ...GELENKE, 'rock'], KOERPER = 'koerper';
-function einGelenkJeEcke(shader) { // Three.js mischt sonst vier Gelenke je Ecke, das wäre viermal so viel Arbeit. bindMatrix fehlt, weil sie hier nichts verändert.
+export function einGelenkJeEcke(shader) { // Three.js mischt sonst vier Gelenke je Ecke, das wäre viermal so viel Arbeit. bindMatrix fehlt, weil sie hier nichts verändert.
   shader.vertexShader = shader.vertexShader.replace('#include <skinbase_vertex>', 'mat4 gelenk = bindMatrixInverse * getBoneMatrix( skinIndex.x );')
     .replace('#include <skinnormal_vertex>', 'objectNormal = mat3( gelenk ) * objectNormal;').replace('#include <skinning_vertex>', 'transformed = ( gelenk * vec4( transformed, 1.0 ) ).xyz;');
 }
