@@ -9,7 +9,7 @@ const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spann
 const niemand = () => 0.9999999; // so kommt nie ein Gast. Darum darf auch der Diamant-VIP nicht kommen: Mit immer derselben Zahl fände der Automat nie eine Niete für ihn
 const warten = (s, sekunden, rng = niemand) => { for (let i = 0; i < sekunden * 10; i++) sp.schritt(s, 0.1, rng); };
 const neu = () => { const s = sp.neuerSpielstand(); s.dia.kommt = Infinity; return s; };
-const mitZimmern = (n) => { const s = neu(); s.kasse = 1e18; while (s.zimmer.length < n) sp.zimmerKaufen(s); return s; };
+const mitZimmern = (n) => { const s = neu(); s.kasse = 1e30; while (s.zimmer.length < n) sp.zimmerKaufen(s); return s; };
 const alleZimmer = () => mitZimmern(ZIMMER.length);
 
 test('Dreck: am Anfang ist alles sehr dreckig, ein gekauftes Zimmer sauber, nach einem Tag dreckig, nach zweien noch dreckiger', () => {

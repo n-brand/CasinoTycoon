@@ -59,7 +59,7 @@ test('Alle Spiele: Tabelle ergibt genau 1 - Hausvorteil, gezogene Runden passen 
   const rng = zufall(7), n = 400_000;
   for (const [art, spiel] of Object.entries(SPIELE)) {
     for (const h of [0.02, 0.25]) {
-      if (art !== 'crash') nah(spiel.tabelle(h).reduce((s, z) => s + (art === 'roulette' ? 1 / 3 : 1) * z.chance * z.faktor, 0), 1 - h, 1e-9, `${art} Tabelle`);
+      if (art !== 'crash') nah(spiel.tabelle(h).reduce((s, z) => s + ({ roulette: 1 / 3, rennen: 1 / 6 }[art] ?? 1) * z.chance * z.faktor, 0), 1 - h, 1e-9, `${art} Tabelle`);
       else for (const z of spiel.tabelle(h)) nah(z.chance * z.faktor, 1 - h, 1e-9, 'Crash Ausstieg');
       let summe = 0, quadrate = 0;
       for (let k = 0; k < n; k++) { const f = spiel.ziehen(h, rng).faktor; summe += f; quadrate += f * f; }
@@ -205,7 +205,7 @@ test('Ziele: immer das nächste, am Ende endlos', () => {
     if (z.art === 'rivale') s.rivale.besiegt = true;
     if (z.art === 'endlos') break;
   }
-  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'rate', 'rivale', ...Array(3).fill('zimmer'), 'endlos']);
+  assert.deepEqual(folge, ['rate', 'zimmer', 'rate', 'rate', 'rivale', ...Array(ZIMMER.length - START_ZIMMER - 1).fill('zimmer'), 'endlos']);
   s.statistik.verdient = 5e13;
   assert.equal(sp.naechstesZiel(s).betrag, 1e15);
 });
@@ -286,7 +286,7 @@ test('Toiletten machen zufrieden, das bringt mehr Einsatz und Trinkgeld', () => 
   }
   assert.equal(sp.kaufen(s, wc, 'einsatz'), false, 'bei Toiletten gibt es keinen Einsatz');
   for (const id of ['bar', 'poker']) assert.equal(sp.einsetzen(s, sp.nummer(id), 1), null, `${id}: kein Selbstspielen`);
-  assert.deepEqual(ZIMMER.filter((_, i) => sp.selbstMoeglich(i)).map((z) => z.id), ['automaten', 'blackjack', 'roulette', 'crash']);
+  assert.deepEqual(ZIMMER.filter((_, i) => sp.selbstMoeglich(i)).map((z) => z.id), ['automaten', 'blackjack', 'roulette', 'crash', 'rennen']);
   laufen(s, 5000, zufall(8));
   assert.ok(s.statistik.getraenke > 50 && s.statistik.trinkgeld > 0);
   nah((s.statistik.getraenke / 5000) * sp.einnahmeJeRunde(s, bar) / sp.erwarteteEinnahmen(s, bar), 1, 0.12, 'Bar-Einnahmen');
@@ -356,7 +356,7 @@ test('Gästezahl: ganzes Haus ohne Eingang', () => {
   s.kasse = 1e30;
   while (sp.zimmerKaufen(s)) { /* alle */ }
   s.zimmer.forEach((z, i) => { z.gaeste = Array.from({ length: i + 1 }, (_, id) => ({ id, platz: id, uhr: 0, bilanz: 0 })); });
-  assert.equal(sp.gaesteImHaus(s), 36 - (sp.nummer('eingang') + 1));
+  assert.equal(sp.gaesteImHaus(s), s.zimmer.reduce((n, _, i) => n + i + 1, 0) - (sp.nummer('eingang') + 1));
 });
 
 test('Abgeschaltete Zimmer verschwinden sauber, auch aus alten Spielständen', () => {
@@ -500,7 +500,7 @@ test('Alter Spielstand mit einem Zimmer wird übernommen', () => {
 
 test('Tempo: Zimmer gehen nach und nach auf', () => {
   const m = durchspielen('geplant', 1.2).marken, g = durchspielen('gemuetlich', 0.8).marken;
-  const zeiten = { blackjack: [4, 10], roulette: [12, 24], crash: [20, 36], poker: [28, 50] };
+  const zeiten = { blackjack: [4, 10], roulette: [12, 24], crash: [20, 36], poker: [28, 50], rennen: [36, 60] };
   for (const [id, [von, bis]] of Object.entries(zeiten)) {
     const n = sp.nummer(id) + 1, min = m[`zimmer${n}`] / 60;
     assert.ok(min > von && min < bis, `${id}: ${min} min`);

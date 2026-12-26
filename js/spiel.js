@@ -1,9 +1,9 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA, DRECK, PUTZLOHN,
+  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA, DRECK, PUTZLOHN, RENNEN,
 } from './balance.js';
-import { SPIELE } from './spiele.js';
+import { SPIELE, formZiehen, zieleinlauf, tippen, rennErgebnis } from './spiele.js';
 import { ERFOLGE } from './erfolge.js';
 
 export const VERSION = 4;
@@ -20,6 +20,7 @@ export const neuesZimmer = (einheiten = 1) => ({
   putzkraft: false, // eingestellt?
   gaeste: [], // { id, platz (-1 = wartet), uhr, bilanz, vip, person }, beim Diamant-VIP auch dia, gebracht, runden und vorteile
   naechsterGast: 1,
+  rennen: null, // nur beim Pferderennen, siehe rennenSchritt. Nach dem Laden beginnt eine neue Pause
   einnahmen: [], // letzte 60 Sekunden, für die Anzeige pro Minute
 });
 
@@ -127,7 +128,7 @@ export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => genau(i, (Z
 export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
 export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
 const grundrunden = (i, h) => ({
-  spiel: HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit), verkauf: ZIMMER[i].runden, service: 0,
+  spiel: HAUSVORTEIL.rundenBeiNull * Math.exp(-h / HAUSVORTEIL.empfindlichkeit) * (ZIMMER[i].bleiben ?? 1), verkauf: ZIMMER[i].runden, service: 0,
 })[ZIMMER[i].art];
 export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, grundrunden(i, h) * mehr('getraenke', s.zimmer[i].stufen.getraenke) * trotzDreck(s, i, 'bleiben'));
 // Durch den Eingang und zur Toilette geht jeder Gast im Haus ab und zu, sonst zählen Werbung und Parkplatz.
@@ -407,6 +408,32 @@ function diaSchritt(s, dt, ereignisse) {
   ereignisse.push({ art: 'dia', was: 'spielt', zimmer });
 }
 
+// ---- Pferderennen: ein Rennen für alle Gäste im Zimmer ----
+// stand läuft von 0 bis 1 über Pause und Rennen. In der Pause (folge ist null) stehen die Quoten an der Tafel. Beim Start wird ausgelost, jeder, der schon da ist, wettet, und der Hausvorteil gilt fest. Bei 1 sind alle im Ziel.
+// letztes: das vorige Rennen { nr, form, folge, saat, vorteil }. Danach laufen die Tiere aus, und wer selbst gesetzt hat, findet dort sein Ergebnis. saat: damit jedes Rennen anders verläuft (js/rennen.js)
+const neuesRennen = (rng, letztes = null, stand = 0) => ({ nr: letztes ? letztes.nr + 1 : 0, stand, form: formZiehen(rng), folge: null, saat: 0, vorteil: 0, letztes });
+function rennenSchritt(s, i, dt, rng, ereignisse) { // zurück: das Rennen, das gerade zu Ende ging, sonst null
+  const z = s.zimmer[i], r = (z.rennen ??= neuesRennen(rng));
+  r.stand += dt / rundenDauer(s, i);
+  if (!r.folge && r.stand >= RENNEN.pause) {
+    Object.assign(r, { folge: zieleinlauf(r.form, rng), saat: rng(), vorteil: z.hausvorteil });
+    for (const g of z.gaeste) if (g.platz >= 0) g.tipp = tippen(r.form, rng);
+    ereignisse.push({ art: 'rennen', was: 'start', zimmer: i, folge: r.folge });
+  }
+  if (r.stand < 1) return null;
+  const { nr, form, folge, saat, vorteil } = r, fertig = { nr, form, folge, saat, vorteil };
+  z.rennen = neuesRennen(rng, fertig, Math.min(r.stand - 1, RENNEN.pause / 2));
+  ereignisse.push({ art: 'rennen', was: 'ziel', zimmer: i, folge });
+  return fertig;
+}
+// Wer selbst mitspielt, gibt den Start frei: Das beendet nur die Pause. false = es läuft schon eines
+export function rennenStarten(s, i) {
+  const r = s.zimmer[i]?.rennen;
+  if (!r || r.folge) return false;
+  r.stand = Math.max(r.stand, RENNEN.pause);
+  return true;
+}
+
 // ---- Zeit ----
 // Ein Teil jedes Einsatzes (Hausvorteil) geht in die Kasse, der Rest in den Gewinntopf, aus dem Gewinne bezahlt werden.
 function zimmerSchritt(s, i, dt, rng, ereignisse) {
@@ -419,6 +446,7 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
       s.statistik.besucher += 1;
     } else s.statistik.gegangen.voll += 1;
   }
+  const rennen = ZIMMER[i].spiel === 'rennen', ziel = rennen ? rennenSchritt(s, i, dt, rng, ereignisse) : null;
   const belegt = new Set(z.gaeste.map((g) => g.platz)), frei = [];
   for (let p = 0; p < sitze(s, i); p++) if (!belegt.has(p)) frei.push(p);
 
@@ -436,14 +464,15 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
       }
       return true;
     }
-    if (g.uhr < dauer) return true;
-    g.uhr -= dauer;
-    const betrag = grundbetrag * (g.vip ? vipFaktor(s) : 1) * (g.dia ? DIA.mal : 1);
+    if (rennen ? !ziel || g.tipp === undefined : g.uhr < dauer) return true; // beim Rennen werden alle zusammen abgerechnet, wer später kam, wartet auf das nächste
+    g.uhr -= rennen ? g.uhr : dauer;
+    const betrag = grundbetrag * (g.vip ? vipFaktor(s) : 1) * (g.dia ? DIA.mal : 1), vorteil = ziel ? ziel.vorteil : z.hausvorteil;
     let ergebnis, gewinn = 0, einnahme = 0;
     if (art === 'spiel') {
-      ergebnis = spiel.ziehen(z.hausvorteil, rng);
-      gewinn = buchen(s.statistik.gaeste, betrag, ergebnis.faktor, z.hausvorteil);
-      einnahme = betrag * z.hausvorteil;
+      ergebnis = ziel ? rennErgebnis(g.tipp, ziel, vorteil) : spiel.ziehen(vorteil, rng);
+      gewinn = buchen(s.statistik.gaeste, betrag, ergebnis.faktor, vorteil);
+      einnahme = betrag * vorteil;
+      delete g.tipp;
     } else if (art === 'verkauf') {
       ergebnis = { kurz: angebot[Math.floor(rng() * angebot.length)] };
       einnahme = betrag + tip;
@@ -454,7 +483,7 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
     s.kasse += einnahme;
     s.statistik.verdient += einnahme;
     z.einnahmen[z.einnahmen.length - 1] += einnahme;
-    if (g.dia) { g.gebracht += einnahme; g.runden += 1; g.vorteile += z.hausvorteil; }
+    if (g.dia) { g.gebracht += einnahme; g.runden += 1; g.vorteile += vorteil; }
     ereignisse.push({ art: 'runde', zimmer: i, gast: g, ergebnis, gewinn, einsatz: betrag, einnahme });
     if (rng() >= ende) return true;
     s.statistik.gegangen.genug += 1;

@@ -43,9 +43,19 @@ const ALLE_ZIMMER = [
     stufen: { einsatz: 'Parkgebühr', werbung: 'Wegweiser', personal: 'Schranke' } },
   { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', selbst: false, einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
     preis: 200e12, lohn: 30e9, einsatz: 150e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
+  // Alle Gäste wetten auf dasselbe Rennen (RENNEN). dauer: von einem Rennen zum nächsten, samt Pause. bleiben: nur so viele Runden wie an den Tischen, sonst sässe jemand eine Stunde da
+  { id: 'rennen', name: 'Pferderennen', art: 'spiel', spiel: 'rennen', einheit: 'Tribüne', mehrzahl: 'Tribünen', artikel: 'eine',
+    preis: 20e18, lohn: 1.5e15, einsatz: 36e15, dauer: 36, bleiben: 0.2, sitze: 6, plaetze: [1, 2, 3, 4, 5], stufen: SPIELSTUFEN },
 ];
 export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus);
 export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele sind am Anfang offen
+
+// Pferderennen. chancen: vom Favoriten bis zum Aussenseiter, vor jedem Rennen neu auf die Tiere verteilt. pause: Anteil der Zeit, in dem man wettet und die Tiere sich aufstellen.
+// sieg und letzter: Anteil des Rennens, nach dem das erste und spätestens das letzte Tier im Ziel ist. tempo: Meter pro Sekunde, danach richtet sich, wie viele Runden gelaufen werden, höchstens runden.
+export const RENNEN = {
+  chancen: [0.26, 0.21, 0.18, 0.14, 0.12, 0.09], namen: ['Blitz', 'Karotte', 'Zuckerwürfel', 'Donner', 'Frau Möhre', 'Galoppo'],
+  pause: 0.4, sieg: 0.84, letzter: 0.96, tempo: 5.5, runden: 3,
+};
 
 // Wirkungen fürs ganze Haus. Jeder Ausbau zählt einfach dazu: Anzahl * einheit, dazu je Verbesserung plus * n + mehr * n² (n = Stufe).
 // Toiletten: Kundenzufriedenheit. So viel mehr setzen Gäste in den Spielzimmern, das Trinkgeld an der Bar ist trinkgeld-mal so viel.
@@ -108,6 +118,7 @@ export const AUSBAU = {
 export const GENERATIONEN = {
   automaten: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Blechkiste', 'Klassiker', 'Lichterkasten', 'Neon', 'Gold', 'Diamant'] },
   crash: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Papierflieger', 'Propeller', 'Düsenjet', 'Neonrakete', 'Goldrakete', 'UFO'] },
+  rennen: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Esel', 'Ponys', 'Rennpferde', 'Neonpferde', 'Goldpferde', 'Einhörner'] },
 };
 // Nach der letzten Generation geht es weiter: kleine Diamanten, die um den grossen kreisen.
 export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };

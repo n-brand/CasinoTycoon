@@ -3,6 +3,7 @@
 //   tabelle(h)      -> [{ name, chance, faktor }], das ist auch die Anzeige im Spiel
 //   ziehen(h, rng)  -> { faktor, name, kurz, walzen? }, eine Runde eines Gastes
 import * as automat from './automat.js';
+import { RENNEN } from './balance.js';
 
 const waehlen = (liste, rng) => liste[Math.floor(rng() * liste.length)];
 const merken = (f) => { const m = new Map(); return (h) => { if (!m.has(h)) m.set(h, f(h)); return m.get(h); }; };
@@ -188,7 +189,31 @@ const poker = {
   },
 };
 
+// ---- Pferderennen ----
+// form: welches Tier welche der Chancen hat. Die Reihenfolge im Ziel wird nur danach ausgelost, worauf jemand setzt, spielt keine Rolle.
+export const rennQuote = (h, chance) => (1 - h) / chance;
+const nachGewicht = (gewichte, rng) => { let x = rng() * gewichte.reduce((a, b) => a + b, 0), k = 0; while (k < gewichte.length - 1 && (x -= gewichte[k]) >= 0) k++; return k; };
+export function formZiehen(rng = Math.random) {
+  const form = RENNEN.chancen.map((_, i) => i);
+  for (let i = form.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [form[i], form[j]] = [form[j], form[i]]; }
+  return form;
+}
+export function zieleinlauf(form, rng = Math.random) { // erst der Sieger nach den Chancen, dann der Zweite unter den übrigen und so weiter
+  const rest = form.map((_, tier) => tier), folge = [];
+  while (rest.length) folge.push(...rest.splice(nachGewicht(rest.map((tier) => RENNEN.chancen[form[tier]]), rng), 1));
+  return folge;
+}
+export const tippen = (form, rng = Math.random) => nachGewicht(form.map((n) => RENNEN.chancen[n]), rng); // Favoriten sind beliebter
+export function rennErgebnis(tipp, { form, folge }, h) {
+  const gewonnen = folge[0] === tipp;
+  return { faktor: gewonnen ? rennQuote(h, RENNEN.chancen[form[tipp]]) : 0, name: `${RENNEN.namen[folge[0]]} gewinnt`, kurz: `${tipp + 1} ${gewonnen ? '✓' : '✗'}`, tipp };
+}
+const rennen = {
+  tabelle: merken((h) => ['Favorit', 'Zweiter Favorit', 'Gute Chancen', 'Mittelfeld', 'Geheimtipp', 'Aussenseiter'].map((name, i) => ({ name, chance: RENNEN.chancen[i], faktor: rennQuote(h, RENNEN.chancen[i]) }))),
+  ziehen(h, rng) { const form = formZiehen(rng), folge = zieleinlauf(form, rng); return rennErgebnis(tippen(form, rng), { form, folge }, h); },
+};
+
 export const SPIELE = {
   automat: { tabelle: merken(automat.gewinntabelle), ziehen: (h, rng) => ({ ...automat.runde(h, rng), kurz: '' }) },
-  blackjack, roulette, crash, poker,
+  blackjack, roulette, crash, poker, rennen,
 };
