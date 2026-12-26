@@ -453,7 +453,7 @@ export function fassadeBauen({ breite: W, tiefe: D, tor, vip }) {
   const hoefe = scheinBauen(R.schein);
   g.add(form(davor));
   haus.add(hoefe);
-  if (P.sterne) g.add(eigen(sterneBauen(r)));
+  if (P.sterne) g.add(eigen(sterneBauen(r, 1, 46))); // nur am Himmel, nicht unter der Strasse
   form(haus);
   g.traverse((o) => { if (R.eigenstoffe.includes(o.material)) { delete o.userData.form; o.userData.eigen = true; } });
   g.position.z = -D / 2;

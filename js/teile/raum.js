@@ -246,10 +246,10 @@ const BAUPLAN = [
   },
 ];
 
-// Sterne hinter und über dem Zimmer
-function sterneBauen(r) {
+// Sterne hinter und über dem Zimmer, von und bis: Höhe in Metern
+function sterneBauen(r, von = -34, bis = 14) {
   const geo = new THREE.BufferGeometry(), ort = [], ton = [];
-  for (let i = 0; i < 700; i++) { ort.push((r() - 0.5) * 84, -34 + r() * 48, -20 - r() * 6); const h = 0.2 + r() ** 3; ton.push(h, h, h * 1.15); }
+  for (let i = 0; i < 700; i++) { ort.push((r() - 0.5) * 84, von + r() * (bis - von), -20 - r() * 6); const h = 0.2 + r() ** 3; ton.push(h, h, h * 1.15); }
   geo.setAttribute('position', new THREE.Float32BufferAttribute(ort, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(ton, 3));
   return new THREE.Points(geo, new THREE.PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, toneMapped: false }));

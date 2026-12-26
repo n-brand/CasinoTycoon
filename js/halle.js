@@ -257,7 +257,7 @@ export function halleBauen(behaelter) {
   let putzbar = false;
   let drinnen = [], rausNr = 0; // Personen, die nach Hause gehen und gleich herauskommen
   let auftritt = null, fokus = null, parkend = null; // Ankunft des Diamant-VIPs, Nahblick darauf, geparkte VIP-Limousine
-  const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
+  const kamera = new THREE.PerspectiveCamera(42, 1, 0.1, 140);
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
   let nahAnsicht;
   const blick = ANSICHT.ziel.clone(); // dahin schaut die Kamera
@@ -308,10 +308,10 @@ export function halleBauen(behaelter) {
     drinnen = [];
   }
 
-  // So weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben. Auf breiten Bildschirmen darf ein breites Zimmer mehr vom Bild füllen.
+  // So weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben. Auf breiten Bildschirmen darf ein breites Zimmer mehr vom Bild füllen. In schmalen Fenstern neben „Ausbauen“ ragt es lieber etwas hinaus, als winzig zu werden.
   let masse = [13, 11.5, 0, 0]; // Breite, Tiefe, von aussen gesehen (Grösse des Eingangs, sonst 0), Mitte des Bildes
   function abstandSetzen() {
-    const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? 13 * aspekt / 1.5 : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
+    const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? Math.max(8.5, 13 * aspekt / 1.5) : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
     const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * 1.32;
     ANSICHT.ort.set(x, 7.6 * k, 12.2 * k);
     ANSICHT.ziel.set(x, hoch ?? 0.7, -0.4);
@@ -320,7 +320,7 @@ export function halleBauen(behaelter) {
   function ansichtSetzen(W, D, aussen, x) { // x: Mitte des Bildes
     masse = [W, D, aussen, x];
     abstandSetzen();
-    flug = null;
+    if (flug) { versatz.copy(flug.versatz); flug = null; ausschnittSetzen(); } // mitten im Flug neu gebaut: gleich am Ziel
     pendelzeit = 0;
     const da = nah ? nahAnsicht : ANSICHT;
     kamera.position.copy(da.ort);

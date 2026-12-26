@@ -86,3 +86,20 @@ test('Speicher: Alle Grössen mit und ohne VIP-Eingang lassen nichts liegen', ()
   const vorher = runde(), nachher = runde();
   assert.ok(nachher[0] <= vorher[0] && nachher[1] <= vorher[1], `Formen ${vorher[0]} -> ${nachher[0]}, Bilder ${vorher[1]} -> ${nachher[1]}`);
 });
+
+test('Kamera: Neben dem offenen „Ausbauen“ sind Portal, VIP-Eingang und Dach auch in schmalen Fenstern zu sehen', () => {
+  const { schleife } = B, { clientWidth, clientHeight } = behaelter, PANEL = 484;
+  try {
+    for (const breit of [821, 900, 1024, 1180, 1366, 1600, 1920]) for (const n of [1, 6]) {
+      Object.assign(behaelter, { clientWidth: breit, clientHeight: 730 });
+      const h = halleBauen(behaelter), s = stand(n, (x) => { x.zimmer[EINGANG].stufen.getraenke = 15; }), { tor, vip, tiefe } = grundriss(EINGANG, s.zimmer[EINGANG], 5);
+      h.platzMachen(PANEL, 0); h.zeichnen(s); laufen(1.2);
+      B.kamera.updateMatrixWorld(); B.kamera.updateProjectionMatrix();
+      for (const [was, x, y] of [['Portal links', -tor.breite / 2, 1], ['Dach', 0, 6], ['VIP-Tür', vip.x, 1]]) {
+        const p = B.kamera.position.clone().set(x, y, -tiefe / 2).project(B.kamera), px = (p.x + 1) / 2 * breit, py = (1 - p.y) / 2 * 730;
+        assert.ok(p.z < 1, `${breit} px, Grösse ${n}: ${was} ist weiter weg, als die Kamera sieht`);
+        assert.ok(px > -10 && px < breit - PANEL + 30 && py > 0 && py < 600, `${breit} px, Grösse ${n}: ${was} bei ${Math.round(px)}, ${Math.round(py)}`);
+      }
+    }
+  } finally { Object.assign(behaelter, { clientWidth, clientHeight }); B.schleife = schleife; }
+});
