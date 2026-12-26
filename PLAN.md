@@ -50,6 +50,12 @@ Aus dem Brainstorming vom 25.12.2026, noch nicht entschieden. Anlass: Gemütlich
 - Tag und Nacht am Eingang, Musik je Stil, Festtage nach echtem Datum
 - Kleine Ereignisse wie Reisebus oder Geburtstag, nie mit Strafe oder Zeitdruck
 
+Weitere Räume für später (Wunsch vom 26.12.2026: nur Ideen sammeln, gebaut wird davon vorerst nichts):
+
+- Spiel: Pferderennen (alle setzen auf dasselbe Rennen, jede Minute eines), Bingo-Saal (viele Plätze, kleine Einsätze), Baccarat-Salon nur für VIPs, Glücksrad-Halle (das Rad gibt es schon), Würfeltisch
+- Verkauf: Restaurant (Gäste bleiben länger im Haus), Juwelier (Gewinner geben ihr Geld gleich wieder aus), Hotel (Gäste kommen am nächsten Tag wieder)
+- Service: Tresorraum (das eigene Geld als Berg, mehr Einnahmen in der Abwesenheit), Showbühne (Stimmung im ganzen Haus), Dachterrasse mit Helikopter (Diamant-VIP kommt öfter)
+
 ## 3D
 
 3D ist seit dem 23.12.2026 die Hauptversion. Aus Batverse (`C:\Source\random\sachen\batverse`, Kopieren erlaubt von Nicolas) stammen Spielautomat, Figuren, Personal und Jetons, dazu Teppich, Wände, Theke und Kronleuchter nach dem Casino v2.
