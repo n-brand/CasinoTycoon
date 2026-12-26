@@ -259,7 +259,9 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 /* ---- Kleinere Bildschirme ---- */
 /* Die unterste Zeile muss auch mit den längsten Beträgen passen: Erst fallen Nebensachen weg, dann werden die Knöpfe schmaler, zuletzt bekommen die Werte eine eigene Zeile. */
 @media (max-width: 1720px) { .kachel b + span { display: none; } }
-@media (max-width: 1480px) { .uhr { left: auto; right: calc(var(--rand) + 222px); transform: none; } } /* neben den Knöpfen statt in der Mitte, damit links die Beträge Platz haben */
+@media (max-width: 1480px) { .uhr { left: auto; right: calc(var(--rand) + 276px); transform: none; } } /* neben den Knöpfen statt in der Mitte, damit links die Beträge Platz haben */
+@media (max-width: 1040px), (hover: none) { #vollbild { display: none; } } /* nur am PC */
+@media (max-width: 1040px) { .uhr { right: calc(var(--rand) + 222px); } }
 @media (max-width: 960px) { .uhr { gap: 8px; padding-inline: 10px 11px; } .uhr .linie { display: none; } .uhr b { font-size: 1.2rem; } .diauhr { grid-template-columns: 20px auto; column-gap: 5px; padding-left: 8px; } .diauhr small { font-size: .66rem; } .uhr .diauhr b { font-size: .86rem; } .diauhr .bild { width: 20px; height: 20px; } }
 @media (min-width: 1341px) and (max-width: 1590px) { #raumleiste .werbung:nth-child(5) { display: none; } }
 @media (min-width: 1341px) and (max-width: 1500px) { #raumleiste small { display: none; } #raumleiste > div { min-height: 34px; } #raumleiste .bild { grid-row: auto; } }

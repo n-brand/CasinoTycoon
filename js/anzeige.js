@@ -68,6 +68,8 @@ const LINIE = {
   uhr: '<circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" />',
   pfeil: '<path d="M9 6l6 6-6 6" />',
   kreuz: '<path d="M6 6l12 12M18 6L6 18" />',
+  vollbild: '<path d="M13.500 10.500L20 4M14 4h6v6M10.500 13.500L4 20M10 20H4v-6" />',
+  vollbildZu: '<path d="M20 4l-6 6M20 10h-6V4M4 20l6-6M4 14h6v6" />',
   wuerfel: '<rect x="4" y="4" width="16" height="16" rx="3.500" /><path stroke-width="3" d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" />',
 };
 const linie = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${LINIE[name]}</svg>`;
@@ -243,11 +245,19 @@ export function aufbauen(aktionen, raumBauen) {
   document.querySelectorAll('.schliesser').forEach((k) => { k.innerHTML = linie('kreuz'); k.addEventListener('click', () => fensterSchliessen()); });
   $('abdunkeln').addEventListener('click', () => fensterSchliessen());
   addEventListener('keydown', (e) => { // Escape schliesst das Fenster, sonst kommt die Pause. „Ausbauen“ zählt nicht, es ist immer da.
-    if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog[open]')) return;
+    if (e.key === 'Escape' && document.fullscreenElement) return document.exitFullscreen(); // meist macht das der Browser selbst
+    if (e.key !== 'Escape' || e.repeat || performance.now() - vollbildEnde < 400 || document.querySelector('dialog[open]')) return;
     e.preventDefault(); // sonst schlösse derselbe Tastendruck die Pause gleich wieder
     if (offen && !daneben(offen)) fensterSchliessen(); else pauseOeffnen();
   });
   $('pause').addEventListener('close', () => { aktionen.pause(false); ausbauenZeigen(); });
+  // Vollbild, nur am PC (style.css). Escape beendet es, erst das nächste Escape öffnet wieder die Pause.
+  let vollbildEnde = -1e9;
+  const vollbildZeigen = () => { const an = !!document.fullscreenElement, el = $('vollbild'); el.innerHTML = linie(an ? 'vollbildZu' : 'vollbild'); el.title = an ? 'Vollbild beenden (Esc)' : 'Vollbild'; el.setAttribute('aria-label', an ? 'Vollbild beenden' : 'Vollbild'); };
+  $('vollbild').hidden = !document.fullscreenEnabled;
+  $('vollbild').addEventListener('click', () => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); p?.catch(() => {}); });
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) vollbildEnde = performance.now(); vollbildZeigen(); });
+  vollbildZeigen();
   let vorherNiedrig = niedrig();
   addEventListener('resize', () => {
     if (niedrig() && !vorherNiedrig && daneben(offen)) wegnehmen(false); // Handy gedreht, zurückgedreht kommt es wieder
