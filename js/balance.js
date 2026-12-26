@@ -55,7 +55,7 @@ export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele si
 export const RENNEN = {
   chancen: [0.26, 0.21, 0.18, 0.14, 0.12, 0.09], namen: ['Blitz', 'Karotte', 'Zuckerwürfel', 'Donner', 'Frau Möhre', 'Galoppo'],
   farben: [0xd02030, 0x2266cc, 0xe0a020, 0x1f9a4a, 0x8a3ab8, 0xf07a20], // Trikot und Nummer, überall gleich
-  pause: 0.4, sieg: 0.84, letzter: 0.96, tempo: 5.5, runden: 3,
+  pause: 0.4, sieg: 0.84, letzter: 0.96, tempo: 5.5, runden: 4,
 };
 
 // Wirkungen fürs ganze Haus. Jeder Ausbau zählt einfach dazu: Anzahl * einheit, dazu je Verbesserung plus * n + mehr * n² (n = Stufe).

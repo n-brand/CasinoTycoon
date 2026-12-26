@@ -5,7 +5,7 @@ import { ZIMMER, RENNEN } from '../js/balance.js';
 import { SPIELE, rennQuote, formZiehen, zieleinlauf, tippen } from '../js/spiele.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import * as sp from '../js/spiel.js';
-import { rennplan } from '../js/rennen.js';
+import { rennplan, bahnmass } from '../js/rennen.js';
 import { zufall } from '../tools/simulation.js';
 
 const RENN = sp.nummer('rennen'), nah = (ist, soll, tol, was) => assert.ok(Math.abs(ist - soll) <= tol, `${was}: ${ist} statt ${soll}`), sechs = [0, 1, 2, 3, 4, 5];
@@ -113,9 +113,9 @@ test('Speichern: Nach dem Laden beginnt eine neue Pause, alles andere bleibt', (
 });
 
 // ---- Der Lauf: wo ist welches Tier zu welcher Zeit? ----
-// [Länge einer Runde, Breite der Bahn, Sekunden Rennen, Sekunden Pause danach], vom kleinsten Raum am Anfang bis zum grössten mit dem schnellsten Personal
-const BAHNEN = [[22, 2.4, 21.6, 14.4], [28, 2.8, 12, 8], [37, 3.2, 21.6, 14.4], [37, 3.2, 6.35, 4.2]];
-const plaene = (viele, rng) => BAHNEN.flatMap(([laenge, breit, sekunden, pause]) => Array.from({ length: viele }, () => { const folge = zieleinlauf(sechs, rng), bahnen = zieleinlauf(sechs, rng); return { folge, bahnen, sekunden, pause, breit, plan: rennplan({ folge, saat: rng(), sekunden, pause, laenge, auslauf: laenge * 0.14, breit, bahnen }) }; }));
+// [Zimmergrösse, Sekunden Rennen, Sekunden Pause danach], vom kleinsten Raum am Anfang bis zum grössten mit dem schnellsten Personal
+const BAHNEN = [[0, 21.6, 14.4], [0, 6.35, 4.2], [2, 12, 8], [4, 21.6, 14.4], [4, 6.35, 4.2]];
+const plaene = (viele, rng) => BAHNEN.flatMap(([groesse, sekunden, pause]) => Array.from({ length: viele }, () => { const folge = zieleinlauf(sechs, rng), bahnen = zieleinlauf(sechs, rng), bahn = bahnmass(groesse); return { folge, bahnen, sekunden, pause, bahn, breit: bahn.breit, plan: rennplan({ ...bahn, folge, saat: rng(), sekunden, pause, bahnen }) }; }));
 
 test('Lauf: Im Ziel gilt genau die ausgeloste Reihenfolge, und vor dem nächsten Start stehen alle wieder an der Linie', () => {
   for (const { folge, sekunden, pause, plan } of plaene(40, zufall(31))) {
@@ -150,6 +150,34 @@ test('Lauf: Niemand läuft rückwärts, springt zur Seite oder durch einen ander
   }
   assert.ok(engste > 0.9, `zwei Tiere kommen sich auf ${engste.toFixed(2)} Körperbreiten nahe`);
   assert.ok(schnellste < 2.4, `seitwärts mit ${schnellste.toFixed(1)} m/s`);
+});
+
+test('Bahn: eine Runde passt in jeden Raum, hört dort auf, wo sie anfängt, und die Tiere darauf laufen nicht durcheinander', () => {
+  const abstand = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
+  for (const groesse of [0, 1, 2, 3, 4]) {
+    const { ort, laenge, breit, breite, tiefe, auslauf, vorne } = bahnmass(groesse);
+    for (const quer of [-breit / 2, 0, breit / 2]) {
+      nah(abstand(ort(0, quer), ort(laenge, quer)), 0, 1e-6, 'zu'); nah(ort(0, quer)[0], 0, 1e-9, 'Ziel in der Mitte');
+      for (let p = 0; p < laenge; p += 0.25) {
+        const [x, z] = ort(p, quer);
+        assert.ok(Math.abs(x) <= breite / 2 - 0.8 + 1e-6 && z >= -tiefe / 2 + 0.75 - 1e-6 && z <= vorne + 1e-6, `Grösse ${groesse}: ${x}, ${z}`);
+        nah(abstand(ort(p, quer), ort(p, quer, 0.05)), 0.05, 1e-3, 'vor zählt in echten Metern');
+      }
+    }
+    assert.ok(vorne < tiefe / 2 - 3.9 && auslauf > 2, 'davor passen die Tribünen');
+  }
+  // Rumpf mit Reiter als Rechteck, 1.35 auf 0.5 m bei voller Grösse: So tief stecken zwei höchstens ineinander
+  const tief = (A, B) => Math.min(...[A, B].flatMap(({ dreh }) => [[Math.sin(dreh), Math.cos(dreh)], [Math.cos(dreh), -Math.sin(dreh)]]).map((n) => { const [a, b] = [A, B].map(({ ecken }) => ecken.map(([x, z]) => x * n[0] + z * n[1])); return Math.min(Math.max(...a) - Math.min(...b), Math.max(...b) - Math.min(...a)); }));
+  let schlimmste = 0;
+  for (const { sekunden, pause, bahn, plan } of plaene(14, zufall(91))) for (let t = 0; t < sekunden + pause; t += 0.1) {
+    const tiere = plan.lage(t).map(({ p, quer }) => { const h = 0.5 * plan.mass, [v, n] = [h, -h].map((x) => bahn.ort(p + plan.auslauf, quer, x)), dreh = Math.atan2(v[0] - n[0], v[1] - n[1]), m = [(v[0] + n[0]) / 2, (v[1] + n[1]) / 2]; return { m, dreh, nase: bahn.ort(p + plan.auslauf, quer, 1.25 * plan.mass), ecken: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([l, b]) => [m[0] + (Math.sin(dreh) * l * 0.675 + Math.cos(dreh) * b * 0.25) * plan.mass, m[1] + (Math.cos(dreh) * l * 0.675 - Math.sin(dreh) * b * 0.25) * plan.mass]) }; });
+    tiere.forEach((a, i) => tiere.forEach((b, k) => {
+      if (k < i && abstand(a.m, b.m) < 1.5) schlimmste = Math.max(schlimmste, tief(a, b) / plan.mass);
+      const x = a.nase[0] - b.m[0], z = a.nase[1] - b.m[1], laengs = Math.abs(x * Math.sin(b.dreh) + z * Math.cos(b.dreh)), quer = Math.abs(x * Math.cos(b.dreh) - z * Math.sin(b.dreh));
+      assert.ok(i === k || laengs > 0.675 * plan.mass || quer > 0.25 * plan.mass, `eine Nase steckt im Tier davor, ${t.toFixed(1)} s nach dem Start`);
+    }));
+  }
+  assert.ok(schlimmste < 0.05, `zwei stecken ${schlimmste.toFixed(2)} m ineinander`);
 });
 
 test('Lauf: gleiche Saat gleiches Rennen, und wer zur Halbzeit führt, gewinnt nicht immer', () => {

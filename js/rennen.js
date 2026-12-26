@@ -17,12 +17,32 @@ function verlauf(rng) {
   return { am, schluss: tempo(1) * FEIN / ganz }; // schluss: Tempo an der Ziellinie, 1 = Schnitt
 }
 
+// Raum und Bahn je Zimmergrösse, in Metern. Zwei Geraden, je 2 * g lang, und zwei Halbkreise um (g, z0) und (-g, z0). Gelaufen wird von oben gesehen gegen den Uhrzeigersinn, das Ziel liegt vorne bei x 0, die Tribünen stehen davor (ab vorne).
+// Strecken zählen auf der zweiten Spur von innen, dort laufen die meisten. In der Kurve ist darum schneller, wer weiter aussen läuft, und etwas langsamer, wer ganz innen ist. enge: so viel näher rücken dort innen zwei hintereinander zusammen.
+export function bahnmass(groesse) {
+  const breite = 13.4 + groesse * 1.5, tiefe = 12.4 + groesse * 0.95, b = (tiefe - 4.7) / 2, breit = 2.6 + (b - 3.85) * 0.526, z0 = b + 0.75 - tiefe / 2, g = breite / 2 - 0.8 - b, r = b - breit / 2;
+  const dick = KOERPER.breit * breit * JE_METER, innen = r - (breit - dick) / 2, ideal = innen + dick, laenge = 4 * g + 2 * Math.PI * ideal, bogen = [0, 1, 0, 1, 0], stuecke = (R) => [g, Math.PI * R, 2 * g, Math.PI * R, g], rund = (x, n) => ((x % n) + n) % n;
+  return {
+    breite, tiefe, b, g, r, z0, breit, laenge, auslauf: laenge * 0.14, enge: ideal / innen, vorne: z0 + b,
+    // Punkt [x, z] auf der Bahn. p: Meter ab der Ziellinie, quer: Meter neben der Bahnmitte, minus = innen, vor: noch so viele Meter weiter auf derselben Spur
+    ort(p, quer = 0, vor = 0) {
+      const R = r + quer, spur = stuecke(R), mass = stuecke(ideal);
+      let s = rund(p, laenge), k = 0, weg = 0;
+      while (k < 4 && s > mass[k]) { weg += spur[k]; s -= mass[k++]; }
+      s = rund(weg + s * (bogen[k] ? R / ideal : 1) + vor, 4 * g + 2 * Math.PI * R);
+      for (k = 0; k < 4 && s > spur[k]; k++) s -= spur[k];
+      const w = s / R;
+      return [[s, z0 + R], [g + Math.sin(w) * R, z0 + Math.cos(w) * R], [g - s, z0 - R], [-g - Math.sin(w) * R, z0 - Math.cos(w) * R], [s - g, z0 + R]][k];
+    },
+  };
+}
+
 // folge: Tiere in der Reihenfolge im Ziel. sekunden: so lange dauert das Rennen, pause: danach bis zum nächsten Start. laenge: Meter einer Runde, auslauf: Meter von der Ziellinie bis zur Startlinie, breit: Breite der Bahn.
-// bahnen: Startplatz je Tier, 0 = innen. Zurück: lage(Sekunden seit dem Start) -> je Tier { p: Meter seit der Startlinie, quer: Meter neben der Bahnmitte, minus = innen, tempo }, ziel: Meter bis zur Ziellinie
+// enge: siehe bahnmass. bahnen: Startplatz je Tier, 0 = innen. Zurück: lage(Sekunden seit dem Start) -> je Tier { p: Meter seit der Startlinie, quer: Meter neben der Bahnmitte, minus = innen, tempo }, ziel: Meter bis zur Ziellinie
 export function rennplan(rennen) { // Kommen sie sich so in die Quere, dass jemand zur Seite springen müsste, verläuft das Rennen etwas anders. Die Reihenfolge bleibt.
   for (let versuch = 0; ; versuch++) { const plan = planen({ ...rennen, saat: (rennen.saat + versuch * 0.1373) % 1 }); if (plan.glatt || versuch > 7) return plan; }
 }
-function planen({ folge, saat, sekunden, pause, laenge, auslauf, breit, bahnen }) {
+function planen({ folge, saat, sekunden, pause, laenge, auslauf, breit, enge = 1, bahnen }) {
   const rng = zufallAus(saat), mass = breit * JE_METER, koerper = { lang: KOERPER.lang * mass, breit: KOERPER.breit * mass }, n = folge.length;
   const runden = Math.max(1, Math.min(RENNEN.runden, Math.round((sekunden * RENNEN.sieg * RENNEN.tempo + auslauf) / laenge))), ziel = runden * laenge - auslauf, ende = sekunden + pause * 0.9; // dann stehen alle wieder an der Linie
   let spaeter = 0;
@@ -40,7 +60,7 @@ function planen({ folge, saat, sekunden, pause, laenge, auslauf, breit, bahnen }
   const reihung = [...alle].sort((a, b) => bahnen[a] - bahnen[b]), neben = []; // neben: je Schritt alle, die nebeneinander laufen, [innen, aussen]
   let vorher = null;
   for (let k = 0; k < schritte; k++) {
-    const weg = alle.map((i) => p(i, k * SCHRITT)), nah = (a, b) => Math.abs(weg[a] - weg[b]) < koerper.lang, jetzt = new Set();
+    const weg = alle.map((i) => p(i, k * SCHRITT)), nah = (a, b) => Math.abs(weg[a] - weg[b]) < koerper.lang * enge, jetzt = new Set();
     for (const a of alle) for (const b of alle) if ((weg[a] < weg[b] || (weg[a] === weg[b] && a < b)) && nah(a, b)) { // a kommt von hinten
       jetzt.add(a * n + b).add(b * n + a);
       const von = reihung.indexOf(a), bei = reihung.indexOf(b);
