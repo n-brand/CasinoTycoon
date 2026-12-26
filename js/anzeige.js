@@ -66,6 +66,7 @@ const LINIE = {
   uhr: '<circle cx="12" cy="12" r="8.500" /><path d="M12 7.500V12l3 2" />',
   pfeil: '<path d="M9 6l6 6-6 6" />',
   kreuz: '<path d="M6 6l12 12M18 6L6 18" />',
+  wuerfel: '<rect x="4" y="4" width="16" height="16" rx="3.500" /><path stroke-width="3" d="M8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01" />',
 };
 const linie = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${LINIE[name]}</svg>`;
 
@@ -193,6 +194,7 @@ export function aufbauen(aktionen, raumBauen) {
   $('meldungenKnopf').insertAdjacentHTML('afterbegin', linie('glocke'));
   $('erfolgeKnopf').innerHTML = linie('pokal');
   $('uhrBild').innerHTML = linie('uhr');
+  $('spielenKnopf').insertAdjacentHTML('afterbegin', `<span class="linie">${linie('wuerfel')}</span>`);
   $('gesternKnopf').insertAdjacentHTML('beforeend', linie('pfeil'));
   bildSetzen($('bueroBild'), 'buero');
   bildSetzen($('geldBild'), 'geld');
@@ -200,6 +202,7 @@ export function aufbauen(aktionen, raumBauen) {
   bildSetzen($('diaBild'), 'diamant');
   bildSetzen($('schmutzBild'), 'besen');
   bildSetzen($('putzen').children[0], 'besen');
+  $('putzen').lastElementChild.innerHTML = '<span></span><small></small>';
   $('schmutzKnopf').addEventListener('click', () => aktionen.putzkraft(stand.aktuell, true));
   $('putzen').lastElementChild.addEventListener('click', () => aktionen.putzkraft(verwaltet, !stand.zimmer[verwaltet].putzkraft));
   $('folgenZu').innerHTML = linie('kreuz');
@@ -330,10 +333,10 @@ function kopfZeichnen(s) {
   $('gaesteBonus').hidden = !s.dia.bonus;
   if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Gute Bewertung in der Zeitung: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
   const { da, unbekannt, wann } = sp.diaNaechster(s);
-  setzen($('diaWann'), da ? 'Ist da' : unbekannt ? 'Unbekannt' : wann < 60 ? 'Gleich' : `${Math.ceil(wann / 60)} min`);
   const folgbar = !!sp.diaOrt(s) && !s.dia.folgt; // solange er da ist, folgt man ihm mit einem Klick
   $('diaUhr').disabled = !folgbar;
-  setzen($('diaFolgen'), folgbar ? 'Folgen' : 'Diamant-VIP');
+  setzen($('diaWer'), folgbar ? 'Diamant-VIP ist da' : da ? 'Diamant-VIP' : 'Nächster Diamant-VIP');
+  setzen($('diaWann'), folgbar ? 'Folgen' : da ? 'ist gerade da' : unbekannt ? 'Zeit unbekannt' : wann < 60 ? 'kommt gleich' : `kommt in ${Math.ceil(wann / 60)} min`);
   $('diaUhr').title = folgbar ? 'Dem Diamant-VIP folgen' : da ? 'Der Diamant-VIP ist gerade hier' : unbekannt ? 'Wann der nächste Diamant-VIP kommt, weiss man erst, wenn die Zeitung über den letzten geschrieben hat' : `Der nächste Diamant-VIP kommt in ${dauer(wann)}`;
   const tag = String(sp.spieltag(s));
   setzen($('uhrzeit'), uhrText(s)); // in Zehnerschritten, damit die Uhr ruhig bleibt
@@ -572,10 +575,11 @@ function putzenZeichnen(s, i) {
   setzen(wirkung, dreckKurz(s, i));
   bringt.classList.toggle('nichts', plus <= 0);
   setzen(bringt, plus > 0 ? `Bringt etwa +${proMinute(plus)}` : 'Kostet gerade mehr, als sie bringt');
-  setzen(knopf, putzkraft ? 'Entlassen' : lohnText(s, i));
-  knopf.className = putzkraft ? 'klein' : 'haupt';
-  knopf.setAttribute('aria-label', putzkraft ? 'Putzkraft entlassen' : `Putzkraft einstellen für ${lohnText(s, i)}`);
-  knopf.title = putzkraft ? `Lohn ${lohnText(s, i)}. Ohne Putzkraft ist hier nach einem Spieltag wieder alles dreckig.` : 'Macht das Zimmer sauber und hält es sauber. Der Lohn steigt nur, wenn das Zimmer grösser wird.';
+  setzen(knopf.firstElementChild, putzkraft ? 'Entlassen' : lohnText(s, i));
+  setzen(knopf.lastElementChild, putzkraft ? `spart ${lohnText(s, i)}` : '');
+  knopf.className = putzkraft ? 'haupt entlassen' : 'haupt';
+  knopf.setAttribute('aria-label', putzkraft ? `Putzkraft entlassen, spart ${lohnText(s, i)}` : `Putzkraft einstellen für ${lohnText(s, i)}`);
+  knopf.title = putzkraft ? `Du sparst den Lohn von ${lohnText(s, i)}. Ohne Putzkraft ist hier nach einem Spieltag wieder alles dreckig.` : 'Macht das Zimmer sauber und hält es sauber. Der Lohn steigt nur, wenn das Zimmer grösser wird.';
 }
 
 function ausbauZeichnen(s, i) {
