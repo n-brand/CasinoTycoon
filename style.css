@@ -111,8 +111,8 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 #fenster-verwalten.nurZimmer { top: calc(var(--oben) + 56px); left: auto; right: var(--rand); transform: none; width: 462px; max-height: calc(100dvh - var(--oben) - 56px - var(--unten) - 64px); padding: 10px 14px 8px; }
 .nurZimmer > header { margin-bottom: 4px; } .nurZimmer .ausbauKopf { margin: 0; } .nurZimmer .menge { position: absolute; top: 11px; right: 66px; }
 .nurZimmer #verbesserungen { grid-template-columns: minmax(0, 1fr); } .nurZimmer .kauf { gap: 11px; padding: 2px 0; } .nurZimmer .kauf p { font-size: .85rem; line-height: 1.2; } .nurZimmer .kauf b { line-height: 1.2; } .nurZimmer #verbesserungen .kauf:last-child { border: 0; } .nurZimmer .putzen { grid-template-columns: 42px minmax(0, 1fr) minmax(92px, auto); max-width: none; padding: 0 0 3px; border-bottom: 1px solid var(--linie); }
-.zimmerliste { display: grid; align-content: start; gap: 5px; }
-.zimmerliste button { padding: 7px 13px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; line-height: 1.3; }
+.zimmerliste { display: grid; align-content: start; gap: 3px; } /* neun Zimmer passen gerade in 730 px Höhe */
+.zimmerliste button { padding: 5px 13px; border: 1px solid transparent; border-radius: 8px; background: none; text-align: left; line-height: 1.25; }
 .zimmerliste button:hover { background: var(--wand2); } .zimmerliste .kaufbar:hover { background: var(--messing); }
 .zimmerliste b, .zimmerliste span { display: block; } .zimmerliste span { font-size: .85rem; color: var(--leise); }
 .zimmerliste [aria-current=true] { background: var(--flaeche); box-shadow: inset 3px 0 0 var(--messing); }

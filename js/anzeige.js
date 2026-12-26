@@ -530,7 +530,7 @@ function verwaltenZeichnen(s) {
 // Was jede Verbesserung tut (zweck) und was sie bringt (wirkung): jetziger Wert und, wenn noch etwas zu kaufen ist, der neue.
 const ZWECK = {
   spiel: { einheit: 'Mehr Gäste können gleichzeitig spielen', einsatz: 'Gäste setzen pro Runde mehr Geld', werbung: 'Lockt mehr Gäste in dieses Zimmer', getraenke: 'Gäste bleiben länger und spielen mehr', personal: 'Runden laufen schneller' },
-  rennen: { einheit: 'Mehr Gäste können zuschauen und setzen', einsatz: 'Gäste setzen pro Rennen mehr Geld', werbung: 'Lockt mehr Gäste zu den Rennen', getraenke: 'Gäste bleiben für mehr Rennen', personal: 'Die Rennen folgen schneller aufeinander' },
+  rennen: { einheit: 'Mehr Gäste können zuschauen und setzen', einsatz: 'Gäste setzen pro Rennen mehr Geld', werbung: 'Lockt mehr Gäste zu den Rennen', getraenke: 'Gäste bleiben für mehr Rennen', personal: 'Die Rennen folgen schneller' },
   bar: { einheit: 'Mehr Gäste können gleichzeitig trinken', einsatz: 'Getränke kosten mehr', werbung: 'Lockt mehr Gäste an die Bar', getraenke: 'Gäste bleiben länger und trinken mehr', personal: 'Getränke kommen schneller' },
   parkplatz: { einheit: 'Mehr Autos, und mehr Gäste im ganzen Haus', einsatz: 'Parken kostet mehr', werbung: 'Lockt mehr Autos an', personal: 'Autos fahren schneller ein und aus, du verdienst öfter' },
   eingang: { einheit: 'Ein grösserer Eingang zieht mehr VIPs an', getraenke: 'Roter Teppich, ab Stufe 3 ein eigener VIP-Eingang', personal: 'Wachleute und Metalldetektoren ziehen mehr VIPs an' },

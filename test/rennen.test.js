@@ -102,6 +102,17 @@ test('Einnahmen im Pferderennen entsprechen der Erwartung', () => {
   nah(ist / zeit / sp.erwarteteEinnahmen(s, RENN), 1, 0.1, 'Verhältnis');
 });
 
+test('Anzeige pro Minute: bleibt ruhig, obwohl jedes Rennen alles auf einmal auszahlt, und stimmt im Schnitt', () => {
+  const s = haus((x, z) => { Object.assign(z, { groesse: 2, einheiten: 3 }); z.stufen.werbung = 12; }), rng = zufall(31), werte = [];
+  let ist = 0;
+  s.zimmer.forEach((x, i) => { if (i !== RENN) x.gaeste = []; });
+  s.dia.kommt = Infinity;
+  for (let k = 0; k < 9000; k++) { for (const e of sp.schritt(s, 0.1, rng)) if (k >= 3000 && e.art === 'runde' && e.zimmer === RENN) ist += e.einnahme; if (k >= 3000 && k % 10 === 0) werte.push(sp.einnahmenProMinute(s, RENN)); }
+  const mitte = werte.reduce((a, b) => a + b, 0) / werte.length;
+  nah(mitte / (ist / 10), 1, 0.1, 'Schnitt'); // in zehn Minuten liegen 16 oder 17 Rennen
+  assert.ok(Math.max(...werte) / Math.min(...werte) < 1.8, `schwankt zwischen ${(Math.min(...werte) / mitte).toFixed(2)} und ${(Math.max(...werte) / mitte).toFixed(2)}`);
+});
+
 test('Speichern: Nach dem Laden beginnt eine neue Pause, alles andere bleibt', () => {
   const s = haus((x, z) => { z.einheiten = 1; z.stufen.einsatz = 12; }), rng = zufall(9);
   while (!s.zimmer[RENN].rennen?.folge) sp.schritt(s, 0.1, rng);

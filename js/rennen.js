@@ -25,10 +25,11 @@ export function bahnmass(groesse) {
   return {
     breite, tiefe, b, g, r, z0, breit, laenge, mass: breit * JE_METER, auslauf: laenge * 0.14, enge: ideal / innen, vorne: z0 + b, zielX,
     platz: (k) => ((2 * k) / 5 - 1) * (breit - dick) / 2, // Startplatz 0 bis 5 von innen, als Meter neben der Bahnmitte
-    // Alles innerhalb des äusseren Geländers als Punkte [x, z], für die Wege der Leute darum herum (gehen.js)
+    // Alles innerhalb des äusseren Geländers und der schmale Streifen dahinter an der Wand als Punkte [x, z]: Dort geht niemand (gehen.js), sonst liefen Gäste im Gedränge hinten herum
     felder() {
       const punkte = [], aussen = b + 0.12, halb = breite / 2;
       for (let x = -halb; x <= halb; x += 0.2) for (let z = z0 - aussen; z <= z0 + aussen; z += 0.1) if (Math.hypot(Math.max(0, Math.abs(x) - g), z - z0) <= aussen) punkte.push([x, z]);
+      for (let x = -g; x <= g; x += 0.2) for (let z = -tiefe / 2; z < z0 - b; z += 0.2) punkte.push([x, z]);
       return punkte;
     },
     // Punkt [x, z] auf der Bahn. p: Meter ab der Ziellinie, quer: Meter neben der Bahnmitte, minus = innen, vor: noch so viele Meter weiter auf derselben Spur

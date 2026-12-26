@@ -410,7 +410,7 @@ function diaSchritt(s, dt, ereignisse) {
 
 // ---- Pferderennen: ein Rennen für alle Gäste im Zimmer ----
 // stand läuft von 0 bis 1 über Pause und Rennen. In der Pause (folge ist null) stehen die Quoten an der Tafel. Beim Start wird ausgelost, jeder, der schon da ist, wettet, und der Hausvorteil gilt fest. Bei 1 sind alle im Ziel.
-// letztes: das vorige Rennen { nr, form, folge, saat, vorteil }. Danach laufen die Tiere aus, und wer selbst gesetzt hat, findet dort sein Ergebnis. saat: damit jedes Rennen anders verläuft (js/rennen.js)
+// letztes: das vorige Rennen { nr, form, folge, saat, vorteil, einnahme: was es dem Haus brachte }. Danach laufen die Tiere aus, und wer selbst gesetzt hat, findet dort sein Ergebnis. saat: damit jedes Rennen anders verläuft (js/rennen.js)
 const neuesRennen = (rng, letztes = null, stand = 0) => ({ nr: letztes ? letztes.nr + 1 : 0, stand, form: formZiehen(rng), folge: null, saat: 0, vorteil: 0, letztes });
 function rennenSchritt(s, i, dt, rng, ereignisse) { // zurück: das Rennen, das gerade zu Ende ging, sonst null
   const z = s.zimmer[i], r = (z.rennen ??= neuesRennen(rng));
@@ -421,7 +421,7 @@ function rennenSchritt(s, i, dt, rng, ereignisse) { // zurück: das Rennen, das 
     ereignisse.push({ art: 'rennen', was: 'start', zimmer: i, folge: r.folge });
   }
   if (r.stand < 1) return null;
-  const { nr, form, folge, saat, vorteil } = r, fertig = { nr, form, folge, saat, vorteil };
+  const { nr, form, folge, saat, vorteil } = r, fertig = { nr, form, folge, saat, vorteil, einnahme: 0 };
   z.rennen = neuesRennen(rng, fertig, Math.min(r.stand - 1, RENNEN.pause / 2));
   if (s.offen.betrag && s.offen.zimmer === i && s.offen.rennen === nr) s.offen.ergebnis = rennErgebnis(s.offen.tipp, fertig, s.offen.vorteil); // wartet, bis es abgerechnet wird
   ereignisse.push({ art: 'rennen', was: 'ziel', zimmer: i, folge });
@@ -490,7 +490,7 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
     g.bilanz += gewinn - betrag - tip;
     s.kasse += einnahme;
     s.statistik.verdient += einnahme;
-    z.einnahmen[z.einnahmen.length - 1] += einnahme;
+    if (ziel) ziel.einnahme += einnahme; else z.einnahmen[z.einnahmen.length - 1] += einnahme;
     if (g.dia) { g.gebracht += einnahme; g.runden += 1; g.vorteile += vorteil; }
     ereignisse.push({ art: 'runde', zimmer: i, gast: g, ergebnis, gewinn, einsatz: betrag, einnahme });
     if (rng() >= ende) return true;
@@ -515,11 +515,11 @@ export function erfolgePruefen(s) {
 export function schritt(s, dt, rng = Math.random) {
   const ereignisse = [], vorher = Math.floor(s.zeit);
   s.zeit += dt;
-  for (const z of s.zimmer) {
-    if (Math.floor(s.zeit) === vorher && z.einnahmen.length) continue;
-    z.einnahmen.push(0);
+  s.zimmer.forEach((z, i) => {
+    if (Math.floor(s.zeit) === vorher && z.einnahmen.length) return;
+    z.einnahmen.push((z.rennen?.letztes?.einnahme ?? 0) / rundenDauer(s, i)); // ein Rennen zahlt alles auf einmal, darum verteilt auf die Zeit bis zum nächsten. Sonst spränge die Anzeige.
     if (z.einnahmen.length > FENSTER) z.einnahmen.shift();
-  }
+  });
   s.stimmung = Math.max(0, s.stimmung - dt / STIMMUNG.abbauSekunden);
   s.freispiele = Math.max(0, s.freispiele - dt);
   for (const id in s.aktionen) s.aktionen[id] = Math.max(0, s.aktionen[id] - dt);

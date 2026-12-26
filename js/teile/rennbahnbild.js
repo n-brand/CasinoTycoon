@@ -16,7 +16,7 @@ function oval(c, g, R) { c.moveTo(-g, -R); c.lineTo(g, -R); c.arc(g, 0, R, -Math
 const ring = (c, farbe, dick, g, R) => { c.strokeStyle = farbe; c.lineWidth = dick; c.beginPath(); oval(c, g, R); c.stroke(); };
 function facetten(c, x, y, b, h, gross, dunkel, hell, r) { // geschliffenes Eis, dunkel und ruhig, damit man die Einhörner darauf gut sieht
   const nx = Math.round(b / gross), ny = Math.round(h / gross), P = [];
-  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([x + (i + (r() - 0.5) * 0.7) * b / nx, y + (j + (r() - 0.5) * 0.7) * h / ny]);
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) P.push([x + (i + (i && i < nx ? (r() - 0.5) * 0.7 : 0)) * b / nx, y + (j + (j && j < ny ? (r() - 0.5) * 0.7 : 0)) * h / ny]);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const [p, q, s, t] = [0, 1, nx + 1, nx + 2].map((k) => P[j * (nx + 1) + i + k]);
     for (const D of r() < 0.5 ? [[p, q, s], [q, t, s]] : [[p, q, t], [p, t, s]]) { c.beginPath(); for (const e of D) c.lineTo(...e); c.closePath(); c.fillStyle = mischen(dunkel, hell, r()); c.fill(); c.strokeStyle = 'rgba(255,255,255,.16)'; c.lineWidth = 0.012; c.stroke(); }
@@ -24,9 +24,10 @@ function facetten(c, x, y, b, h, gross, dunkel, hell, r) { // geschliffenes Eis,
 }
 export function bodenMalen(c, gen, { g, b, breit }) {
   const r = zufall(gen * 131 + 7), { sand, wiese } = FARBEN[gen], a = g + b, innen = b - breit, streuen = (n, tun) => { for (let i = 0; i < n; i++) tun((r() * 2 - 1) * a, (r() * 2 - 1) * b); }, m2 = 4 * a * b;
-  // Sand
-  c.save(); c.beginPath(); oval(c, g, b); c.clip();
-  if (gen === 5) facetten(c, -a, -b, 2 * a, 2 * b, 0.9, sand[1], sand[0], r); else flaeche(c, mischen(sand[0], sand[1], 0.35), -a, -b, 2 * a, 2 * b);
+  // Sand, auch in den Ecken des Bildes: Sonst schimmert am Rand der Bahn Schwarz durch
+  c.save();
+  flaeche(c, mischen(sand[0], sand[1], 0.35), -a, -b, 2 * a, 2 * b);
+  if (gen === 5) facetten(c, -a, -b, 2 * a, 2 * b, 0.9, sand[1], sand[0], r);
   if (gen !== 3 && gen !== 5) {
     streuen(m2 * 1.6, (x, y) => wolke(c, r() < 0.5 ? '40,24,10' : '255,236,200', 0.05 + r() * 0.06, x, y, 0.2 + r() * 0.5));
     for (let R = innen; R < b; R += 0.075) ring(c, r() < 0.5 ? 'rgba(50,30,12,.13)' : 'rgba(255,240,210,.12)', 0.022, g, R + r() * 0.03); // Spuren der Egge

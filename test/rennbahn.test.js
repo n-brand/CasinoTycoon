@@ -60,6 +60,7 @@ test('Gäste: kommen zur Tür herein, gehen um die Bahn herum an ihren Platz und
     l.forEach(([o, a], i) => {
       const [x, zz, y] = a;
       assert.ok(Math.hypot(Math.max(0, Math.abs(x) - bahn.g), zz - bahn.z0) > bahn.b + 0.1, `jemand steht bei ${t.toFixed(1)} s auf der Bahn: ${x.toFixed(2)}, ${zz.toFixed(2)}`);
+      assert.ok(zz > bahn.z0 || Math.abs(x) > bahn.g, `jemand läuft bei ${t.toFixed(1)} s hinten herum`);
       const soll = Math.max(...stellplaetze.map(([tx, tz]) => podesthoehe(x - tx, zz - tz)));
       if (Math.abs(y - soll) > 0.02) assert.fail(`steht auf ${y.toFixed(2)} statt ${soll.toFixed(2)} m`);
       if (y > 0.29) { oben++; gedreht.add(Math.round(o.rotation.y * 10)); }
