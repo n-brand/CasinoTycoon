@@ -150,10 +150,11 @@ const schnitt = (liste) => (liste.length ? liste.reduce((a, b) => a + b, 0) / li
 export const einnahmenProMinute = (s, i) => 60 * (i === undefined
   ? s.zimmer.reduce((summe, z) => summe + schnitt(z.einnahmen), 0) : schnitt(s.zimmer[i].einnahmen));
 
-// Welcher Spielraum verdient gerade am meisten, welcher am wenigsten? Bar, Eingang und Toiletten zählen nicht mit. Leer, solange es nur einen gibt oder alle gleich viel verdienen.
+// Welcher Spielraum verdient gerade am meisten, welcher am wenigsten? Bar, Eingang und Toiletten zählen nicht mit, ebenso wenig ein Raum, der noch keine drei Viertel der Messzeit offen ist: Beim Rennen kommt das Geld nur alle halbe Minute.
+// Leer, solange es nur einen gibt oder alle gleich viel verdienen.
 export function raumrang(s, wert = (i) => einnahmenProMinute(s, i)) {
-  const l = s.zimmer.map((_, i) => i).filter(istSpiel).sort((a, b) => wert(b) - wert(a)), [bester, schlechtester] = [l[0], l.at(-1)];
-  return wert(bester) > wert(schlechtester) ? { bester, schlechtester } : {};
+  const l = s.zimmer.map((_, i) => i).filter((i) => istSpiel(i) && s.zimmer[i].einnahmen.length >= FENSTER * 0.75).sort((a, b) => wert(b) - wert(a)), [bester, schlechtester] = [l[0], l.at(-1)];
+  return l.length > 1 && wert(bester) > wert(schlechtester) ? { bester, schlechtester } : {};
 }
 
 // Zum Testen: öffnet alle Räume, die noch gesperrt sind, ohne etwas zu bezahlen
