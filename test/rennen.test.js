@@ -5,6 +5,7 @@ import { ZIMMER, RENNEN } from '../js/balance.js';
 import { SPIELE, rennQuote, formZiehen, zieleinlauf, tippen } from '../js/spiele.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import * as sp from '../js/spiel.js';
+import { rennplan } from '../js/rennen.js';
 import { zufall } from '../tools/simulation.js';
 
 const RENN = sp.nummer('rennen'), nah = (ist, soll, tol, was) => assert.ok(Math.abs(ist - soll) <= tol, `${was}: ${ist} statt ${soll}`), sechs = [0, 1, 2, 3, 4, 5];
@@ -109,4 +110,54 @@ test('Speichern: Nach dem Laden beginnt eine neue Pause, alles andere bleibt', (
   assert.equal(z.stufen.einsatz, 12);
   for (let k = 0; k < 10; k++) sp.schritt(stand, 0.1, rng);
   assert.ok(z.rennen.stand > 0 && z.rennen.stand < RENNEN.pause && z.rennen.folge === null);
+});
+
+// ---- Der Lauf: wo ist welches Tier zu welcher Zeit? ----
+// [Länge einer Runde, Breite der Bahn, Sekunden Rennen, Sekunden Pause danach], vom kleinsten Raum am Anfang bis zum grössten mit dem schnellsten Personal
+const BAHNEN = [[22, 2.4, 21.6, 14.4], [28, 2.8, 12, 8], [37, 3.2, 21.6, 14.4], [37, 3.2, 6.35, 4.2]];
+const plaene = (viele, rng) => BAHNEN.flatMap(([laenge, breit, sekunden, pause]) => Array.from({ length: viele }, () => { const folge = zieleinlauf(sechs, rng), bahnen = zieleinlauf(sechs, rng); return { folge, bahnen, sekunden, pause, breit, plan: rennplan({ folge, saat: rng(), sekunden, pause, laenge, auslauf: laenge * 0.14, breit, bahnen }) }; }));
+
+test('Lauf: Im Ziel gilt genau die ausgeloste Reihenfolge, und vor dem nächsten Start stehen alle wieder an der Linie', () => {
+  for (const { folge, sekunden, pause, plan } of plaene(40, zufall(31))) {
+    const imZiel = sechs.map((t) => plan.zielzeit(t)), reihe = [...sechs].sort((a, b) => imZiel[a] - imZiel[b]);
+    assert.deepEqual(reihe, folge);
+    nah(imZiel[folge[0]] / sekunden, RENNEN.sieg, 1e-9, 'Sieger');
+    assert.ok(imZiel[folge[5]] <= sekunden * RENNEN.letzter + 1e-9, 'der Letzte ist rechtzeitig da');
+    for (const t of sechs) {
+      const vorher = plan.lage(imZiel[t] - 0.02)[t].p, nachher = plan.lage(imZiel[t] + 0.02)[t].p;
+      assert.ok(vorher < plan.ziel && nachher > plan.ziel, 'dann läuft er wirklich über die Linie');
+    }
+    assert.ok(plan.lage(0).every((l) => l.p === 0), 'Start');
+    for (const l of plan.lage(sekunden + pause)) { nah(l.p, plan.ziel + plan.auslauf, 0.03, 'steht wieder an der Linie'); nah(l.tempo, 0, 0.05, 'steht still'); }
+  }
+});
+
+test('Lauf: Niemand läuft rückwärts, springt zur Seite oder durch einen anderen hindurch', () => {
+  let engste = 9, schnellste = 0;
+  for (const { sekunden, pause, breit, plan } of plaene(40, zufall(57))) {
+    const { lang, breit: dick } = plan.koerper;
+    let alt = plan.lage(0);
+    for (let t = 1 / 30; t < sekunden + pause; t += 1 / 30) {
+      const jetzt = plan.lage(t);
+      jetzt.forEach((l, i) => {
+        assert.ok(l.p >= alt[i].p - 1e-9, 'rückwärts');
+        assert.ok(Math.abs(l.quer) <= (breit - dick) / 2 + 1e-6, 'über das Geländer');
+        schnellste = Math.max(schnellste, Math.abs(l.quer - alt[i].quer) * 30);
+        for (let k = 0; k < i; k++) if (Math.abs(l.p - jetzt[k].p) < lang * 0.94) engste = Math.min(engste, Math.abs(l.quer - jetzt[k].quer) / dick);
+      });
+      alt = jetzt;
+    }
+  }
+  assert.ok(engste > 0.9, `zwei Tiere kommen sich auf ${engste.toFixed(2)} Körperbreiten nahe`);
+  assert.ok(schnellste < 2.4, `seitwärts mit ${schnellste.toFixed(1)} m/s`);
+});
+
+test('Lauf: gleiche Saat gleiches Rennen, und wer zur Halbzeit führt, gewinnt nicht immer', () => {
+  const rng = zufall(12), eins = { folge: [3, 1, 0, 5, 4, 2], bahnen: sechs, sekunden: 12, pause: 8, laenge: 28, auslauf: 4, breit: 2.8 }, bild = (saat) => JSON.stringify(rennplan({ ...eins, saat }).lage(5.3));
+  assert.equal(bild(0.4), bild(0.4));
+  assert.notEqual(bild(0.4), bild(0.7));
+  let vorne = 0; const alle = plaene(60, rng);
+  for (const { folge, sekunden, plan } of alle) { const l = plan.lage(sekunden * 0.42); if (l[folge[0]].p === Math.max(...l.map((x) => x.p))) vorne++; }
+  assert.ok(vorne / alle.length > 0.2 && vorne / alle.length < 0.8, `in ${(vorne / alle.length * 100).toFixed(0)} % gewinnt, wer zur Halbzeit führt`);
+  assert.ok(alle.every(({ plan }) => plan.runden >= 1 && plan.runden <= RENNEN.runden && [...plan.bahnenDanach].sort().join() === '0,1,2,3,4,5'));
 });
