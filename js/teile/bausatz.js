@@ -57,6 +57,24 @@ else if (takt.x > 0.5) vColor *= mod(takt.y + floor(zeit * 3.8), 3.0) < 0.5 ? 1.
 };
 export const leuchtzeit = (sekunden) => { ZEIT.value = sekunden % 3600; };
 
+// Weicher Lichtstrahl als Fläche, die nach vorne (+z) zeigt: unten schmal und hell, oben breit und verblasst. Gleiche Farben teilen sich den Stoff.
+const strahlen = new Map();
+let strahlbild;
+export function strahlBauen(farbe, lang, breit) {
+  if (!strahlen.has(farbe)) {
+    strahlbild ??= (() => {
+      const c = document.createElement('canvas'), g = c.getContext('2d');
+      c.width = 64; c.height = 128;
+      for (let i = 0; i < 64; i++) { const quer = Math.exp(-((((i + 0.5) / 64 - 0.5) * 4.2) ** 2)), v = g.createLinearGradient(0, 0, 0, 128); for (const [q, a] of [[0, 0], [0.4, 0.16], [0.8, 0.5], [1, 1]]) v.addColorStop(q, `rgba(255,255,255,${a * quer})`); g.fillStyle = v; g.fillRect(i, 0, 1, 128); }
+      return new THREE.CanvasTexture(c);
+    })();
+    strahlen.set(farbe, new THREE.MeshBasicMaterial({ color: farbe, map: strahlbild, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, blending: THREE.AdditiveBlending, toneMapped: false }));
+  }
+  const geo = new THREE.PlaneGeometry(1, lang, 2, 16).translate(0, lang / 2, 0), p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * breit * (0.19 + 0.81 * p.getY(i) / lang));
+  return new THREE.Mesh(geo, strahlen.get(farbe));
+}
+
 // Bildlage für Formen ohne eigene: von der Seite gesehen, vorne und seitlich gleich gross
 function flachlage({ attributes: { position: p } }) {
   const uv = new Float32Array(p.count * 2);

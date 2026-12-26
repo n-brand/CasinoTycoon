@@ -1,6 +1,6 @@
 # Ausbau sichtbar machen
 
-Freigegeben von Nicolas am 25.12.2026. Gebaut sind Teil 1 (Automaten und Crash) und Teil 2 (Stile, Werbung, Getränke, Snacks, Personal, Service). Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
+Freigegeben von Nicolas am 25.12.2026. Gebaut sind Teil 1 (Automaten und Crash), Teil 2 (Stile, Werbung, Getränke, Snacks, Personal, Service) und aus Teil 4 der Eingang. Bilder dazu: `entwurf/automaten-stufen.html` (nur lokal, http://localhost:4195/entwurf/automaten-stufen.html). Sie zeigen die feinen Modelle, in den Räumen stehen schlankere und kleinere, siehe Vorgaben.
 
 ## Worum es geht
 
@@ -65,7 +65,7 @@ Wann welche Generation kommt:
 | Automaten, Crash, Blackjack, Roulette, Poker | Höhere Einsätze | 0, 10, 25, 50, 75, 100 | ab 25 fällt es mit „doppelter Einsatz“ zusammen. In der Simulation bei den Automaten nach 14–29, 17–36, 22–48, 27–57 und 40–72 Minuten |
 | Bar | Bessere Getränke | 0, 2, 6, 15, 30, 60 | die Bar wird langsamer ausgebaut |
 | Toiletten, Waschbecken | Ausstattung | 0, 1, 3, 6, 10, 15 | geht nur bis 15 |
-| Eingang | Grösse | 1 bis 6 | Türen, Glas und Drehtüren behalten Form und Platz. Neu sind Fassade, Schild, Drumherum und das Metall der Rahmen: am Anfang stumpfes Blech, ab Grösse 3 Gold. Der VIP-Eingang bleibt |
+| Eingang | Grösse | 1 bis 6 | Türen, Glas und Drehtüren behalten Form und Platz. Neu sind Fassade, Schild, Drumherum und das Metall der Rahmen: Blech, Messing, Gold, Chrom, Gold, Silber. Der VIP-Eingang bleibt |
 
 ## Sechs Stile für Wände, Boden und Licht
 
@@ -77,6 +77,8 @@ Wann welche Generation kommt:
 4. Neonclub: schwarze Wände, Lichtstreifen in Wand und Boden
 5. Goldsaal: Marmor, Säulen, Samtvorhänge, Kronleuchter
 6. Palast: weisser Marmor und Kristall, Sternenhimmel, leuchtender Boden
+
+So ist der Eingang gebaut (Wunsch vom 25.12.2026: „auf maximaler Stufe auch diamant fresh“): 1 Bröckelputz, eine alte Lagerhalle mit vernagelten Fenstern. 2 Ziegelhaus mit Markisen und Blumen. 3 Lichterfassade mit Lauflicht und Schaukästen. 4 Neonfassade mit einem Tor aus Licht. 5 Goldportal mit Säulen, Giebel und Brunnen (rechts nur ohne VIP-Eingang). 6 Diamantpalast: geschliffene Wand, Kristalle, Fenster wie Edelsteine, ein drehender Diamant über der Tür und Lichtstrahlen in den Himmel. Beim Vergrössern wächst das neue Haus hinter den Türen aus dem Boden.
 
 Zimmer mit weniger Grössen überspringen Stile: 5 Grössen (Crash) 1, 2, 4, 5, 6. 4 Grössen (Toiletten, Blackjack, Roulette) 1, 3, 5, 6. 3 Grössen (Bar, Poker) 1, 3, 6. Der Eingang hat keinen, dort gilt die Fassade. Der Kronleuchter, der heute nach der letzten Rate erscheint, gehört neu zum Goldsaal.
 
@@ -132,7 +134,7 @@ Jeder Teil wird einzeln gebaut, geprüft, committet und angesehen, bevor der nä
 1. Automaten und Crash: sechs Generationen, der Moment beim Wechsel, der Hinweis im Fenster
 2. Sechs Stile für Wände, Boden und Licht in allen Zimmern, dazu Werbung, Getränke und Personal
 3. Tische: Blackjack, Roulette, Poker
-4. Bar, Toiletten, Eingang
+4. Bar, Toiletten (der Eingang ist gebaut)
 
 ## Dem Bauenden überlassen
 

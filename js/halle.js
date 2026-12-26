@@ -17,7 +17,8 @@ import { haltung } from './teile/haltung.js';
 import { leuteBauen, umgebungLesen } from './teile/gehen.js';
 import { raumBauen } from './teile/raum.js';
 import { schmuckBauen, putzwagenBauen, RADPLATZ } from './teile/schmuck.js';
-import { parkplatzBauen, schildBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen, aussenBauen, GEHWEG } from './teile/einrichtung.js';
+import { parkplatzBauen, schildBauen, tischBauen, kabineBauen, waschtischBauen, autoBauen, schrankeBauen, detektorBauen, rotTeppichBauen, torMass, portalBauen, vipMass, vipEingangBauen, limousineBauen, gaestelisteBauen, buchsbaumBauen } from './teile/einrichtung.js';
+import { fassadeBauen, GEHWEG } from './teile/fassade.js';
 
 const TEMPO = 4.2; // Meter pro Sekunde
 const GEHTEMPO = 2.3, RECHTS = 0.3; // so schnell gehen Menschen, und so weit rechts halten sie sich in der Tür
@@ -29,10 +30,13 @@ const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, wart
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
 const OBEN = new THREE.Vector3(0, 1, 0);
+export const WACHPLAETZE = [[1, 0.95, 2], [-1, 0.95, 2], [-1, 1.9, 2.6], [1, 1, 3.5], [-1, 1, 3.5]]; // Security am Eingang: Seite, neben dem Portal, vor der Mauer
+export const BUSCH = (tor) => (tor.n < 5 ? 1 : 1.75); // so weit neben dem Portal stehen die Buchsbäume, bei den grossen neben den Säulen
 const PUTZKNOEPFE = { hoechstens: 4, abstand: 1.3 }; // so viele schweben gleichzeitig über dem Dreck, und so viele Meter liegen sie mindestens auseinander
 const FEIN = 1.75, GROB = 0.7; // Bildpunkte je CSS-Pixel, höchstens und mindestens. Dazwischen richtet es sich nach der Grafikkarte (schaerfe.js).
 const KUERZESTES = 9; // Millisekunden je Bild: An 120- und 144-Hertz-Bildschirmen genügt jedes zweite, das spart die halbe Arbeit
-const STIMMUNG = { himmel: [0xfff1d8, 0x4a2a22, 1.7], sonne: [0xffe2b4, 1.9], hintergrund: 0x141d33 }; // Licht draussen am Eingang, drinnen bestimmt es der Stil des Zimmers
+const STIMMUNG = { himmel: [0xfff1d8, 0x4a2a22, 1.7], sonne: [0xffe2b4, 1.9], hintergrund: 0x141d33 }; // Licht auf dem Parkplatz, sonst bestimmt es der Stil des Zimmers oder die Fassade
+const DRAUSSEN = [[1.2, 1.9], [1.2, 1.9], [1.25, 2.3], [1.25, 2.1], [1.34, 2.9], [1.44, 3.5]]; // Blick auf die Fassade je Grösse: [Abstand, Höhe der Bildmitte in Metern]
 const EBEN = 12; // So viele Sekunden nach seiner Ankunft im Zimmer sieht man den Diamant-VIP noch hereinkommen
 const EINZUG = 1.1; // Sekunden, in denen die neuen Wände aus dem Boden wachsen, wenn man vergrössert
 const SCHILDLICHT = [3, 9, 12, 15, 18, 20]; // so hell strahlt das Schild, je mehr Werbung dazukam
@@ -246,8 +250,8 @@ export function halleBauen(behaelter) {
   const funken = funkenBauen(), schatten = schattenBauen();
   szene.add(funken.g, schatten.netz);
   let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
-  let empfang, buesche, eintreiber = [], schild, team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
-  let gross = 0, huelle = null, einzug = null; // gezeigte Zimmergrösse, Boden, Wände und Licht dazu (raum.js), und wie weit neue Wände schon gewachsen sind
+  let empfang, buesche, eintreiber = [], team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
+  let gross = 0, huelle = null, fassade = null, einzug = null; // gezeigte Grösse, Boden, Wände und Licht dazu (raum.js) oder das Haus von aussen (fassade.js), und wie weit neue Wände schon gewachsen sind
   let zier = null, zierDa = '', zierListe = [], bandzeit = 0; // Werbung, Getränke und was sonst dazukam (schmuck.js)
   const putzknoepfe = []; // { el, k: Nummer der Stelle in schmutz, ort: [x, z] }
   let putzbar = false;
@@ -297,7 +301,7 @@ export function halleBauen(behaelter) {
     personal.length = tuersteher.length = 0;
     putzbar = false;
     eintreiber = [];
-    huelle = einzug = zier = null;
+    huelle = fassade = einzug = zier = null;
     zierDa = '';
     zierListe = [];
     auftritt = fokus = parkend = null;
@@ -305,12 +309,12 @@ export function halleBauen(behaelter) {
   }
 
   // So weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben. Auf breiten Bildschirmen darf ein breites Zimmer mehr vom Bild füllen.
-  let masse = [13, 11.5, false, 0];
+  let masse = [13, 11.5, 0, 0]; // Breite, Tiefe, von aussen gesehen (Grösse des Eingangs, sonst 0), Mitte des Bildes
   function abstandSetzen() {
     const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? 13 * aspekt / 1.5 : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
-    const k = aussen ? Math.max(1.2, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * 1.32;
+    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * 1.32;
     ANSICHT.ort.set(x, 7.6 * k, 12.2 * k);
-    ANSICHT.ziel.x = x;
+    ANSICHT.ziel.set(x, hoch ?? 0.7, -0.4);
   }
 
   function ansichtSetzen(W, D, aussen, x) { // x: Mitte des Bildes
@@ -334,6 +338,7 @@ export function halleBauen(behaelter) {
     bau.add(huelle.g);
     stimmungSetzen(huelle);
   }
+  const waende = () => huelle?.g ?? fassade.haus; // was beim Vergrössern aus dem Boden wächst
   function stimmungSetzen(o) {
     himmel.color.setHex(o.himmel[0]); himmel.groundColor.setHex(o.himmel[1]); himmel.intensity = o.himmel[2];
     sonne.color.setHex(o.sonne[0]); sonne.intensity = o.sonne[1];
@@ -362,18 +367,21 @@ export function halleBauen(behaelter) {
       dame.rotation.y = Math.PI;
       empfang.add(dame);
       buesche = new THREE.Group();
-      for (const s of [-1, 1]) { const b = nurHier(buchsbaumBauen()); b.position.set(s * (plan.tor.breite / 2 + 1), 0, -D / 2 + 0.75); buesche.add(b); }
+      for (const s of [-1, 1]) { const b = nurHier(buchsbaumBauen()); b.position.set(s * (plan.tor.breite / 2 + BUSCH(plan.tor)), 0, -D / 2 + 0.75); buesche.add(b); }
     }
-    personalplaetze = spiel === 'eingang' ? [[1, 0.95, 2], [-1, 0.95, 2], [-1, 1.9, 2.6], [1, 1, 3.5], [-1, 1, 3.5]].map(([s, dx, dz]) => [s * (plan.tor.breite / 2 + dx), -D / 2 + dz, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
+    personalplaetze = spiel === 'eingang' ? WACHPLAETZE.map(([s, dx, dz]) => [s * (plan.tor.breite / 2 + dx), -D / 2 + dz, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
     const aussen = spiel === 'eingang';
     schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
-    schild = null;
-    if (aussen || spiel === 'parkplatz') {
-      const raum = aussen ? aussenBauen(plan) : parkplatzBauen({ breite: W, tiefe: D, hoehe: 4.4 });
-      schild = schildBauen(aussen ? 'CASINO' : ZIMMER[s.aktuell].name.toUpperCase());
+    if (aussen) {
+      fassade = fassadeBauen(plan);
+      fassade.bewegen(leuchtuhr);
+      bau.add(fassade.g);
+      stimmungSetzen(fassade);
+    } else if (spiel === 'parkplatz') {
+      const raum = parkplatzBauen({ breite: W, tiefe: D, hoehe: 4.4 }), schild = schildBauen(ZIMMER[s.aktuell].name.toUpperCase());
       for (const o of [...raum.children, schild]) if (o.isMesh) o.userData.eigen = true; // nur für dieses Zimmer gebaut, wird danach freigegeben
       nurHier(raum);
-      schild.position.set(0, aussen ? 4.25 : 3.75, -D / 2 + (aussen ? 0.16 : 0.06));
+      schild.position.set(0, 3.75, -D / 2 + 0.06);
       bau.add(raum, schild);
       stimmungSetzen(STIMMUNG);
     } else huelleBauen(plan, schmuck(plan.id, s.zimmer[s.aktuell].stufen).includes('gluecksrad'));
@@ -412,7 +420,7 @@ export function halleBauen(behaelter) {
       const [x, z] = plan.stellplaetze[0];
       nahAnsicht = { ort: new THREE.Vector3(x, 4.2, z + 4.9), ziel: new THREE.Vector3(x, 0.9, z - 0.1) };
     }
-    ansichtSetzen(W, D, aussen, vip ? 1.9 : 0);
+    ansichtSetzen(W, D, aussen ? plan.tor.n : 0, vip ? 1.9 : 0);
     return plan;
   }
   let plan = null;
@@ -845,8 +853,9 @@ export function halleBauen(behaelter) {
     umgebung = -1; // neue Möbel: Wege neu ablesen
     if (zier) { bau.remove(zier.g); zier.wegraeumen(); }
     if (huelle && da.includes('gluecksrad') !== huelle.rad) huelleBauen(plan, !huelle.rad);
+    const [wx, wz] = fassade?.wagen ?? [-breite / 2 + 1, 0.8];
     zier = huelle ? schmuckBauen({ da, id, stil: plan.stil, name: ZIMMER[s.aktuell].name.toUpperCase(), breite, tiefe, waschtisch: plan.waschtisch, theken: spiel === 'bar' ? plan.stellplaetze.slice(0, automaten.length) : [], becher: automaten.flatMap((a) => a.becher ?? []) })
-      : putzwagenBauen(z.putzkraft ? [-breite / 2 + 1, -tiefe / 2 + 0.8, 0.3] : null);
+      : putzwagenBauen(z.putzkraft ? [wx, -tiefe / 2 + wz, 0.3] : null);
     zier.bewegen(leuchtuhr, 0);
     bandzeit = -99;
     bau.add(zier.g);
@@ -866,13 +875,13 @@ export function halleBauen(behaelter) {
     if (!derselbe) { gezeichnet = s; gesehen = s.zimmer.map((_, i) => aussehenVon(s, i)); } // gerade geladen oder zurückgesetzt
     const z = s.zimmer[s.aktuell], eingang = ZIMMER[s.aktuell].spiel === 'eingang', schluessel = `${s.aktuell}/${eingang ? `${z.einheiten}/${vipRang(s)}` : z.groesse}`;
     if (gebaut !== schluessel) {
-      const vergroessert = derselbe && !dunkel && !ruhig.matches && gebaut.split('/')[0] === String(s.aktuell) && huelle && z.groesse > gross;
+      const mass = eingang ? z.einheiten : z.groesse, vergroessert = derselbe && !dunkel && !ruhig.matches && gebaut.split('/')[0] === String(s.aktuell) && mass > gross;
       gebaut = schluessel;
-      gross = z.groesse;
+      gross = mass;
       plan = umbauen(s);
       nachbau = betreten = true;
-      if (vergroessert) { einzug = 0; huelle.g.scale.y = 0.02; }
       const { breite: W, tiefe: D } = plan;
+      if (vergroessert) { einzug = 0; waende().scale.y = 0.02; }
       leute = leuteBauen(plan.spiel === 'eingang' ? [-W / 2 - 8, -D / 2 - 6, W / 2 + 7, -D / 2 + GEHWEG - 0.2] : [-W / 2, -D / 2, W / 2, D / 2]);
       umgebung = -1;
     }
@@ -909,11 +918,10 @@ export function halleBauen(behaelter) {
     }
     // Ausbau sichtbar machen
     const still = neuGebaut || dunkel || ruhig.matches;
-    if (schild) { // aussen
-      const licht = 0.45 + 0.55 * Math.min(1, ((z.stufen.getraenke ?? 0) + z.stufen.personal) / 20);
-      schild.material.color.setScalar(0.35 + 0.65 * licht);
-      schildlicht.intensity = 34 * licht;
-      schildlicht.color.setHex(0xffa040);
+    if (!huelle) { // aussen
+      const [farbe, kraft] = fassade?.tuerlicht ?? [0xffa040, 1];
+      schildlicht.intensity = 24 * kraft;
+      schildlicht.color.setHex(farbe);
     } else {
       const n = SCHMUCK.werbung.filter(([ab]) => z.stufen.werbung >= ab).length;
       schildlicht.intensity = SCHILDLICHT[n];
@@ -922,7 +930,10 @@ export function halleBauen(behaelter) {
     personalAufstellen(z, still);
     schmuckAufstellen(s, still);
     laufband(s);
-    if (einzug === 0) for (let k = 0; k < 18; k++) { // Licht und Funken dort, wo die neuen Wände aus dem Boden kommen
+    if (einzug === 0 && fassade) for (let k = 0; k < 18; k++) { // Licht und Funken dort, wo die neuen Wände aus dem Boden kommen
+      const { breite: W, tiefe: D, tor } = plan, s = k % 2 ? 1 : -1;
+      funken.zuenden(s * (tor.breite / 2 + 0.8 + (k >> 1) / 8 * (W / 2 + 3.4 - tor.breite / 2)), -D / 2 + 0.7, fassade.hoehe * 0.7, fassade.funke, k % 3 === 0);
+    } else if (einzug === 0) for (let k = 0; k < 18; k++) {
       const { breite: W, tiefe: D } = plan, u = ((k + 0.5) / 18) * (W + 2 * D), [x, zz] = u < D ? [-W / 2, D / 2 - u] : u < D + W ? [u - D - W / 2, -D / 2] : [W / 2, u - D - W - D / 2];
       funken.zuenden(x * 0.92, zz * 0.92, 2.6, huelle.neon, k % 2 === 0);
     }
@@ -1212,11 +1223,11 @@ export function halleBauen(behaelter) {
         if (fertig) eigeneRunde = null;
       }
     }
-    huelle?.bewegen(leuchtuhr);
+    (huelle ?? fassade)?.bewegen(leuchtuhr);
     zier?.bewegen(leuchtuhr, ruhig.matches ? 0 : dt);
     if (einzug !== null) { // neue Wände wachsen aus dem Boden und federn etwas nach, dann kommt das Schild
       einzug += dt / EINZUG;
-      huelle.g.scale.y = einzug >= 1 ? 1 : Math.max(0.02, 1 - Math.exp(-4.5 * einzug) * Math.cos(5.5 * einzug));
+      waende().scale.y = einzug >= 1 ? 1 : Math.max(0.02, 1 - Math.exp(-4.5 * einzug) * Math.cos(5.5 * einzug));
       zier.g.scale.setScalar(einzug > 0.5 ? 1 : 0.001);
       if (einzug >= 1) einzug = null;
     }

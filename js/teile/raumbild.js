@@ -96,6 +96,8 @@ function zeichen(c, id, x, y, gross, fuellen = false) { // dick: aus c.lineWidth
   c.restore();
 }
 
+export { flaeche, verlauf, wolke, linie, klecks, riss, koerner, marmor, holz, neon, zeichen, ziegel }; // auch für die Fassaden (fassadenbild.js)
+
 // ---- Bilder im Casino ----
 export const BILDER = {
   anzahl: 4,

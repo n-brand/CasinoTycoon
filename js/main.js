@@ -3,7 +3,7 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere } from './ton.js';
-import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, DRECK } from './balance.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, FASSADEN, DRECK } from './balance.js';
 import { generation, stil } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
 import { zahl } from './zahlen.js';
@@ -46,7 +46,7 @@ anzeige.aufbauen({
   kaufen(i, id, menge) {
     const { id: zimmer, name, mehrzahl } = ZIMMER[i], z = stand.zimmer[i], vorher = generation(zimmer, z.stufen);
     if (!sp.kaufen(stand, i, id, menge)) return;
-    const jetzt = generation(zimmer, z.stufen), neu = jetzt > vorher ? `Neue ${mehrzahl}: ${GENERATIONEN[zimmer].namen[jetzt]}` : id === 'vergroessern' && stil(zimmer, z.groesse) !== null ? `${name}, neuer Stil: ${STILE[stil(zimmer, z.groesse)]}` : '';
+    const jetzt = generation(zimmer, z.stufen), neu = jetzt > vorher ? `Neue ${mehrzahl}: ${GENERATIONEN[zimmer].namen[jetzt]}` : id === 'vergroessern' && stil(zimmer, z.groesse) !== null ? `${name}, neuer Stil: ${STILE[stil(zimmer, z.groesse)]}` : id === 'einheit' && zimmer === 'eingang' ? `${name}, neue Fassade: ${FASSADEN[z.einheiten - 1]}` : '';
     if (neu && anzeige.hatAtmosphaere()) { // im Büro sieht man es nicht, darum mit Knopf. In 2D sieht immer alles gleich aus.
       ton('schulden');
       anzeige.melden(neu, anzeige.raumZuSehen(i) ? undefined : hingehen(i, 'Anschauen'));

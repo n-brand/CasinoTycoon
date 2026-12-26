@@ -1,9 +1,9 @@
 // Zuerst Netz, sonst Zwischenspeicher: online immer aktuell, offline spielbar.
-const SPEICHER = 'casinotycoon-25';
+const SPEICHER = 'casinotycoon-26';
 const DATEIEN = [
   './', 'index.html', 'style.css', 'geraete.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'js/main.js', 'js/anzeige.js', 'js/symbole.js', 'js/ton.js', 'js/musik.js', 'js/klavier.js', 'js/spiel.js', 'js/automat.js', 'js/balance.js', 'js/aussehen.js', 'js/erfolge.js', 'js/speicher.js', 'js/zahlen.js', 'js/zeitung.js', 'js/spiele.js', 'js/selbstspielen.js',
-  'js/raum2d.js', 'js/halle.js', 'js/schaerfe.js', 'js/folgen.js', 'js/teile/helfer.js', 'js/teile/bausatz.js', 'js/teile/raum.js', 'js/teile/raumbild.js', 'js/teile/schmuck.js', 'js/teile/automatenbild.js', 'js/teile/flieger.js', 'js/teile/gehaeuse.js', 'js/teile/automaten.js', 'js/teile/funken.js', 'js/teile/dreck.js', 'js/teile/figur.js', 'js/teile/kopf.js', 'js/teile/form.js', 'js/teile/leute.js', 'js/teile/haltung.js', 'js/teile/gehen.js', 'js/teile/einrichtung.js',
+  'js/raum2d.js', 'js/halle.js', 'js/schaerfe.js', 'js/folgen.js', 'js/teile/helfer.js', 'js/teile/bausatz.js', 'js/teile/raum.js', 'js/teile/raumbild.js', 'js/teile/schmuck.js', 'js/teile/automatenbild.js', 'js/teile/flieger.js', 'js/teile/gehaeuse.js', 'js/teile/automaten.js', 'js/teile/funken.js', 'js/teile/dreck.js', 'js/teile/figur.js', 'js/teile/kopf.js', 'js/teile/form.js', 'js/teile/leute.js', 'js/teile/haltung.js', 'js/teile/gehen.js', 'js/teile/einrichtung.js', 'js/teile/fassade.js', 'js/teile/fassadenbild.js',
   'lib/three.module.min.js', 'lib/OrbitControls.js', 'lib/BufferGeometryUtils.js',
 ];
 

@@ -307,7 +307,7 @@ function kristall() { // geschliffenes Glas: Dreiecke in vielen Blautönen mit h
 }
 // Brillant aus leuchtenden Facetten in fünf Tönen, so funkelt er auch in dunklen Räumen. spiegelt: jede zweite Facette der Krone glänzt stattdessen wie Glas.
 const FUNKELN = [0xffffff, 0xd6f7ff, 0x9fe6ff, 0x5cbcf4, 0x2f86d2].map((f) => licht(f)), GLAS = { farbe: 0xbfeeff, metall: 0.75, rau: 0.03 };
-function brillant(s, R, n, spiegelt, x = 0, y = 0, z = 0) { // Tafel, Krone, Rundiste, Pavillon
+export function brillant(s, R, n, spiegelt, x = 0, y = 0, z = 0) { // Tafel, Krone, Rundiste, Pavillon
   const P = (r, h, k) => [Math.cos(k / n * Math.PI * 2) * r, h, Math.sin(k / n * Math.PI * 2) * r], ton = new Map(), dazu = (stoff, ...f) => { if (!ton.has(stoff)) ton.set(stoff, []); ton.get(stoff).push(...f); };
   for (let k = 0; k < n; k++) {
     const t0 = P(R * 0.56, R * 0.36, k), t1 = P(R * 0.56, R * 0.36, k + 1), m0 = P(R, 0.02 * R, k + 0.5), m1 = P(R, 0.02 * R, k + 1.5), g = P(R * 0.83, R * 0.2, k + 1), u0 = P(R * 0.5, -R * 0.46, k), u1 = P(R * 0.5, -R * 0.46, k + 1), hell = k % 2;

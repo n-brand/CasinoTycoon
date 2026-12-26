@@ -116,6 +116,9 @@ export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };
 export const STILE = ['Hinterzimmer', 'Spielhalle', 'Casino', 'Neonclub', 'Goldsaal', 'Palast'];
 export const STILFOLGE = { 6: [0, 1, 2, 3, 4, 5], 5: [0, 1, 3, 4, 5], 4: [0, 2, 4, 5], 3: [0, 2, 5] };
 
+// Der Eingang von aussen, je Grösse eine Fassade (js/teile/fassade.js).
+export const FASSADEN = ['Bröckelputz', 'Ziegelhaus', 'Lichterfassade', 'Neonfassade', 'Goldportal', 'Diamantpalast'];
+
 // Was mit Werbung, Getränken und Personal ins Zimmer kommt: [ab Stufe, was, Name]. Jede Verbesserung hat ihren festen Platz, Neues ersetzt dort oft das Alte. Die Bar hat Snacks statt Getränke, die Toiletten Ausstattung und Service.
 export const SCHMUCK = {
   werbung: [[1, 'leuchtkasten', 'Leuchtkasten'], [3, 'lauflicht', 'Lauflicht ums Schild'], [6, 'laufband', 'Laufband'], [10, 'gluecksrad', 'Glücksrad'], [15, 'ledwand', 'LED-Wand mit Scheinwerfern']],

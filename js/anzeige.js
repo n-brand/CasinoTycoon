@@ -524,8 +524,8 @@ function ausbauText(s, i, id, anzahl) {
   const z = s.zimmer[i], d = ZIMMER[i], alt = { einheit: z.einheiten, vergroessern: z.groesse }[id] ?? z.stufen[id], neu = alt + anzahl;
   const wert = (name, text) => `${name}: ${text(alt)}${anzahl ? ` → ${text(neu)}` : ''}`;
   const genau = (n) => `+${zahl(n * 100, n < 0.1 ? 1 : 0)} %`;
-  const stil = id === 'vergroessern' && raum.atmosphaere ? naechstesNeues(d.id, id, z.groesse)?.name : '';
-  const zweck = stil ? `Mehr Platz, neuer Stil: ${stil}` : id === 'vergroessern' ? `Macht Platz für mehr ${d.mehrzahl}` : (ZWECK[d.id] ?? ZWECK.spiel)[id];
+  const neues = raum.atmosphaere && (id === 'vergroessern' || id === 'einheit') ? naechstesNeues(d.id, id, alt)?.name : '';
+  const zweck = neues ? `${id === 'einheit' ? 'Zieht mehr VIPs an, neue Fassade' : 'Mehr Platz, neuer Stil'}: ${neues}` : id === 'vergroessern' ? `Macht Platz für mehr ${d.mehrzahl}` : (ZWECK[d.id] ?? ZWECK.spiel)[id];
   const beitrag = { toiletten: 'Kundenzufriedenheit', eingang: 'VIP-Gäste', parkplatz: 'Gäste im ganzen Haus' }[d.id];
   if (id === 'vergroessern') return [zweck, wert(`Platz für ${d.mehrzahl}`, (n) => d.plaetze[n])];
   const vip = d.id === 'eingang' && id === 'getraenke' && sp.vipFaktor(s, neu) > sp.vipFaktor(s, alt) ? `, sie setzen ${sp.vipFaktor(s, neu)}-mal so viel` : '';

@@ -87,6 +87,8 @@ function wandlampe(R, wand, u, y) {
   R.lampen.push([x, y - 0.1, z, 2.6, 0.5, 0xffc27a]);
 }
 
+export { beleuchten, vorhang, bogenform, bogenrahmen, sterneBauen }; // auch für die Fassaden (fassade.js)
+
 // ---- Die sechs Stile. himmel und sonne: Licht für alles, was im Zimmer steht. grund: so hell sind Boden und Wände ohne Lampen. ----
 // boden: { kachel: so gross ist ein Muster, ohne = ein Bild für den ganzen Boden, rau, metall, leuchtet }, tuer: [Blatt, Rahmen, Griff], kante: Schnittkante der Wände, leiste: Fussleiste
 const BAUPLAN = [

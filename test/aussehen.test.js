@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generation, trabanten, spieldesign, stil, schmuck, naechstesNeues } from '../js/aussehen.js';
-import { ZIMMER, GENERATIONEN, AUSBAU, STILE, SCHMUCK } from '../js/balance.js';
+import { ZIMMER, GENERATIONEN, AUSBAU, STILE, SCHMUCK, FASSADEN } from '../js/balance.js';
 
 const mit = (einsatz) => ({ einsatz, werbung: 0, getraenke: 0, personal: 0 });
 
@@ -74,6 +74,15 @@ test('Nächstes Neues: auch Werbung, Getränke, Personal und das Vergrössern sa
   assert.equal(naechstesNeues('eingang', 'personal', 3), null);
   assert.deepEqual(naechstesNeues('crash', 'vergroessern', 1), { ab: 2, name: 'Neonclub' }, 'gezählt wird die Grösse ab 0');
   assert.equal(naechstesNeues('crash', 'vergroessern', 4), null);
+});
+
+test('Fassade: Jede Grösse des Eingangs hat ihre eigene, und der Kauf sagt, welche als Nächstes kommt', () => {
+  const groessen = ZIMMER.find((z) => z.id === 'eingang').plaetze[0];
+  assert.equal(new Set(FASSADEN).size, groessen);
+  assert.equal(FASSADEN.at(-1), 'Diamantpalast');
+  assert.deepEqual(FASSADEN.map((_, i) => naechstesNeues('eingang', 'einheit', i + 1)?.name ?? null), [...FASSADEN.slice(1), null]);
+  assert.equal(naechstesNeues('eingang', 'einheit', 1).ab, 2);
+  assert.equal(naechstesNeues('automaten', 'einheit', 3), null, 'ein Automat mehr sieht nicht neu aus');
 });
 
 test('Nächstes Neues: nennt Stufe und Namen, nur bei der Verbesserung, die das Aussehen ändert', () => {

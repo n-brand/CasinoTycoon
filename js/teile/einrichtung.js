@@ -1,6 +1,7 @@
-// Möbel und Gebäude: Tische, Theke, Kabinen, Autos und der Eingang von aussen. Theke und Tische nach Batverse (js/gotham/casino-v2.js). Boden und Wände der Zimmer baut raum.js, was mit dem Ausbau dazukommt schmuck.js.
+// Möbel und Gebäude: Tische, Theke, Kabinen, Autos und die Türen am Eingang (das Haus darum herum baut fassade.js). Theke und Tische nach Batverse (js/gotham/casino-v2.js). Boden und Wände der Zimmer baut raum.js, was mit dem Ausbau dazukommt schmuck.js.
 import * as THREE from 'three';
 import { canvasTex, zusammenfassen } from './helfer.js';
+import { sammler, strahlBauen } from './bausatz.js';
 
 const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6, metalness: 0.1, ...o });
 const GOLD = 0xd4a640, HOLZ = 0x5a2c18;
@@ -18,7 +19,7 @@ function zylinder(par, ro, ru, h, farbe, x, y, z, seg = 16) {
   return o;
 }
 
-const asphalt = (c, w, h) => {
+export const asphalt = (c, w, h) => {
   c.fillStyle = '#3b3e42'; c.fillRect(0, 0, w, h);
   for (let k = 0; k < 900; k++) { const g = 45 + Math.random() * 40; c.fillStyle = `rgb(${g},${g + 2},${g + 5})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
 };
@@ -151,51 +152,48 @@ export function torMass(n) {
 }
 const GLAS = new THREE.MeshStandardMaterial({ color: 0xbfe6f2, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide });
 const scheibe = (par, geo, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, GLAS); o.position.set(x, y, z); o.rotation.y = ry; par.add(o); return o; };
-// Goldener Rahmen mit Glas, Mitte unten bei 0
-function glasfeldBauen(b, h, griff = false) {
-  const rahmen = new THREE.Group();
-  for (const s of [-1, 1]) kiste(rahmen, 0.05, h, 0.05, GOLD, s * (b / 2 - 0.025), h / 2, 0);
-  for (const y of [0.05, h - 0.03]) kiste(rahmen, b, 0.06, 0.05, GOLD, 0, y, 0);
-  if (griff) kiste(rahmen, 0.04, 0.6, 0.1, GOLD, b / 2 - 0.13, 1.2, 0);
-  const g = zusammenfassen(rahmen);
+// Rahmen der Türen je Grösse des Eingangs: stumpfes Blech, Messing, Gold, Chrom, Gold und Silber. dach: Farbe der Drehtür oben
+const RAHMEN = [{ farbe: 0x8a8f8a, metall: 0.4, rau: 0.6 }, { farbe: 0xb8924e, metall: 0.5, rau: 0.45 }, { farbe: 0xf0b945, metall: 0.6, rau: 0.3 }, { farbe: 0xdfe3ee, metall: 0.9, rau: 0.16 }, { farbe: 0xf0b945, metall: 0.65, rau: 0.24, dach: 0x8a1226 }, { farbe: 0xe6f1ff, metall: 0.35, rau: 0.2, dach: 0x8fc8ff, boden: 0x1d3a78 }];
+const balken = (S, stoff, w, h, d, x, y, z) => S.put(stoff, new THREE.BoxGeometry(w, h, d), x, y, z);
+// Rahmen mit Glas, Mitte unten bei 0
+function glasfeldBauen(b, h, metall, griff = false) {
+  const S = sammler(), g = new THREE.Group();
+  for (const s of [-1, 1]) balken(S, metall, 0.05, h, 0.05, s * (b / 2 - 0.025), h / 2, 0);
+  for (const y of [0.05, h - 0.03]) balken(S, metall, b, 0.06, 0.05, 0, y, 0);
+  if (griff) balken(S, metall, 0.04, 0.6, 0.1, b / 2 - 0.13, 1.2, 0);
+  S.fertig(g);
   scheibe(g, new THREE.BoxGeometry(b - 0.08, h - 0.08, 0.02), 0, h / 2, 0);
   return g;
 }
 // Offen ist die Trommel vorne und hinten um diesen Winkel links und rechts der Mitte. Winkel zählen von aussen (+z) über rechts nach innen.
 const SPALT = 0.74;
-function trommelBauen(R, h) {
-  const g = new THREE.Group(), fest = new THREE.Group();
-  zylinder(fest, R + 0.05, R + 0.05, 0.04, 0x4a3326, 0, 0.0, 0, 40);
-  zylinder(fest, R + 0.16, R + 0.16, 0.16, GOLD, 0, h + 0.1, 0, 48);
-  zylinder(fest, R + 0.08, R + 0.12, 0.1, 0x8a1a2a, 0, h + 0.22, 0, 48);
-  for (const a of [SPALT, Math.PI - SPALT, Math.PI + SPALT, -SPALT]) zylinder(fest, 0.045, 0.045, h, GOLD, Math.sin(a) * R, h / 2, Math.cos(a) * R, 10);
-  g.add(zusammenfassen(fest));
+function trommelBauen(R, h, metall) {
+  const g = new THREE.Group(), S = sammler(), K = sammler(), rund = (T, stoff, oben, unten, hoch, x, y, z, seg) => T.put(stoff, new THREE.CylinderGeometry(oben, unten, hoch, seg), x, y, z);
+  rund(S, { farbe: metall.boden ?? 0x4a3326, metall: 0.1, rau: 0.5 }, R + 0.05, R + 0.05, 0.04, 0, 0.0, 0, 40);
+  rund(S, metall, R + 0.16, R + 0.16, 0.16, 0, h + 0.1, 0, 48);
+  rund(S, { farbe: metall.dach, metall: 0.2, rau: 0.35 }, R + 0.08, R + 0.12, 0.1, 0, h + 0.22, 0, 48);
+  for (const a of [SPALT, Math.PI - SPALT, Math.PI + SPALT, -SPALT]) rund(S, metall, 0.045, 0.045, h, Math.sin(a) * R, h / 2, Math.cos(a) * R, 10);
+  S.fertig(g);
   for (const ab of [SPALT, Math.PI + SPALT]) scheibe(g, new THREE.CylinderGeometry(R, R, h, 24, 1, true, ab, Math.PI - 2 * SPALT), 0, h / 2, 0);
   const kreuz = new THREE.Group();
-  zylinder(kreuz, 0.07, 0.07, h, GOLD, 0, h / 2, 0, 14);
-  for (let k = 0; k < 4; k++) { const f = glasfeldBauen(R - 0.14, h - 0.12); f.position.set(Math.sin(k * Math.PI / 2) * (R + 0.06) / 2, 0.04, Math.cos(k * Math.PI / 2) * (R + 0.06) / 2); f.rotation.y = (k - 1) * Math.PI / 2; kreuz.add(f); }
+  rund(K, metall, 0.07, 0.07, h, 0, h / 2, 0, 14);
+  K.fertig(kreuz);
+  for (let k = 0; k < 4; k++) { const f = glasfeldBauen(R - 0.14, h - 0.12, metall); f.position.set(Math.sin(k * Math.PI / 2) * (R + 0.06) / 2, 0.04, Math.cos(k * Math.PI / 2) * (R + 0.06) / 2); f.rotation.y = (k - 1) * Math.PI / 2; kreuz.add(f); }
   return { fest: g, kreuz };
 }
 const torVorlagen = {};
 export function portalBauen(n) {
   const mass = torMass(n), { breite, hoch, felder } = mass, h = hoch - 0.08;
   torVorlagen[n] ??= (() => {
-    const g = new THREE.Group(), gold = new THREE.Group(), dreht = mass.tueren[0].art === 'dreh', tief = dreht ? 0.7 : 1.5 + n * 0.08, teile = {};
-    for (const s of [-1, 1]) kiste(gold, 0.16, hoch + 0.18, 0.24, GOLD, s * (breite / 2 + 0.08), (hoch + 0.18) / 2, 0);
-    kiste(gold, breite + 0.5, 0.2, 0.26, GOLD, 0, hoch + 0.1, 0);
-    kiste(gold, breite, 0.03, 0.24, GOLD, 0, 0.0, -0.04); // Schwelle
-    kiste(gold, breite + 0.76, 0.14, tief, 0x8a1a2a, 0, hoch + 0.36, tief / 2 - 0.03);
-    kiste(gold, breite + 0.82, 0.06, tief + 0.06, GOLD, 0, hoch + 0.27, tief / 2 - 0.03);
-    if (n > 1) for (const s of [-1, 1]) leuchtet(gold, new THREE.SphereGeometry(0.15, 14, 10), 0xffefc0, s * (breite / 2 + 0.48), hoch * 0.74, 0.18);
-    if (n > 2 && !dreht) for (const s of [-1, 1]) { // Säulen tragen das breitere Vordach
-      zylinder(gold, 0.11, 0.13, hoch + 0.24, 0xf3e8cf, s * (breite / 2 + 0.24), (hoch + 0.24) / 2, tief - 0.3, 18);
-      for (const y of [0.08, hoch + 0.16]) zylinder(gold, 0.18, 0.18, 0.16, GOLD, s * (breite / 2 + 0.24), y, tief - 0.3, 18);
-    }
-    g.add(zusammenfassen(gold));
+    const g = new THREE.Group(), S = sammler(), metall = RAHMEN[n - 1], teile = {};
+    for (const s of [-1, 1]) balken(S, metall, 0.16, hoch + 0.18, 0.24, s * (breite / 2 + 0.08), (hoch + 0.18) / 2, 0);
+    balken(S, metall, breite + 0.5, 0.2, 0.26, 0, hoch + 0.1, 0);
+    balken(S, metall, breite, 0.03, 0.24, 0, 0.0, -0.04); // Schwelle
+    S.fertig(g);
     for (const f of felder) {
-      if (f.art === 'fest') { const w = glasfeldBauen(f.breite, h); w.position.x = f.x; g.add(w); }
-      if (f.art === 'tuer') teile[f.breite] ??= glasfeldBauen(f.breite / 2, h, true);
-      if (f.art === 'dreh') { const t = trommelBauen(f.breite / 2 - 0.04, h); teile.kreuz ??= t.kreuz; t.fest.position.x = f.x; g.add(t.fest); }
+      if (f.art === 'fest') { const w = glasfeldBauen(f.breite, h, metall); w.position.x = f.x; g.add(w); }
+      if (f.art === 'tuer') teile[f.breite] ??= glasfeldBauen(f.breite / 2, h, metall, true);
+      if (f.art === 'dreh') { const t = trommelBauen(f.breite / 2 - 0.04, h, metall); teile.kreuz ??= t.kreuz; t.fest.position.x = f.x; g.add(t.fest); }
     }
     return { fest: g, teile };
   })();
@@ -214,7 +212,6 @@ export function portalBauen(n) {
 // ---- VIP-Eingang rechts vom Portal, fünf Ausbauten: Tür, Türsteher und Laternen, Säulen, Limousine, Scheinwerfer ----
 const SCHWARZ = 0x17131d, VIOLETT = 0x4d2272;
 export const vipMass = (rang) => ({ rang, breite: [1.5, 1.7, 1.9, 1.9, 2.1][rang - 1], hoch: [2.6, 2.7, 2.85, 2.85, 3][rang - 1] });
-const STRAHL = new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
 const vipVorlagen = {};
 export function vipEingangBauen(rang) {
   const { breite, hoch } = vipMass(rang), tief = 1.25 + rang * 0.1, r = breite / 2 + 0.5, w = breite / 2 - 0.01;
@@ -247,7 +244,7 @@ export function vipEingangBauen(rang) {
     }
     if (rang > 4) for (const s of [-1, 1]) zylinder(g, 0.2, 0.24, 0.3, SCHWARZ, s * (breite / 2 + 1.35), 0.15, 0.9, 16);
     const fest = zusammenfassen(g);
-    if (rang > 4) for (const s of [-1, 1]) { const strahl = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 0.12, 9, 24, 1, true).translate(0, 4.5, 0), STRAHL); strahl.position.set(s * (breite / 2 + 1.35), 0.3, 0.9); strahl.rotation.z = -s * 0.28; fest.add(strahl); }
+    if (rang > 4) for (const s of [-1, 1]) { const strahl = strahlBauen(0xffdf9a, 10, 3); strahl.position.set(s * (breite / 2 + 1.35), 0.3, 0.9); strahl.rotation.z = -s * 0.28; fest.add(strahl); }
     // Ein Türflügel aus dunklem Holz, die Angel bei 0, geht nach innen auf
     kiste(tuer, w, hoch - 0.03, 0.07, 0x2c1622, w / 2, hoch / 2, 0);
     for (const y of [hoch * 0.27, hoch * 0.72]) { kiste(tuer, w - 0.2, hoch * 0.36, 0.085, GOLD, w / 2, y, 0); kiste(tuer, w - 0.26, hoch * 0.36 - 0.06, 0.095, VIOLETT, w / 2, y, 0); }
@@ -259,7 +256,7 @@ export function vipEingangBauen(rang) {
   return { g, tuer: { art: 'vip', breite, fluegel, offen: 0, oeffnen: 0 } };
 }
 const lounges = {};
-function vipLoungeBauen(rang) { // hinter der VIP-Tür: Violett und Gold mit Sofa
+export function vipLoungeBauen(rang) { // hinter der VIP-Tür: Violett und Gold mit Sofa
   lounges[rang] ??= (() => {
     const { breite, hoch } = vipMass(rang), B = breite + 1.5, T = 4.4, H = hoch + 0.5, g = new THREE.Group();
     const teil = (w, h, d, farbe, x, y, z) => leuchtet(g, new THREE.BoxGeometry(w, h, d), farbe, x, y, z);
@@ -296,25 +293,29 @@ export function limousineBauen(dia = false) { // Front nach -z wie bei autoBauen
   })();
   return limousinen[dia].clone();
 }
-// Halle hinter dem Portal, zu sehen durch Glas und offene Türen. Sie leuchtet selbst, denn draussen ist Nacht.
+// Halle hinter dem Portal, zu sehen durch Glas und offene Türen. Sie leuchtet selbst, denn draussen ist Nacht. Farben je Grösse: zwei Platten, Teppich, Zierleiste, Wand, Sockel, Seitenwand, Tresen, Lampe
+const HALLEN = [
+  [0x6e6a5e, 0x7c7768, 0x5c4a3a, 0x8a7650, 0x8d8468, 0x575242, 0x757058, 0x54402c, 0xffe0a0], [0x8a5232, 0xa56a42, 0xa01a2c, 0xe8b24a, 0xb87a48, 0x6a3420, 0x94603a, 0x5a2c18, 0xfff3cc], [0x7a2230, 0xa8404a, 0xc21d2b, 0xffd070, 0xb04a3c, 0x5c141e, 0x8c3430, 0x4a0f1a, 0xfff0c0],
+  [0x181824, 0x26263a, 0x7a1f8a, 0x22e0ff, 0x3a2266, 0x16122a, 0x2a1850, 0x12121e, 0xff7ac8], [0xe0cfae, 0xc4a878, 0x9c1226, 0xf5c44e, 0xdcbc80, 0x946030, 0xc4a068, 0x6a3a1c, 0xfff3cc], [0xe2edfa, 0xbdd4f0, 0x2a62c8, 0xd8f4ff, 0xa4ccf4, 0x5a8cd4, 0x84b0e6, 0xd8ecff, 0xffffff],
+];
 const hallen = {};
-function eingangshalleBauen(n) {
+export function eingangshalleBauen(n) {
   hallen[n] ??= (() => {
-    const { breite, hoch, vorn } = torMass(n), B = breite + 3, T = vorn > 3 ? 6.4 : 4.8, H = hoch + 0.6, g = new THREE.Group();
+    const { breite, hoch, vorn } = torMass(n), [platte1, platte2, teppich, zier, wand, sockel, seite, tresen, lampe] = HALLEN[n - 1], B = breite + 3, T = vorn > 3 ? 6.4 : 4.8, H = hoch + 0.6, g = new THREE.Group();
     const teil = (w, h, d, farbe, x, y, z) => leuchtet(g, new THREE.BoxGeometry(w, h, d), farbe, x, y, z);
-    for (let x = 0; x < Math.ceil(B); x++) for (let z = 0; z < Math.ceil(T); z++) teil(1, 0.04, 1, (x + z) % 2 ? 0x8a5232 : 0xa56a42, -B / 2 + 0.5 + x, -0.03, -0.5 - z);
-    teil(breite - 0.3, 0.02, T - 1.3, 0xa01a2c, 0, 0.0, -(T - 1.3) / 2);
-    for (const s of [-1, 1]) teil(0.09, 0.024, T - 1.3, 0xe8b24a, s * (breite / 2 - 0.2), 0.0, -(T - 1.3) / 2);
-    teil(B, H, 0.05, 0xb87a48, 0, H / 2, -T);
-    teil(B, 1.0, 0.08, 0x6a3420, 0, 0.5, -T + 0.05);
-    teil(B, 0.07, 0.12, 0xe8b24a, 0, 1.03, -T + 0.06);
-    for (const s of [-1, 1]) { teil(0.05, H, T, 0x94603a, s * B / 2, H / 2, -T / 2); teil(0.08, 1.0, T, 0x5a2c18, s * (B / 2 - 0.04), 0.5, -T / 2); }
+    for (let x = 0; x < Math.ceil(B); x++) for (let z = 0; z < Math.ceil(T); z++) teil(1, 0.04, 1, (x + z) % 2 ? platte1 : platte2, -B / 2 + 0.5 + x, -0.03, -0.5 - z);
+    teil(breite - 0.3, 0.02, T - 1.3, teppich, 0, 0.0, -(T - 1.3) / 2);
+    for (const s of [-1, 1]) teil(0.09, 0.024, T - 1.3, zier, s * (breite / 2 - 0.2), 0.0, -(T - 1.3) / 2);
+    teil(B, H, 0.05, wand, 0, H / 2, -T);
+    teil(B, 1.0, 0.08, sockel, 0, 0.5, -T + 0.05);
+    teil(B, 0.07, 0.12, zier, 0, 1.03, -T + 0.06);
+    for (const s of [-1, 1]) { teil(0.05, H, T, seite, s * B / 2, H / 2, -T / 2); teil(0.08, 1.0, T, sockel, s * (B / 2 - 0.04), 0.5, -T / 2); }
     const empfang = Math.min(3.4, breite * 0.55 + 0.6); // Tresen mit zwei Lampen
-    teil(empfang, 1.0, 0.6, 0x5a2c18, 0, 0.5, -T + 0.72);
-    teil(empfang + 0.16, 0.07, 0.76, 0xe8b24a, 0, 1.03, -T + 0.72);
+    teil(empfang, 1.0, 0.6, tresen, 0, 0.5, -T + 0.72);
+    teil(empfang + 0.16, 0.07, 0.76, zier, 0, 1.03, -T + 0.72);
     for (const s of [-1, 1]) {
-      teil(0.04, 0.34, 0.04, 0xe8b24a, s * (empfang / 2 - 0.25), 1.22, -T + 0.72);
-      leuchtet(g, new THREE.SphereGeometry(0.13, 14, 10), 0xfff3cc, s * (empfang / 2 - 0.25), 1.46, -T + 0.72);
+      teil(0.04, 0.34, 0.04, zier, s * (empfang / 2 - 0.25), 1.22, -T + 0.72);
+      leuchtet(g, new THREE.SphereGeometry(0.13, 14, 10), lampe, s * (empfang / 2 - 0.25), 1.46, -T + 0.72);
       leuchtet(g, new THREE.CylinderGeometry(0.24, 0.18, 0.42, 16), 0x9a5232, s * (B / 2 - 0.55), 0.21, -T + 0.6);
       leuchtet(g, new THREE.SphereGeometry(0.42, 14, 10), 0x2f7a3f, s * (B / 2 - 0.55), 0.78, -T + 0.6);
     }
@@ -361,62 +362,6 @@ export function buchsbaumBauen() {
   return zusammenfassen(g);
 }
 
-// Das Casino von aussen bei Nacht: Fassade hinten, davor Gehweg und Strasse.
-const mauer = (c, w, h) => {
-  c.fillStyle = '#4a2a24'; c.fillRect(0, 0, w, h);
-  for (let r = 0; r < 16; r++) for (let k = -1; k < 8; k++) {
-    const x = k * 32 + (r % 2) * 16, ton = 52 + ((r * 7 + ((k + 8) % 8) * 13) % 5) * 5; // 8 Ziegel je Bild, der geteilte am Rand hat links und rechts dieselbe Farbe
-    c.fillStyle = `rgb(${ton + 58},${ton + 8},${ton})`; c.fillRect(x + 1, r * 16 + 1, 30, 14);
-  }
-};
-const platten = (c, w, h) => {
-  c.fillStyle = '#6f7378'; c.fillRect(0, 0, w, h);
-  for (let x = 0; x < 4; x++) for (let y = 0; y < 4; y++) { const g = 128 + ((x * 5 + y * 3) % 4) * 7; c.fillStyle = `rgb(${g},${g + 2},${g + 6})`; c.fillRect((x * w) / 4 + 2, (y * h) / 4 + 2, w / 4 - 4, h / 4 - 4); }
-};
-export const GEHWEG = 7.4; // Tiefe des Gehwegs vor der Fassade
-export function aussenBauen({ breite: W, tiefe: D, tor, vip }) {
-  const g = new THREE.Group(), B = W + 10, H = 7, hinten = -D / 2, kante = hinten + GEHWEG;
-  const flaeche = (b, h, tex, rx, ry) => new THREE.Mesh(new THREE.PlaneGeometry(b, h), M(0xffffff, { map: canvasTex(256, 256, tex, rx, ry), roughness: 0.9 }));
-  // Mauer mit Öffnungen fürs Portal und den VIP-Eingang, dahinter liegen Halle und Lounge
-  const luecken = [{ x: 0, ...tor }, ...(vip ? [vip] : [])];
-  const umriss = [[-B / 2, 0], ...luecken.flatMap(({ x, breite: b, hoch: h }) => [[x - b / 2, 0], [x - b / 2, h], [x + b / 2, h], [x + b / 2, 0]]), [B / 2, 0], [B / 2, H], [-B / 2, H]].map(([x, y]) => new THREE.Vector2(x, y));
-  const wand = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(umriss)), M(0xffffff, { map: canvasTex(256, 256, mauer, 1 / 4, 1 / 4), roughness: 0.9 }));
-  wand.position.z = hinten;
-  const halle = eingangshalleBauen(tor.n);
-  halle.position.z = hinten - 0.04; // knapp dahinter, sonst scheinen ihre Seitenwände durch die Mauer
-  g.add(halle);
-  if (vip) { const lounge = vipLoungeBauen(vip.rang); lounge.position.set(vip.x, 0, hinten - 0.04); g.add(lounge); }
-  const L = B + 44; // Strasse und Gehweg gehen neben dem Haus weiter, damit Autos ins Bild fahren können
-  const weg = flaeche(L, GEHWEG, platten, L / 5, GEHWEG / 5);
-  weg.rotation.x = -Math.PI / 2;
-  weg.position.set(0, 0, hinten + GEHWEG / 2);
-  const strasse = flaeche(L, D - GEHWEG + 1.5, asphalt, L / 5, 1);
-  strasse.rotation.x = -Math.PI / 2;
-  strasse.position.set(0, -0.14, kante + (D - GEHWEG + 1.5) / 2);
-  g.add(wand, weg, strasse);
-  const fest = new THREE.Group();
-  kiste(fest, L, 0.16, 0.2, 0xb9bcc0, 0, -0.07, kante + 0.1);
-  let ab = -B / 2;
-  for (const { x, breite: b } of [...luecken, { x: B / 2 + 0.16, breite: 0 }]) { const bis = x - b / 2 - 0.16; kiste(fest, bis - ab, 0.5, 0.12, 0x2a2f36, (ab + bis) / 2, 0.25, hinten + 0.06); ab = x + b / 2 + 0.16; } // Sockel zwischen den Öffnungen
-  kiste(fest, B, 0.22, 0.4, GOLD, 0, H, hinten + 0.1);
-  kiste(fest, B, 0.12, 0.24, 0xd8c8a0, 0, 5.05, hinten + 0.1);
-  for (let x = -B / 2 + 1.5; x < B / 2; x += 2.3) { // beleuchtete Fenster im Obergeschoss
-    kiste(fest, 1.3, 1.35, 0.1, 0xd8c8a0, x, 5.95, hinten + 0.05);
-    const licht = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.15, 0.12), new THREE.MeshBasicMaterial({ color: Math.round(x * 3) % 4 ? 0xffd98a : 0x39424c }));
-    licht.position.set(x, 5.95, hinten + 0.06);
-    fest.add(licht);
-    kiste(fest, 0.06, 1.15, 0.14, 0xd8c8a0, x, 5.95, hinten + 0.07);
-  }
-  for (let x = -L / 2 + 1; x < L / 2; x += 2.4) kiste(fest, 1.2, 0.01, 0.12, 0xf1f1ec, x, -0.12, kante + 2.3);
-  for (const x of [-W / 2 - 1.5, W / 2 + 0.6]) { // Strassenlaternen
-    zylinder(fest, 0.06, 0.09, 3.8, 0x1c2228, x, 1.9, kante - 0.35, 10);
-    const lampe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffefc0 }));
-    lampe.position.set(x, 3.95, kante - 0.35);
-    fest.add(lampe);
-  }
-  g.add(zusammenfassen(fest));
-  return g;
-}
 function parkreihe() {
   const g = new THREE.Group(), sitze = [-2.4, 0, 2.4].map((x) => [x, 0]);
   for (const x of [-3.6, -1.2, 1.2, 3.6]) kiste(g, 0.09, 0.012, 3.6, 0xf1f1ec, x, 0.012, 0.1);

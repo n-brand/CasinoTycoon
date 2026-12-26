@@ -1,5 +1,5 @@
 // Welches Aussehen gehört zu welchem Ausbau? Reine Rechnung aus Stufen und Grösse, im Spielstand steht nichts davon.
-import { ZIMMER, GENERATIONEN, TRABANTEN, STILE, STILFOLGE, SCHMUCK } from './balance.js';
+import { ZIMMER, GENERATIONEN, TRABANTEN, STILE, STILFOLGE, SCHMUCK, FASSADEN } from './balance.js';
 
 // Geräte: 0 bis 5, null = dieses Zimmer hat keine Generationen
 export function generation(id, stufen) {
@@ -25,8 +25,9 @@ const liste = (id, verbesserung) => SCHMUCK[ANDERE[id]?.[verbesserung] ?? verbes
 // Alles, was mit diesem Ausbau im Zimmer steht
 export const schmuck = (id, stufen) => ['werbung', 'getraenke', 'personal'].flatMap((v) => liste(id, v).filter(([ab]) => stufen[v] >= ab).map(([, was]) => was));
 
-// Was als Nächstes dazukommt: { ab: Stufe, name }, null = nichts mehr oder diese Verbesserung ändert das Aussehen nicht. Beim Vergrössern zählt die Grösse ab 0.
+// Was als Nächstes dazukommt: { ab: Stufe, name }, null = nichts mehr oder diese Verbesserung ändert das Aussehen nicht. Beim Vergrössern zählt die Grösse ab 0, beim Eingang (einheit) ab 1.
 export function naechstesNeues(id, verbesserung, stufe) {
+  if (verbesserung === 'einheit') return id === 'eingang' && FASSADEN[stufe] ? { ab: stufe + 1, name: FASSADEN[stufe] } : null;
   if (verbesserung === 'vergroessern') { const n = stil(id, stufe + 1); return n === null ? null : { ab: stufe + 1, name: STILE[n] }; }
   const g = GENERATIONEN[id];
   if (g?.durch !== verbesserung) { const neu = liste(id, verbesserung).find(([ab]) => ab > stufe); return neu ? { ab: neu[0], name: neu[2] } : null; }
