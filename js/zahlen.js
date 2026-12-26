@@ -1,6 +1,7 @@
 // Zahlen und Geld lesbar machen, auch sehr grosse.
 const NAMEN = ['Mio.', 'Mrd.', 'Bio.', 'Brd.', 'Trio.', 'Trd.', 'Quadrio.', 'Quadrd.', 'Quinti.', 'Quintd.', 'Sexti.', 'Sextd.', 'Septi.', 'Septd.', 'Okti.', 'Oktd.', 'Noni.', 'Nond.', 'Dezi.', 'Dezd.'];
-const roh = (n, stellen) => n.toLocaleString('de-CH', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+const FORMAT = {}; // je Zahl der Stellen einmal, toLocaleString baut es sonst jedes Mal neu und ist 20-mal so langsam
+const roh = (n, stellen) => (FORMAT[stellen] ??= new Intl.NumberFormat('de-CH', { minimumFractionDigits: stellen, maximumFractionDigits: stellen })).format(n);
 
 export function zahl(n, stellen = 0) {
   const b = Math.abs(n);
