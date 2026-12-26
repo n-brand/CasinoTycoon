@@ -96,12 +96,10 @@ export const ZUFRIEDENHEIT = { einheit: 0.1, getraenke: { plus: 0.04, mehr: 0.00
 export const VIP = { einheit: 0.03, getraenke: { plus: 0.01, mehr: 0.0005 }, personal: { plus: 0.005, mehr: 0.0003 }, einsatzMal: 5, rangAlle: 3, raenge: 5, jeRang: 1, sekundenBisBesuch: 60 };
 // Diamant-VIP: kommt alle so viele gespielte Sekunden, gezählt ab der letzten Abfahrt. Er setzt mal so viel wie ein normaler VIP, mehr also nur über die VIP-Betreuung.
 // anfahrt: Sekunden vom Ruf, bis die Limousine vorfährt. hinein: Sekunden danach, bis er spielt. hinaus: So lange dauert es am Ende, bis er abgeholt ist.
-// artikel: So viele Sekunden nach der Abfahrt schreibt die Zeitung über ihn, erst dann weiss man, wann der nächste kommt.
-// note: höchstens so viele Punkte gibt es für wenig Hausvorteil, Sauberkeit (Eingang und sein Zimmer) und Kundenzufriedenheit (volle Punkte ab 100 %), zusammen 100.
-// bonus: Über ab Prozent kommen eine Weile mehr Gäste, und für je zehn Punkte darüber kommt der nächste frueher Sekunden früher.
+// artikel: So viele Sekunden nach der Abfahrt schreibt die Zeitung über ihn. bonus: Danach kommen dauer Sekunden lang so viel mehr Gäste.
 export const DIA = {
   alle: 15 * 60, mal: 10, anfahrt: 5, hinein: 16, hinaus: 22, artikel: 60,
-  note: { vorteil: 60, sauber: 25, zufrieden: 15, streng: 1.6 }, bonus: { ab: 50, gaeste: 0.5, dauer: 300, frueher: 60 },
+  bonus: { gaeste: 0.5, dauer: 300 },
 };
 // Parkplatz: mehr Gäste in allen anderen Zimmern.
 export const PARKPLATZ = { einheit: 0.1 };

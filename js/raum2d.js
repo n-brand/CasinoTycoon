@@ -51,6 +51,7 @@ export function raum2dBauen(behaelter) {
     anhalten() {},
     platzMachen() {}, // macht hier das Stylesheet
     diaImBild: () => false, // hier läuft niemand hinaus
+    diaNah: () => false,
     zeichnen(s) {
       const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);
       if (raum !== s.aktuell || id !== ZIMMER[raum].id) {

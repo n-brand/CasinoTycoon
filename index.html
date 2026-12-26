@@ -25,7 +25,7 @@
   </header>
 
   <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div>
-    <button class="diauhr" id="diaUhr" type="button" disabled><span class="bild" id="diaBild"></span><small id="diaWer"></small><b id="diaWann"></b></button></div>
+    <button class="diauhr" id="diaUhr" type="button" disabled><span class="bild" id="diaBild"></span><small>Diamant-VIP</small><b>ist gerade da</b><span class="knopf" id="diaFolgen" hidden>Folgen</span></button></div>
 
   <div class="kopfknoepfe">
     <button id="meldungenKnopf" class="klein linie" type="button" aria-label="Meldungen" title="Meldungen" aria-expanded="false"><span class="zaehler" id="meldungenZahl" hidden></span></button>
@@ -36,7 +36,7 @@
   </div>
 
   <div class="links">
-    <!-- Eingeklappt sieht man nur Ziel, Fortschritt und Knopf, damit die Halle frei bleibt -->
+    <!-- Eingeklappt sieht man nur Ziel, Fortschritt und Knopf, damit die Halle frei bleibt. Auf dem Handy stellt anzeige.js es ins Fenster „Räume“ -->
     <section class="ziel" aria-label="Nächstes Ziel">
       <button id="zielKlappe" class="linie" type="button" aria-controls="zielMehr" aria-expanded="false"><b id="zielName"></b></button>
       <button id="zielKnopf" class="haupt" type="button"></button>
@@ -52,10 +52,10 @@
     </section>
     <!-- Nur solange das gezeigte Zimmer dreckig ist und niemand putzt -->
     <section class="schmutz" id="schmutz" aria-label="Dieses Zimmer ist dreckig" hidden><span class="bild" id="schmutzBild"></span><div><b id="schmutzStufe"></b><small id="schmutzFolge"></small></div><button id="schmutzKnopf" class="haupt" type="button"></button></section>
-    <!-- Wem man folgt, erscheint nach einem Klick auf eine Person in der Halle -->
+    <!-- Solange man dem Diamant-VIP folgt. Auf dem Handy klein neben der Uhr -->
     <section class="folgen" id="folgen" aria-label="Du folgst dem Diamant-VIP" hidden>
       <span class="bild" id="folgenBild"></span>
-      <div><b>Diamant-VIP</b><span id="folgenWo"></span></div>
+      <div><b class="amPc">Diamant-VIP</b><b class="amHandy">Du folgst ihm</b><span id="folgenWo"><span></span><span class="wo"></span></span></div>
       <button id="folgenZu" class="klein linie" type="button" aria-label="Nicht mehr folgen" title="Nicht mehr folgen"></button>
       <small id="folgenInfo"></small>
       <button id="folgenHin" class="klein" type="button">Hingehen</button>
@@ -68,7 +68,7 @@
 
   <div class="fusszeile">
     <nav class="untenLinks" aria-label="Räume und Büro">
-      <button id="raeumeKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="raeumeBild"></span><span><b>Räume</b><span id="raeumeName"></span></span></button>
+      <button id="raeumeKnopf" class="kachel" type="button" aria-expanded="false"><span class="zaehler" id="zielReif" role="img" aria-label="Das Geld reicht für dein nächstes Ziel" hidden>!</span><span class="bild" id="raeumeBild"></span><span><b>Räume</b><span id="raeumeName"></span></span></button>
       <button id="bueroKnopf" class="kachel" type="button" aria-expanded="false"><span class="bild" id="bueroBild"></span><span><b>Büro</b><span>Alles verwalten</span></span></button>
     </nav>
     <!-- Immer da: die Werte des gezeigten Zimmers -->

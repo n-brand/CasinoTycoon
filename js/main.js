@@ -53,7 +53,7 @@ async function neuesSpiel() {
   einfuehrung = true;
   await anzeige.fragen({
     titel: 'Dein Casino',
-    text: 'Du hast ein pleitegegangenes Casino geerbt, samt einem Berg Schulden. Gäste kommen von allein. Baue aus und zahle die Schulden ab, dein nächstes Ziel steht oben links. Alles ist Spielgeld.',
+    text: `Du hast ein pleitegegangenes Casino geerbt, samt einem Berg Schulden. Gäste kommen von allein. Baue aus und zahle die Schulden ab, dein nächstes Ziel steht ${anzeige.zielOrt()}. Alles ist Spielgeld.`,
     ja: 'Weiter',
   });
   const spiele = await spieleWaehlen({ titel: 'Womit fängst du an?', text: 'Wähle zwei Spiele. Der erste Raum ist sofort offen, der zweite kommt als Nächstes dazu. Die anderen Spiele kannst du dir später holen.', anzahl: 2, ja: 'Aufschliessen' });
@@ -204,7 +204,7 @@ function diaMelden() {
 }
 function diaEreignis(e) {
   if (e.was === 'unterwegs') diaMelden();
-  if (e.was === 'artikel') { ton('schulden'); anzeige.zeitungZeigen({ note: e.note, ...artikel({ ...stand.dia, nummer: stand.statistik.dias }) }); sichern(); }
+  if (e.was === 'artikel') { ton('schulden'); anzeige.zeitungZeigen(artikel(stand.statistik.dias)); sichern(); }
   if (e.was === 'spielt') anzeige.melden(`Der Diamant-VIP spielt jetzt: ${ZIMMER[e.zimmer].name}.`, folgenKnopf());
   if (e.was === 'geht') { ton('kauf'); anzeige.melden(`Der Diamant-VIP geht. Er hat dir ${anzeige.geld(e.betrag)} gebracht.`, stand.dia.folgt ? undefined : zeigen(sp.nummer('eingang'), 'Zum Eingang')); sichern(); }
 }
@@ -226,10 +226,7 @@ let geprueft = -1;
 function erfolgeMelden() {
   if (Math.floor(stand.zeit) === geprueft) return;
   geprueft = Math.floor(stand.zeit);
-  for (const e of sp.erfolgePruefen(stand)) {
-    ton('schulden');
-    anzeige.melden(`Erfolg erreicht: ${e.name}`);
-  }
+  for (const e of sp.erfolgePruefen(stand)) anzeige.erfolgMelden(e.name);
 }
 
 function takt() {

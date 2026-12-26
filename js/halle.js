@@ -32,6 +32,7 @@ const UMRISS = [-0.55, -0.76, 0.55, 0.45]; // so viel Platz braucht ein Automat 
 // Neue Generation: Die Automaten tauschen nacheinander, in Sekunden. warten: nach dem Betreten des Zimmers, damit man die alten noch sieht.
 const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, warten: 0.5 };
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
+const HANDY = 1.2; // so viel weiter weg steht die Kamera auf einem Handy
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
 const OBEN = new THREE.Vector3(0, 1, 0);
 // Beim Selbstspielen: Von hier aus schaut die Kamera auf das Gerät, Tische sieht man eher vom Ende her, so füllen sie den schmalen Platz neben dem Fenster. Nirgends hängt dann eine Lampe davor (ein Test prüft es). fuellt: Anteil vom freien Platz
@@ -361,10 +362,11 @@ export function halleBauen(behaelter) {
 
   // So weit weg, dass Schild und Wände zwischen den Anzeigen Platz haben. Auf breiten Bildschirmen darf ein breites Zimmer mehr vom Bild füllen. In schmalen Fenstern neben „Ausbauen“ ragt es lieber etwas hinaus, als winzig zu werden.
   let masse = [13, 11.5, 0, 0]; // Breite, Tiefe, von aussen gesehen (Grösse des Eingangs, sonst 0), Mitte des Bildes
+  const hochkant = () => behaelter.clientWidth < behaelter.clientHeight * 0.75; // Handy: Dort geht die Kamera weiter weg, sonst ragt der Raum links und rechts hinaus
   function abstandSetzen() {
     const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? Math.max(8, 13 * aspekt / 1.5) : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
-    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : verdeckt.y ? 1.5 : 1.32) * (rennbahn ? 0.92 : 1); // beim Rennen will man nah dran sein
-    ANSICHT.ort.set(x, 7.6 * k, 12.2 * k);
+    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : verdeckt.y ? 1.5 : 1.32) * (rennbahn ? 0.92 : 1), weg = k * (hochkant() && !auftritt ? HANDY : 1); // beim Rennen will man nah dran sein, und wenn der Diamant-VIP kommt oder geht, ist auf dem Handy nichts im Weg
+    ANSICHT.ort.set(x, 7.6 * weg, 12.2 * weg);
     ANSICHT.ziel.set(x, hoch ?? 0.7, -0.4);
   }
 
@@ -781,7 +783,9 @@ export function halleBauen(behaelter) {
     wagen.visible = false;
     bau.add(wagen);
     auftritt = { ab, t, soll: t, wagen, tuer, x: tuer.x + (plan.vip ? 0.4 : 1.2), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > (ab ? ABHOLEN.raus + 1 : ZEIT.losgehen), leute: [] };
+    naeher();
   }
+  function naeher() { if (hochkant() && !nah) { abstandSetzen(); fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2); } }
   function aussteigen(a) {
     for (const [nr, [n, dx, spaet]] of [[0, -1.25, 0], [1, 1.65, 0], ['dia', 0.2, 0.55], [2, -0.65, 1.05], [3, 1.05, 1.05]].entries()) {
       const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, dia, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: true, tuergang: 'bereit', tempo: GRUPPE, blick: Math.PI * (dia ? 0 : 1), sitz: { tuer: a.tuer } };
@@ -829,11 +833,11 @@ export function halleBauen(behaelter) {
     // Solange er vorfährt und aussteigt, schaut die Kamera genau dorthin.
     if (!a.ab && t > ZEIT.vor - 0.4 && t < ZEIT.losgehen + 0.9 && !ruhig.matches) fokus = { ort: new THREE.Vector3(a.x - 5, 4.7, a.rand + 4.7), ziel: new THREE.Vector3(a.x + Math.min(6, a.wagen.visible ? a.wagen.position.x - a.x : 6), 0.9, a.rand - 1.3) }; // schräg von vorne oben, damit der Wagen niemanden verdeckt
     else if (fokus) { fokus = null; fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2); }
-    if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; }
+    if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; naeher(); }
   }
 
-  // ---- Dem Diamant-VIP kann man folgen (folgen.js): mit einem Klick auf ihn. diaImBild: auch noch, während er hinausgeht. ----
-  const diaFigur = () => [...figuren.values()].find((f) => f.dia), diaImBild = () => !!diaFigur();
+  // ---- Dem Diamant-VIP kann man folgen (folgen.js): mit einem Klick auf ihn. diaImBild: auch noch, während er hinausgeht. diaNah: Die Kamera schaut gerade zu, wie er vorfährt und aussteigt. ----
+  const diaFigur = () => [...figuren.values()].find((f) => f.dia), diaImBild = () => !!diaFigur(), diaNah = () => !!fokus;
   function diaBei(e) { // liegt er unter dem Zeiger?
     const f = diaFigur();
     if (!f?.g.visible) return false;
@@ -859,7 +863,7 @@ export function halleBauen(behaelter) {
       schilder.set(id, e = { el });
     }
     Object.assign(e, { g, hoeher, da: true });
-    [titel, zeile, text].forEach((t, k) => { if (e.el.children[k].textContent !== t) e.el.children[k].textContent = t; });
+    [titel, zeile, text].forEach((t, k) => { if (e.el.children[k].textContent !== t) { e.el.children[k].textContent = t; e.breit = 0; } });
   }
   function schilderZeichnen(s) {
     for (const e of schilder.values()) e.da = false;
@@ -868,7 +872,7 @@ export function halleBauen(behaelter) {
       schildZeigen(`eintreiber${k}`, g, '', 'Geldeintreiber', `Rate ${nr}: ${geld(betrag)}`, `Er wartet auf Rate ${nr} von ${RATEN.length} deiner Schulden. Es gibt keine Frist, und er nimmt dir nichts weg. Zahlst du ${geld(betrag)}, geht er, und ${belohnung.split(', und ')[1]}.`, k % 2 ? 64 : 0);
     });
     const gast = s.zimmer[s.aktuell].gaeste.find((g) => g.dia), f = gast ? figuren.get(gast.id) : figuren.get('dia'), mal = vipFaktor(s) * DIA.mal;
-    if (f) schildZeigen('dia', f.g, 'dia', 'Diamant-VIP', `setzt ${mal}-mal so viel`, `Der reichste Gast von allen. Er setzt ${DIA.mal}-mal so viel wie ein normaler VIP, also ${mal}-mal so viel wie andere Gäste. Mehr wird es nur, wenn du die VIP-Betreuung am Eingang ausbaust. ${gast?.gebracht ? `Bisher hat er dir ${geld(gast.gebracht)} gebracht. ` : ''}Er kommt alle ${DIA.alle / 60} Minuten, nach einer guten Bewertung früher.${s.dia.folgt ? '' : ' Klick auf ihn, und du folgst ihm.'}`);
+    if (f) schildZeigen('dia', f.g, 'dia', 'Diamant-VIP', `setzt ${mal}-mal so viel`, `Der reichste Gast von allen. Er setzt ${DIA.mal}-mal so viel wie ein normaler VIP, also ${mal}-mal so viel wie andere Gäste. Mehr wird es nur, wenn du die VIP-Betreuung am Eingang ausbaust. ${gast?.gebracht ? `Bisher hat er dir ${geld(gast.gebracht)} gebracht. ` : ''}Er kommt alle ${DIA.alle / 60} Minuten, und danach kommen eine Weile mehr Gäste.${s.dia.folgt ? '' : ' Klick auf ihn, und du folgst ihm.'}`);
     for (const [id, e] of schilder) if (!e.da) { e.el.remove(); schilder.delete(id); }
   }
   function schilderStellen() {
@@ -876,9 +880,12 @@ export function halleBauen(behaelter) {
     const b = behaelter.clientWidth, hoch = behaelter.clientHeight;
     kamera.updateMatrixWorld();
     for (const { el, ort } of putzknoepfe) { const { x, y } = knopfort(ort); el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`; }
-    for (const { el, g, hoeher } of schilder.values()) {
-      if (el.hidden === g.visible) el.hidden = !g.visible;
-      const oben = punkt.set(g.position.x, g.userData.merkmale?.umhang ? 2.4 : 2.2, g.position.z).project(kamera), x = (oben.x + 1) / 2 * b, y = (1 - oben.y) / 2 * hoch, fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
+    for (const e of schilder.values()) {
+      const { el, g, hoeher } = e, oben = punkt.set(g.position.x, g.userData.merkmale?.umhang ? 2.4 : 2.2, g.position.z).project(kamera), da = g.visible && Math.abs(oben.x) < 1.2, y = (1 - oben.y) / 2 * hoch; // wer weit neben dem Bild steht, hat keines
+      if (el.hidden === da) el.hidden = !da;
+      if (!da) continue;
+      const halb = (e.breit ||= el.offsetWidth || 0) / 2 + 5, x = Math.min(b - halb, Math.max(halb, (oben.x + 1) / 2 * b)), // am Rand bleibt es ganz lesbar
+        fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
       el.style.transform = `translate(${x.toFixed(1)}px, ${(y - hoeher).toFixed(1)}px) translate(-50%, -100%)`;
       el.style.setProperty('--figur', `${Math.max(20, fuss - y + hoeher).toFixed(0)}px`);
       el.classList.toggle('unten', y < 260);
@@ -1384,6 +1391,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, nahansicht, rennwahl, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, diaNah, platzMachen, nahansicht, rennwahl, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
   return schnittstelle;
 }

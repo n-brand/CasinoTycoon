@@ -1,32 +1,20 @@
-// Was die Zeitung über das Casino schreibt, nachdem der Diamant-VIP da war. Nur Worte, die Bewertung selbst rechnet spiel.js (diaBewerten).
+// Was die Zeitung schreibt, nachdem der Diamant-VIP da war: acht Artikel der Reihe nach, beim neunten Besuch geht es wieder von vorne los.
+// Kein Artikel nennt ein bestimmtes Spiel, denn welche es im Haus gibt, wählt man selbst.
 import { DIA } from './balance.js';
-import { diaFrueher } from './spiel.js';
-import { geld, zahl } from './zahlen.js';
 
-const TITEL = [ // ab dieser Note, je Besuch abwechselnd
-  [90, ['Das beste Casino der Stadt', 'Ein Haus wie ein Diamant']],
-  [70, ['Hier glänzt nicht nur der Schmuck', 'Der reichste Gast der Stadt ist begeistert']],
-  [51, ['Besser als sein Ruf', 'Ein Abend, der sich gelohnt hat']],
-  [30, ['Da geht noch mehr', 'Der reichste Gast der Stadt zuckt mit den Schultern']],
-  [0, ['Nie wieder, sagt der reichste Gast der Stadt', 'Teurer Abend, billiger Eindruck']],
+export const ARTIKEL = [
+  ['Limousine blockiert halbe Strasse', 'Der reichste Gast der Stadt hat das Casino besucht. Drei Taxis mussten umkehren, weil seine Limousine länger ist als der ganze Gehweg. Er selbst hat davon nichts bemerkt.'],
+  ['Vier Leibwächter, ein Lächeln', 'Ohne Begleitung geht der reichste Gast der Stadt nirgends hin. Im Casino standen seine vier Leibwächter die ganze Zeit stramm. Einer soll kurz gelächelt haben, er streitet es ab.'],
+  ['Trinkgeld mit zu vielen Nullen', 'Das Personal zählte dreimal nach und holte dann einen Taschenrechner. Der reichste Gast der Stadt fand den Betrag ganz normal. „Das ist mein Kleingeld“, sagte er beim Hinausgehen.'],
+  ['Er kam, sah und setzte', 'Kaum war er durch die Tür, wurde es im ganzen Haus still. Dann setzte der reichste Gast der Stadt so viel, dass nebenan jemand das Getränk fallen liess. Er bestellte ihm ein neues.'],
+  ['Wer funkelt denn da?', 'Passanten hielten das Licht vor dem Casino für ein Feuerwerk. Es war aber nur der Schmuck des reichsten Gastes der Stadt. Zwei Leute kauften sich danach eine Sonnenbrille.'],
+  ['Autogramm auf der Serviette', 'Ein Fan bat den reichsten Gast der Stadt um ein Autogramm. Er unterschrieb auf einer Serviette, aus Gewohnheit mit einem Betrag dazu. Die Bank prüft noch, ob sie gilt.'],
+  ['Nächstes Mal kommt der Hund mit', 'Der reichste Gast der Stadt möchte seinen Hund mitbringen. Das Tier trägt ein Halsband mit mehr Steinen als mancher Juwelier. Das Casino hat schon einen Napf bestellt, vergoldet.'],
+  ['Der kürzeste Kommentar des Jahres', 'Wir wollten vom reichsten Gast der Stadt wissen, warum er gerade dieses Casino mag. Er überlegte lange. „Der Teppich“, sagte er dann und stieg in die Limousine.'],
 ];
-const passend = (stufen, wert) => stufen.find(([ab]) => wert >= ab)[1];
-const minuten = (n) => (n === 1 ? 'eine Minute' : `${n} Minuten`);
 
-// { titel, text: Sätze, folgen: was das fürs Haus heisst }
-export function artikel({ note, vorteil, dreck, zufrieden, gewonnen, verloren, nummer }) {
-  const v = `${zahl(vorteil * 100)} % Hausvorteil`, frueher = diaFrueher(note) / 60;
-  return {
-    titel: passend(TITEL, note)[nummer % 2],
-    text: [
-      vorteil <= 0.04 ? `Nur ${v}: So fair spielt man sonst nirgends.` : vorteil <= 0.09 ? `${v} sind in Ordnung, mehr nicht.` : vorteil <= 0.15 ? `Bei ${v} schaut man zweimal ins Portemonnaie.` : `${v}: Hier gewinnt vor allem das Haus.`,
-      ['Alles war blitzblank.', 'Am Boden klebte es ein wenig.', 'Über den Müll am Boden musste er steigen.'][dreck],
-      zufrieden >= 1 ? 'Sogar die Toiletten sind ein Erlebnis.' : zufrieden >= 0.4 ? 'Die Toiletten sind anständig.' : 'Um die Toiletten macht man besser einen Bogen.',
-      gewonnen > verloren ? `Er ging mit ${geld(gewonnen - verloren)} Gewinn nach Hause.` : `Er liess ${geld(verloren - gewonnen)} liegen${note > 50 ? ' und lächelte trotzdem' : ''}.`,
-    ],
-    folgen: [
-      ...(note > DIA.bonus.ab ? [`${DIA.bonus.dauer / 60} Minuten lang kommen ${DIA.bonus.gaeste * 100} % mehr Gäste.`] : []),
-      frueher ? `Der nächste Diamant-VIP kommt ${minuten(frueher)} früher.` : `Der nächste Diamant-VIP kommt wie üblich nach ${DIA.alle / 60} Minuten.`,
-    ],
-  };
+// nummer: sein wievielter Besuch das war. folgen: was der Artikel fürs Haus heisst
+export function artikel(nummer) {
+  const [titel, text] = ARTIKEL[(Math.max(1, nummer) - 1) % ARTIKEL.length];
+  return { titel, text, folgen: `Jetzt wollen es alle sehen: ${DIA.bonus.dauer / 60} Minuten lang kommen ${DIA.bonus.gaeste * 100} % mehr Gäste.` };
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as sp from '../js/spiel.js';
 import { DIA, ZIMMER } from '../js/balance.js';
 import { lesen, schreiben } from '../js/speicher.js';
-import { artikel } from '../js/zeitung.js';
+import { artikel, ARTIKEL } from '../js/zeitung.js';
 import { zufall } from '../tools/simulation.js';
 
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
@@ -21,88 +21,53 @@ const haus = ({ vorteil = 0.08, dreck = 0, zufrieden = 1 } = {}) => { // sauber 
   return s;
 };
 
-test('Zeitplan: der erste kommt nach 15 Minuten, danach alle 15 Minuten, und man sieht immer, wann', () => {
-  const s = haus({ vorteil: 0.25, dreck: 3, zufrieden: 0 }), rng = zufall(3);
-  assert.deepEqual(sp.diaNaechster(s), { wann: 15 * MIN });
-  laufen(s, 5 * MIN, rng);
-  nah(sp.diaNaechster(s).wann, 10 * MIN, 0.2, 'die Zeit läuft');
-  const erster = bis(s, 'unterwegs', rng);
-  nah(erster.zeit, 15 * MIN, 0.2, 'erster Besuch');
-  assert.deepEqual(sp.diaNaechster(s), { da: true });
-  const weg = bis(s, 'weg', rng), zweiter = bis(s, 'unterwegs', rng);
-  assert.ok(s.dia.note <= 50, `schlechte Bewertung: ${s.dia.note}`);
-  nah(zweiter.zeit - weg.zeit, 15 * MIN, 0.2, 'zweiter Besuch, ab dem Moment, in dem der erste weg ist');
-});
-
-test('Zeitung: eine Minute nach der Abfahrt, bis dahin ist der nächste Besuch unbekannt', () => {
-  const s = haus({ vorteil: 0.02 }), rng = zufall(4);
-  sp.diaRufen(s);
-  const weg = bis(s, 'weg', rng);
-  assert.deepEqual(sp.diaNaechster(s), { unbekannt: true });
-  laufen(s, 59, rng, (e) => assert.notEqual(e.was, 'artikel', 'zu früh'));
-  assert.deepEqual(sp.diaNaechster(s), { unbekannt: true });
-  const zeitung = bis(s, 'artikel', rng, 5);
-  nah(zeitung.zeit - weg.zeit, MIN, 0.2, 'eine Minute später');
-  assert.ok(sp.diaNaechster(s).wann > 0);
-});
-
-test('Bewertung: hängt am Hausvorteil, dazu Sauberkeit und Kundenzufriedenheit', () => {
-  const note = (o) => { const s = haus(o), rng = zufall(5); sp.diaRufen(s); bis(s, 'geht', rng); return s.dia.note; };
-  assert.equal(note({ vorteil: 0.02 }), 100, 'fair, sauber und zufrieden: volle Punktzahl');
-  assert.ok(note({ vorteil: 0.25, dreck: 3, zufrieden: 0 }) < 10, 'Abzocke im Dreck');
-  const reihe = [0.02, 0.05, 0.08, 0.12, 0.15, 0.2, 0.25].map((vorteil) => note({ vorteil }));
-  for (let i = 1; i < reihe.length; i++) assert.ok(reihe[i] < reihe[i - 1], `mehr Hausvorteil, schlechtere Note: ${reihe}`);
-  assert.ok(reihe[0] - reihe.at(-1) >= 50, 'der Hausvorteil zählt am meisten');
-  assert.ok(note({ dreck: 1.5 }) < note({}) && note({ dreck: 3 }) < note({ dreck: 1.5 }), 'Dreck');
-  assert.ok(note({ zufrieden: 0.3 }) < note({}), 'Kundenzufriedenheit');
-});
-
-test('Bewertung: es zählt der Hausvorteil, solange er spielt, nicht was vorher oder nachher eingestellt war', () => {
-  const s = haus({ vorteil: 0.02 }), rng = zufall(6);
-  sp.diaRufen(s);
-  for (const z of s.zimmer) z.hausvorteil = 0.25; // beim Vorfahren
-  bis(s, 'spielt', rng);
-  for (const z of s.zimmer) z.hausvorteil = 0.02;
-  bis(s, 'geht', rng);
-  for (const z of s.zimmer) z.hausvorteil = 0.25;
-  bis(s, 'artikel', rng);
-  assert.equal(s.dia.note, 100);
-  const t = haus({ vorteil: 0.02 }); // mitten im Spiel verstellt: der Schnitt zählt
-  sp.diaRufen(t);
-  bis(t, 'spielt', rng);
-  let runden = 0;
-  for (let i = 0; i < 40 * MIN * 10 && sp.diaDa(t); i++) for (const e of sp.schritt(t, 0.1, rng)) if (e.art === 'runde' && e.gast.dia && ++runden === 4) for (const z of t.zimmer) z.hausvorteil = 0.25;
-  assert.ok(runden > 5 && t.dia.note < 100 && t.dia.note > 20, `${runden} Runden, ${t.dia.note} %`);
-});
-
-test('Folgen: über 50 % kommen 5 Minuten lang 50 % mehr Gäste, je 10 % mehr kommt der nächste eine Minute früher', () => {
-  for (const [note, frueher] of [[0, 0], [50, 0], [59, 0], [60, 1], [75, 2], [99, 4], [100, 5]]) {
-    const s = haus(), rng = () => 0.9999999, vorher = sp.gaesteProSekunde(s, 0);
-    Object.assign(s.dia, { kommt: 0, raus: DIA.hinaus - 0.05, note });
-    bis(s, 'weg', rng);
-    const weg = s.zeit;
-    assert.equal(sp.gaesteProSekunde(s, 0), vorher, 'vor dem Artikel ändert sich nichts');
-    bis(s, 'artikel', rng);
-    nah(sp.gaesteProSekunde(s, 0) / vorher, note > 50 ? 1.5 : 1, 1e-9, `${note} %: Gäste`);
-    nah(sp.diaNaechster(s).wann, (14 - frueher) * MIN, 0.3, `${note} %: noch so lange`);
-    laufen(s, 5 * MIN - 1, rng);
-    nah(sp.gaesteProSekunde(s, 0) / vorher, note > 50 ? 1.5 : 1, 1e-9, `${note} %: kurz vor Schluss`);
-    laufen(s, 2, rng);
-    assert.equal(sp.gaesteProSekunde(s, 0), vorher, `${note} %: danach wieder normal`);
-    nah(bis(s, 'unterwegs', rng).zeit - weg, (15 - frueher) * MIN, 0.3, `${note} %: nächster Besuch`);
+test('Zeitplan: der erste kommt nach 15 Minuten, danach alle 15 Minuten, egal wie es im Haus aussieht', () => {
+  for (const o of [{ vorteil: 0.25, dreck: 3, zufrieden: 0 }, { vorteil: 0.02 }]) {
+    const s = haus(o), rng = zufall(3);
+    laufen(s, 5 * MIN, rng);
+    nah(s.dia.kommt, 10 * MIN, 0.2, 'die Zeit läuft');
+    nah(bis(s, 'unterwegs', rng).zeit, 15 * MIN, 0.2, 'erster Besuch');
+    assert.ok(sp.diaImHaus(s));
+    const weg = bis(s, 'weg', rng);
+    assert.ok(!sp.diaImHaus(s));
+    nah(bis(s, 'unterwegs', rng).zeit - weg.zeit, 15 * MIN, 0.2, 'zweiter Besuch, ab dem Moment, in dem der erste weg ist');
   }
 });
 
-test('Zeitungsartikel: nennt Note, Gründe und Folgen, und lobt nie, was schlecht war', () => {
-  const gut = artikel({ note: 100, vorteil: 0.02, dreck: 0, zufrieden: 1.2, gewonnen: 5e6, verloren: 0, nummer: 1 }), schlecht = artikel({ note: 5, vorteil: 0.25, dreck: 2, zufrieden: 0, gewonnen: 0, verloren: 3e6, nummer: 2 });
-  for (const a of [gut, schlecht]) { assert.ok(a.titel && a.text.length >= 3 && a.folgen.length); assert.ok(!JSON.stringify(a).match(/undefined|NaN|null/)); }
-  assert.match(gut.folgen.join(' '), /50 % mehr Gäste.*5 Minuten früher/);
-  assert.doesNotMatch(schlecht.folgen.join(' '), /mehr Gäste/);
-  assert.match(schlecht.folgen.join(' '), /15 Minuten/);
-  assert.match(gut.text.join(' '), /2 % Hausvorteil/);
-  assert.match(schlecht.text.join(' '), /25 % Hausvorteil/);
-  assert.notEqual(gut.titel, schlecht.titel);
-  assert.match(artikel({ note: 60, vorteil: 0.08, dreck: 0, zufrieden: 0.4, gewonnen: 0, verloren: 10, nummer: 1 }).folgen.join(' '), /eine Minute früher/);
+test('Zeitung: eine Minute nach der Abfahrt', () => {
+  const s = haus(), rng = zufall(4);
+  sp.diaRufen(s);
+  const weg = bis(s, 'weg', rng);
+  laufen(s, 59, rng, (e) => assert.notEqual(e.was, 'artikel', 'zu früh'));
+  nah(bis(s, 'artikel', rng, 5).zeit - weg.zeit, MIN, 0.2, 'eine Minute später');
+});
+
+test('Bonus: Nach jedem Besuch kommen 5 Minuten lang 50 % mehr Gäste, auch bei viel Hausvorteil', () => {
+  for (const vorteil of [0.02, 0.25]) {
+    const s = haus({ vorteil }), rng = () => 0.9999999, vorher = sp.gaesteProSekunde(s, 0);
+    Object.assign(s.dia, { kommt: 0, raus: DIA.hinaus - 0.05 });
+    bis(s, 'weg', rng);
+    assert.equal(sp.gaesteProSekunde(s, 0), vorher, 'vor dem Artikel ändert sich nichts');
+    bis(s, 'artikel', rng);
+    nah(sp.gaesteProSekunde(s, 0) / vorher, 1.5, 1e-9, 'mehr Gäste');
+    laufen(s, 5 * MIN - 1, rng);
+    nah(sp.gaesteProSekunde(s, 0) / vorher, 1.5, 1e-9, 'kurz vor Schluss');
+    laufen(s, 2, rng);
+    assert.equal(sp.gaesteProSekunde(s, 0), vorher, 'danach wieder normal');
+  }
+});
+
+test('Zeitungsartikel: acht verschiedene der Reihe nach, ab dem neunten Besuch wieder von vorne', () => {
+  const alle = Array.from({ length: 17 }, (_, n) => artikel(n + 1));
+  assert.equal(ARTIKEL.length, 8);
+  for (const teil of ['titel', 'text']) assert.equal(new Set(alle.map((a) => a[teil])).size, 8, `${teil}: keiner doppelt`);
+  assert.deepEqual([alle[8], alle[15], alle[16]], [alle[0], alle[7], alle[0]]);
+  for (const { titel, text, folgen } of alle) {
+    assert.ok(titel.length <= 40 && text.length <= 220, `${titel}: kurz genug für die Meldung und das Handy`);
+    assert.match(folgen, /5 Minuten lang kommen 50 % mehr Gäste/);
+    assert.ok(!/ß|undefined/.test(titel + text + folgen) && !ZIMMER.some((z) => z.art === 'spiel' && (titel + text).includes(z.name)), `${titel}: nennt kein Spiel, das es vielleicht gar nicht gibt`);
+  }
+  assert.ok(artikel(0).titel, 'auch wenn die Statistik fehlt');
 });
 
 test('Speichern: Zeitplan, Bonus und offener Artikel bleiben, wer beim Speichern gerade spielte, kommt wieder nach Plan', () => {
@@ -111,15 +76,15 @@ test('Speichern: Zeitplan, Bonus und offener Artikel bleiben, wer beim Speichern
   nah(geladen().dia.kommt, 15 * MIN - 100, 0.2, 'Zeitplan');
   sp.diaRufen(s);
   bis(s, 'spielt', rng);
-  assert.deepEqual(sp.diaNaechster(geladen()), { wann: 15 * MIN }, 'mitten im Spiel gespeichert');
+  assert.deepEqual([sp.diaImHaus(geladen()), geladen().dia.kommt], [false, 15 * MIN], 'mitten im Spiel gespeichert');
   bis(s, 'weg', rng);
   const g = geladen();
   assert.deepEqual(g.dia, s.dia);
-  assert.equal(bis(g, 'artikel', rng, 70).note, 100);
+  bis(g, 'artikel', rng, 70);
   assert.ok(g.dia.bonus > 0);
   const alt = JSON.parse(schreiben(s, 0));
-  alt.stand.dia = { zeit: 0, raus: 0 };
-  assert.deepEqual(sp.diaNaechster(lesen(JSON.stringify(alt)).stand), { wann: 15 * MIN }, 'Spielstand von früher');
+  alt.stand.dia = { zeit: 0, raus: 0, note: 80, vorteil: 0.1 };
+  assert.deepEqual(lesen(JSON.stringify(alt)).stand.dia, sp.neuerSpielstand().dia, 'Spielstand von früher, die Bewertung fällt weg');
 });
 
 test('Diamant-VIP: fährt nach 5 Sekunden vor, spielt im teuersten Zimmer und setzt 10-mal so viel wie ein VIP', () => {

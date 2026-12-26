@@ -147,6 +147,20 @@ test('Ziele, Kampf gegen die Spielhalle und Erfolge hängen an der Zahl der Räu
   assert.ok(ERFOLGE.every((e) => !/Blackjack|Spielautomat/.test(e.name + e.wie)), 'kein Erfolg nennt ein bestimmtes Spiel');
 });
 
+test('Erfolge: Die Million und die Milliarde zählen erst, wenn das Geld gleichzeitig auf dem Konto liegt, und bleiben danach', () => {
+  const s = sp.neuerSpielstand(), neu = () => sp.erfolgePruefen(s).map((e) => e.id);
+  s.statistik.verdient = 5e9;
+  assert.deepEqual(neu(), [], 'verdient und wieder ausgegeben zählt nicht');
+  s.kasse = 1e6;
+  assert.deepEqual(neu(), ['million']);
+  s.kasse = 10;
+  assert.deepEqual(neu(), []);
+  assert.ok(s.erfolge.million, 'bleibt');
+  s.kasse = 1e9;
+  assert.deepEqual(neu(), ['milliarde']);
+  for (const id of ['million', 'milliarde']) assert.match(ERFOLGE.find((e) => e.id === id).name, /auf dem Konto$/);
+});
+
 test('Der Diamant-VIP geht dorthin, wo er im Ganzen am meisten setzt, und bringt in jedem Spiel gleich viel', () => {
   const s = sp.neuerSpielstand(['rennen', 'roulette']);
   s.kasse = 1e6;

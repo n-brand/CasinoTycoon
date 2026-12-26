@@ -6,6 +6,7 @@ import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
 import { folgenBauen } from './folgen.js';
+import { nacheinanderBauen } from './nacheinander.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
 import { RAUMBILD, RAUMBILD_KLEIN } from './raumbilder.js';
 import { naechstesNeues, spieldesign } from './aussehen.js';
@@ -118,7 +119,7 @@ function fensterSchliessen(zurueck = true) {
 }
 const niedrig = () => innerHeight < (innerWidth > 820 ? 520 : 540); // etwa ein Handy quer: Dort verdeckte „Ausbauen“ fast den ganzen Raum und geht nur auf, wenn man es will
 function ausbauenZeigen() {
-  if (ausbauenZu || offen || niedrig()) return;
+  if (ausbauenZu || offen || niedrig() || szene) return;
   nurZimmer = true;
   fensterOeffnen('verwalten', $('ausbauenKnopf'), false);
 }
@@ -200,7 +201,7 @@ function karteBauen(eltern) {
   function infoZeichnen(s, i) {
     const art = { eingang: 'eingang', parkplatz: 'parkplatz' }[ZIMMER[i].id] ?? 'toiletten', nr = sp.nummer(art);
     const [titel, wert, zeilen, rat] = {
-      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Ein Diamant-VIP setzt', `${sp.vipFaktor(s) * DIA.mal}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], s.dia.note === null ? 'Grösse, VIP-Betreuung und Security zählen zusammen, Dreck mindert sie.' : `Der letzte Diamant-VIP gab ${s.dia.note} %. Weniger Hausvorteil, Sauberkeit und zufriedene Kunden gefallen ihm.`],
+      eingang: () => ['VIP-Gäste', sp.vipAnteil(s), [['Ein VIP setzt', `${sp.vipFaktor(s)}-mal so viel`], ['Ein Diamant-VIP setzt', `${sp.vipFaktor(s) * DIA.mal}-mal so viel`], ['Einnahmen in Spielzimmern', pz(sp.vipAnteil(s) * (sp.vipFaktor(s) - 1))]], 'Grösse, VIP-Betreuung und Security zählen zusammen, Dreck mindert sie.'],
       parkplatz: () => ['Mehr Gäste im ganzen Haus', sp.mehrGaeste(s), [['Parkgebühr je Auto', geld(sp.einsatz(s, nr))], ['Autos gleichzeitig', zahl(sp.sitze(s, nr))]], 'Jede Parkreihe bringt mehr Gäste in alle anderen Zimmer.'],
       toiletten: () => ['Kundenzufriedenheit', sp.zufriedenheit(s), [['Einsätze in Spielzimmern', pz(sp.zufriedenheit(s))], ['Trinkgeld an der Bar', pz(sp.trinkgeld(s))]], 'Kabinen, Ausstattung und Service zählen zusammen, Dreck mindert sie.'],
     }[art]();
@@ -239,7 +240,7 @@ export function aufbauen(aktionen, raumBauen) {
   $('putzen').lastElementChild.addEventListener('click', () => aktionen.putzkraft(verwaltet, !stand.zimmer[verwaltet].putzkraft));
   $('folgenZu').innerHTML = linie('kreuz');
   bildSetzen($('folgenBild'), 'diamant');
-  $('folgenZu').addEventListener('click', () => aktionen.folgen(false));
+  $('folgenZu').addEventListener('click', () => { szeneAus = true; aktionen.folgen(false); });
   for (const id of ['folgenHin', 'diaUhr']) $(id).addEventListener('click', () => aktionen.folgen(true));
   raum.beiKlick = () => aktionen.folgen(true);
   raum.beiPutzen = () => aktionen.selbstPutzen(stand.aktuell);
@@ -269,7 +270,9 @@ export function aufbauen(aktionen, raumBauen) {
     $(id).addEventListener('click', () => { const n = stand.zimmer.length; aktionen.zimmer((stand.aktuell + um + n) % n); });
   }
   let vorherNiedrig = niedrig();
+  zielStellen();
   addEventListener('resize', () => {
+    zielStellen();
     if (niedrig() && !vorherNiedrig && daneben(offen)) wegnehmen(false); // Handy gedreht, zurückgedreht kommt es wieder
     vorherNiedrig = niedrig();
     platzHalten();
@@ -333,7 +336,9 @@ export function aufbauen(aktionen, raumBauen) {
   for (const betrag of CHEAT_BETRAEGE) knopfBauen($('cheats'), () => aktionen.geldCheaten(betrag), 'haupt').textContent = `+${geld(betrag)}`;
   knopfBauen($('cheats'), () => aktionen.geldCheaten(null), 'haupt').textContent = 'Kasse mal 1000';
   knopfBauen($('cheats'), aktionen.allesFreischalten, 'haupt breit').textContent = 'Alle Räume freischalten';
-  knopfBauen($('cheats'), () => { $('einstellungen').close(); if ($('pause').open) $('pause').close(); aktionen.diaLosschicken(); }, 'haupt breit').textContent = 'Diamant-VIP losschicken';
+  const cheat = (text, tun) => { knopfBauen($('cheats'), () => { $('einstellungen').close(); if ($('pause').open) $('pause').close(); tun(); }, 'haupt breit').textContent = text; }; // schliesst die Einstellungen, damit man etwas davon sieht
+  cheat('Diamant-VIP losschicken', aktionen.diaLosschicken);
+  cheat('Erfolg-Meldung testen', () => erfolge.dazu('Erfolg erreicht: Nur ein Test', 20)); // steht lange genug da, um sie anzuschauen
   for (const id of REITER) $(`reiter-${id}`).addEventListener('click', () => { reiter = id; aktionen.neuZeichnen(); });
   $('zielKnopf').addEventListener('click', aktionen.zielKnopf);
   $('zuruecksetzen').addEventListener('click', aktionen.zuruecksetzen);
@@ -385,20 +390,27 @@ function kopfZeichnen(s) {
   setzen($('proMinute'), geld(ruhigerWert('haus', `${s.zimmer.length}/${sp.loehne(s)}`, () => sp.einnahmenProMinute(s) - sp.loehne(s) * 60)));
   setzen($('gaesteZahl'), zahl(sp.gaesteImHaus(s)));
   $('gaesteBonus').hidden = !s.dia.bonus;
-  if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Gute Bewertung in der Zeitung: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
-  const { da, unbekannt, wann } = sp.diaNaechster(s);
-  const folgbar = !!sp.diaOrt(s) && !s.dia.folgt; // solange er da ist, folgt man ihm mit einem Klick
-  $('diaUhr').disabled = !folgbar;
-  setzen($('diaWer'), folgbar ? 'Diamant-VIP ist da' : da ? 'Diamant-VIP' : 'Nächster Diamant-VIP');
-  setzen($('diaWann'), folgbar ? 'Folgen' : da ? 'ist gerade da' : unbekannt ? 'Zeit unbekannt' : wann < 60 ? 'kommt gleich' : `kommt in ${Math.ceil(wann / 60)} min`);
-  $('diaUhr').title = folgbar ? 'Dem Diamant-VIP folgen' : da ? 'Der Diamant-VIP ist gerade hier' : unbekannt ? 'Wann der nächste Diamant-VIP kommt, weiss man erst, wenn die Zeitung über den letzten geschrieben hat' : `Der nächste Diamant-VIP kommt in ${dauer(wann)}`;
+  if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Die Zeitung hat über das Casino geschrieben: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
+  $('diaUhr').hidden = !sp.diaImHaus(s); // wann der nächste kommt, steht auf Wunsch von Nicolas nirgends
+  $('diaUhr').disabled = $('diaFolgen').hidden = s.dia.folgt; // solange er da ist, folgt man ihm mit einem Klick
+  $('diaUhr').title = s.dia.folgt ? 'Der Diamant-VIP ist gerade da' : 'Dem Diamant-VIP folgen';
   const tag = String(sp.spieltag(s));
   setzen($('uhrzeit'), uhrText(s)); // in Zehnerschritten, damit die Uhr ruhig bleibt
   if ($('datum').dataset.tag !== tag) { $('datum').dataset.tag = tag; $('datum').innerHTML = `<span class="lang">${datum(Number(tag))} · </span>Tag ${tag}`; }
 }
 
+// Auf dem Handy nähme das Ziel über dem Raum zu viel Platz weg (Wunsch von Nicolas). Dort steht es im Fenster „Räume“, und ein Zeichen an dessen Knopf sagt, wenn das Geld dafür reicht.
+const amHandy = () => innerWidth <= 820; // wie in style.css
+export const zielOrt = () => (amHandy() ? 'unter „Räume“' : 'oben links');
+function zielStellen() {
+  const el = document.querySelector('.ziel'), links = document.querySelector('.links');
+  if (amHandy() === (el.parentElement !== links)) return;
+  if (amHandy()) $('raumkacheln').before(el); else links.prepend(el);
+}
 function zielZeichnen(s) {
   const z = sp.naechstesZiel(s), knopf = $('zielKnopf');
+  document.querySelector('.ziel').dataset.art = z.art;
+  $('zielReif').hidden = !['rate', 'zimmer'].includes(z.art) || s.kasse < z.betrag;
   $('rivale').hidden = z.art !== 'rivale';
   knopf.hidden = z.art === 'endlos';
   balken($('zielBalken'), z.fortschritt);
@@ -487,16 +499,28 @@ function raumwerteZeichnen(s, i) {
 
 // ---- Dem Diamant-VIP folgen: Die Ansicht geht mit ihm mit, vom Vorfahren bis zur Abfahrt (folgen.js). ----
 const ansichtFolgt = folgenBauen();
-const diaTaetigkeit = (s, { was, zimmer, gast }) => {
-  if (was === 'kommt') return s.dia.zeit < DIA.anfahrt ? 'fährt gleich vor' : 'geht ins Casino';
-  if (was === 'geht') return 'wird abgeholt';
-  return `${gast.platz < 0 ? 'wartet auf einen Platz' : s.zeit - gast.seit < 10 ? 'geht zu' : 'spielt'}: ${ZIMMER[zimmer].name}`;
+// Auf dem Handy sähe man vor lauter Anzeigen nicht, wie er vorfährt und abgeholt wird. So lange bleiben nur Kasse, Uhr und der kleine Hinweis stehen (.szene in style.css), „Ausbauen“ macht Platz und kommt danach wieder.
+// Wer ihm folgt, sieht alles so, bis er drinnen oder abgefahren ist. Steht man nur zufällig am Eingang, gilt es, solange die Kamera auf ihn schaut. Das Kreuz beim Folgen holt alles gleich zurück.
+let szene = false, szeneAus = false;
+function szeneZeichnen(s) {
+  const wo = sp.diaOrt(s), { folgt } = s.dia;
+  if (!wo || folgt) szeneAus = false;
+  szene = amHandy() && raum.atmosphaere && !szeneAus && !!wo && ZIMMER[s.aktuell].id === 'eingang' && (folgt ? wo.was !== 'spielt' || raum.diaImBild() : raum.diaNah());
+  document.body.classList.toggle('szene', szene);
+  if (szene && daneben(offen)) wegnehmen(false);
+}
+const diaTaetigkeit = (s, { was, zimmer, gast }) => { // was er tut und in welchem Zimmer
+  if (was === 'kommt') return [s.dia.zeit < DIA.anfahrt ? 'fährt gleich vor' : 'geht ins Casino'];
+  if (was === 'geht') return ['wird abgeholt'];
+  return [gast.platz < 0 ? 'wartet auf Platz' : s.zeit - gast.seit < 10 ? 'geht spielen' : 'spielt', ZIMMER[zimmer].name];
 };
 function folgenZeichnen(s) {
   const wo = s.dia.folgt ? sp.diaOrt(s) : null, imBild = raum.diaImBild(), ziel = ansichtFolgt({ zimmer: wo?.zimmer ?? null, aktuell: s.aktuell, imBild, gesperrt: !!offen && !daneben(offen), zeit: s.zeit });
   $('folgen').hidden = !wo;
   if (!wo) return;
-  setzen($('folgenWo'), diaTaetigkeit(s, wo));
+  const [tut, zimmer] = diaTaetigkeit(s, wo);
+  setzen($('folgenWo').firstElementChild, tut);
+  setzen($('folgenWo').lastElementChild, zimmer ? `: ${zimmer}` : '');
   setzen($('folgenInfo'), wo.gast?.gebracht ? `Hat dir bisher ${geld(wo.gast.gebracht)} gebracht` : `Setzt ${sp.vipFaktor(s) * DIA.mal}-mal so viel wie andere Gäste`);
   $('folgenHin').hidden = wo.zimmer === s.aktuell || imBild;
   if (ziel !== null) setTimeout(() => aktion.zimmer(ziel), 0);
@@ -754,20 +778,18 @@ function meldungenZeichnen() {
   if (!meldungen.length) liste.innerHTML = '<li>Noch keine Meldungen.</li>';
 }
 
-// Ausschnitt aus der Zeitung: Titel, Bewertung in Prozent, Gründe und was es fürs Haus heisst
-function artikelBauen({ titel, note, text, folgen }) {
+// Ausschnitt aus der Zeitung: Titel, Text und was es fürs Haus heisst
+function artikelBauen({ titel, text, folgen }) {
   const el = document.createElement('article');
   el.className = 'zeitung';
-  el.innerHTML = '<header>Casino-Kurier</header><h3></h3><div class="note"><b></b><div class="balken"><i></i></div><span>Bewertung des Diamant-VIPs</span></div><p></p><p class="danach"></p>';
+  el.innerHTML = '<header>Casino-Kurier</header><h3></h3><p></p><p class="danach"></p>';
   setzen(el.querySelector('h3'), titel);
-  setzen(el.querySelector('b'), `${note} %`);
-  balken(el.querySelector('.balken'), note / 100);
-  setzen(el.querySelector('p'), text.join(' '));
-  setzen(el.querySelector('.danach'), folgen.join(' '));
+  setzen(el.querySelector('p'), text);
+  setzen(el.querySelector('.danach'), folgen);
   return el;
 }
 export function zeitungZeigen(artikel) {
-  melden(`Zeitung: Der Diamant-VIP gibt ${artikel.note} %`, { knopf: 'Lesen', klick: () => fensterOeffnen('meldungen', $('meldungenKnopf')) }, artikel);
+  melden(`Zeitung: ${artikel.titel}`, { knopf: 'Lesen', klick: () => fensterOeffnen('meldungen', $('meldungenKnopf')) }, artikel);
 }
 
 // Nach dem Zurücksetzen fängt auch die Liste neu an, und die Fenster darüber gehen zu
@@ -775,6 +797,7 @@ export function neuAnfangen() {
   gemerkt.clear();
   for (const id of ['einstellungen', 'pause']) if ($(id).open) $(id).close();
   meldungen.length = ungelesen = 0;
+  erfolge.leeren();
   $('meldungen').replaceChildren(); // auch die sichtbaren, ihre Knöpfe führten sonst in Zimmer, die es nicht mehr gibt
   meldungenZeichnen();
 }
@@ -787,14 +810,33 @@ export function notieren(text, artikel) {
   meldungenZeichnen();
 }
 
+function einblenden(text) {
+  const el = document.createElement('div');
+  el.textContent = text;
+  $('meldungen').append(el);
+  return el;
+}
 // extra: { knopf, klick } hängt einen Knopf an, solche Meldungen bleiben länger stehen
 export function melden(text, extra, artikel) {
   notieren(text, artikel);
-  const el = document.createElement('div');
-  el.textContent = text;
+  const el = einblenden(text);
   if (extra) knopfBauen(el, () => { el.remove(); if (!daneben(offen)) fensterSchliessen(false); extra.klick(); }, 'haupt').textContent = extra.knopf;
-  $('meldungen').append(el);
   setTimeout(() => el.remove(), extra ? 9000 : 5000);
+}
+// Erfolge stapeln sich nicht, sie kommen nacheinander, und erst, wenn keine andere Meldung mehr dasteht (nacheinander.js).
+const erfolge = nacheinanderBauen();
+let erfolg = null, erfolgEl = null; // was gerade dasteht
+export function erfolgMelden(name) {
+  notieren(`Erfolg erreicht: ${name}`);
+  erfolge.dazu(`Erfolg erreicht: ${name}`);
+}
+function erfolgeNacheinander() {
+  const neu = erfolge.zeigen(performance.now() / 1000, !szene && [...$('meldungen').children].every((el) => el === erfolgEl));
+  if (neu === erfolg) return;
+  erfolgEl?.remove();
+  erfolg = neu;
+  erfolgEl = neu && einblenden(neu.text);
+  if (neu) aktion.klang('schulden');
 }
 
 export function zeichnen(s) {
@@ -806,6 +848,8 @@ export function zeichnen(s) {
   leisteZeichnen(s);
   raum.zeichnen(s, verdunkelt());
   folgenZeichnen(s); // nach dem Raum, denn es kommt darauf an, wer zu sehen ist
+  szeneZeichnen(s);
+  erfolgeNacheinander();
   if (offen === 'raeume') raeumeZeichnen(s);
   else if (offen === 'verwalten') verwaltenZeichnen(s);
   else if (offen === 'spielen') spielenZeichnen(s);

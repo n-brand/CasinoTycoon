@@ -68,6 +68,20 @@ test('Wer ihm folgt, sieht ihn durch die Tür kommen, später sitzt er gleich an
   assert.equal(halle.diaImBild(), false);
 });
 
+test('Handy: Die Kamera steht weiter weg als sonst, kommt der Diamant-VIP, geht sie wieder näher, und nur beim Vorfahren und Aussteigen schaut sie genau auf ihn', () => {
+  const { clientWidth, clientHeight } = behaelter, halle = halleBauen(behaelter), weit = () => Math.hypot(B.kamera.position.y, B.kamera.position.z);
+  const ansehen = (breite, hoehe, s) => { Object.assign(behaelter, { clientWidth: breite, clientHeight: hoehe }); B.anpassen(); s.aktuell = 0; halle.zeichnen(s); laufen(0.1); s.aktuell = EINGANG; halle.zeichnen(s); laufen(0.1); return weit(); };
+  try {
+    const s = haus(), pc = ansehen(1600, 900, s), handy = ansehen(390, 844, s);
+    assert.ok(handy > pc * 1.15, `Handy ${handy.toFixed(1)}, PC ${pc.toFixed(1)}`);
+    assert.equal(halle.diaNah(), false);
+    const rng = zufall(6), nah = [];
+    sp.diaRufen(s);
+    for (let t = 0; t < DIA.anfahrt + DIA.hinein; t += 0.1) { sp.schritt(s, 0.1, rng); halle.zeichnen(s); laufen(0.1); if (halle.diaNah()) nah.push(s.dia.zeit); if (Math.abs(t - 3) < 0.05) assert.ok(weit() < handy * 0.9, 'schon vor dem Vorfahren näher'); }
+    assert.ok(nah[0] > DIA.anfahrt - 0.7 && nah.at(-1) < DIA.anfahrt + 6.2 && nah.length > 50, `von ${nah[0]} bis ${nah.at(-1)}`);
+  } finally { Object.assign(behaelter, { clientWidth, clientHeight }); B.anpassen(); }
+});
+
 test('Abholen: Auch wer ihm aus dem Zimmer folgt, sieht ihn mit seinen vier Leibwächtern herauskommen', () => {
   const halle = halleBauen(behaelter), s = haus(), rng = zufall(4);
   s.aktuell = 0; halle.zeichnen(s); laufen(0.1);

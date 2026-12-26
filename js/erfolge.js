@@ -20,8 +20,8 @@ export const ERFOLGE = [
   { id: 'schuldenfrei', name: 'Schuldenfrei', wie: `Zahle alle ${RATEN.length} Raten`, da: (s) => s.raten >= RATEN.length },
   { id: 'gaeste', name: 'Volles Haus', wie: `Habe ${zahl(VOLL)} Gäste gleichzeitig im Haus`, da: (s, w) => w.gaeste >= VOLL },
   { id: 'sieg', name: 'Spielhalle besiegt', wie: 'Hol dir alle Kunden der Spielhalle gegenüber', da: (s) => s.rivale.besiegt },
-  { id: 'million', name: 'Erste Million', wie: 'Verdiene insgesamt 1 Mio. $', da: (s) => s.statistik.verdient >= 1e6 },
+  { id: 'million', name: 'Erste Million auf dem Konto', wie: 'Habe 1 Mio. $ gleichzeitig auf dem Konto', da: (s) => s.kasse >= 1e6 },
   { id: 'woche', name: 'Eine Woche', wie: `Erlebe Tag ${TAGE}`, da: (s, w) => w.tag >= TAGE },
-  { id: 'milliarde', name: 'Erste Milliarde', wie: 'Verdiene insgesamt 1 Mrd. $', da: (s) => s.statistik.verdient >= 1e9 },
+  { id: 'milliarde', name: 'Erste Milliarde auf dem Konto', wie: 'Habe 1 Mrd. $ gleichzeitig auf dem Konto', da: (s) => s.kasse >= 1e9 },
   { id: 'alleZimmer', name: 'Alle Zimmer offen', wie: 'Schalte jedes Zimmer frei', da: (s) => s.zimmer.length === ZIMMER.length },
 ];
