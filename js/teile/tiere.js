@@ -180,12 +180,12 @@ export function tierHolen(art, nr) {
   return { g, gelenke: Object.fromEntries(eigene.map((j) => [j.name, j])) };
 }
 
-// Haltung: takt zählt die Sprünge, kraft geht von 0 (steht) bis 1 (voller Galopp), uhr lässt es im Stehen atmen. Der Leib liegt so hoch, dass der tiefste Huf den Boden berührt, im Sprung schwebt er kurz.
+// Haltung: takt zählt die Sprünge, kraft geht von 0 (steht) bis 1 (voller Galopp), uhr lässt es im Stehen atmen. kurve: so weit biegt die Bahn vor ihm nach links ab, dorthin streckt es Hals und Kopf und legt sich hinein. Der Leib liegt so hoch, dass der tiefste Huf den Boden berührt, im Sprung schwebt er kurz.
 const VERSATZ = { hl: 0, hr: 0.13, vl: 0.44, vr: 0.57 };
-export function galopp(G, takt, kraft, uhr = 0) {
+export function galopp(G, takt, kraft, uhr = 0, kurve = 0) {
   const w = (x) => Math.sin(x * Math.PI * 2), c = (x) => Math.cos(x * Math.PI * 2), still = 1 - kraft, nicken = kraft * 0.075 * w(takt - 0.12);
   let tief = 9;
-  G.leib.rotation.x = nicken;
+  G.leib.rotation.set(nicken, 0, 0.16 * kraft * kurve);
   for (const [name, versatz] of Object.entries(VERSATZ)) {
     const paar = name[0], hinten = paar === 'h', u = takt - versatz, vor = c(u), hebt = Math.max(0, w(u + 0.02)), stemmt = Math.max(0, -w(u + 0.02)), [a, b, f] = LANG[paar];
     const oben = hinten ? -0.1 + kraft * (-0.02 + 0.66 * vor) : kraft * (0.06 + 0.74 * vor), knie = hinten ? 0.12 + kraft * (0.08 + 0.95 * hebt - 0.12 * stemmt) : -kraft * (0.06 + 1.45 * hebt), fuss = kraft * (-0.75 * hebt + 0.28 * stemmt);
@@ -194,7 +194,7 @@ export function galopp(G, takt, kraft, uhr = 0) {
     tief = Math.min(tief, HOCH[paar] - a * Math.cos(oben) - b * Math.cos(s) - f * Math.cos(e) - WEIT[paar] * Math.sin(nicken) - 0.05 * Math.abs(Math.sin(e)));
   }
   G.leib.position.y = -tief + kraft * 0.07 * Math.max(0, c(takt - 0.86));
-  G.hals.rotation.x = -0.8 - kraft * (0.16 + 0.1 * w(takt + 0.12)) + still * 0.05 * Math.sin(uhr * 1.1); G.kopf.rotation.x = -1.3 + kraft * (0.12 + 0.07 * w(takt + 0.18)) + still * 0.06 * Math.sin(uhr * 1.7);
-  G.schweif.rotation.set(-0.35 * still - kraft * (1.3 + 0.12 * w(takt)), 0, still * 0.16 * Math.sin(uhr * 2.3)); G.schweif2.rotation.x = -0.05 + kraft * 0.24 * w(takt - 0.2);
+  G.hals.rotation.set(-0.8 - kraft * (0.16 + 0.1 * w(takt + 0.12)) + still * 0.05 * Math.sin(uhr * 1.1), 0, kurve * 0.8); G.kopf.rotation.x = -1.3 + kraft * (0.12 + 0.07 * w(takt + 0.18)) + still * 0.06 * Math.sin(uhr * 1.7);
+  G.schweif.rotation.set(-0.35 * still - kraft * (1.3 + 0.12 * w(takt)), 0, still * 0.16 * Math.sin(uhr * 2.3) + kurve * 0.5); G.schweif2.rotation.x = -0.05 + kraft * 0.24 * w(takt - 0.2);
   G.torso.rotation.x = -1.02 + kraft * 0.06 * w(takt) + still * 0.3; G.jockey.position.y = 1.46 + kraft * 0.03 * w(takt + 0.3);
 }

@@ -1,11 +1,12 @@
 // Das angezeigte Zimmer in 3D. Liest nur den Spielstand und zeigt ihn, die Spiellogik weiss nichts davon.
 import * as THREE from 'three';
-import { SYMBOLE, ZIMMER, SCHMUCK, RATEN, DIA, DRECK } from './balance.js';
-import { vipRang, vipFaktor, einsatz } from './spiel.js';
+import { SYMBOLE, ZIMMER, SCHMUCK, RATEN, DIA, DRECK, RENNEN } from './balance.js';
+import { vipRang, vipFaktor, einsatz, rundenDauer } from './spiel.js';
 import { generation, trabanten, stil, schmuck } from './aussehen.js';
 import { zahl, geld } from './zahlen.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
 import { schaerfeBauen } from './schaerfe.js';
+import { bahnmass } from './rennen.js';
 import { canvasTex } from './teile/helfer.js';
 import { leuchtzeit, zufall } from './teile/bausatz.js';
 import { dreckBauen } from './teile/dreck.js';
@@ -14,6 +15,7 @@ import { anzeigeMalen, tafelMalen, zufallssymbol, LEINWAND, TAFEL } from './teil
 import { funkenBauen } from './teile/funken.js';
 import { tischHolen, TISCHMASS, imUmriss } from './teile/tische.js';
 import { turmMalen, TURM } from './teile/tischbild.js';
+import { rennbahnBauen, tribueneHolen, podesthoehe, TRIBUENE } from './teile/rennbahn.js';
 import { figurHolen, gelenkeVon, schattenBauen, FIG_PERSONAL, GAESTE, VIPS, DIAMANT, LEIBWAECHTER, GELDEINTREIBER } from './teile/figur.js';
 import { haltung } from './teile/haltung.js';
 import { leuteBauen, umgebungLesen } from './teile/gehen.js';
@@ -51,6 +53,11 @@ export function grundriss(nr, { groesse, einheiten }, rang) {
   if (spiel === 'eingang') { // ein Portal in der Fassade, das mit jedem Kauf grösser wird
     const tor = torMass(einheiten), tiefe = 11, vip = rang ? { ...vipMass(rang), x: tor.breite / 2 + 3.6 } : null; // rechts daneben der VIP-Eingang
     return { id, spiel, tor, vip, breite: Math.max(11, tor.breite + 7) + (vip ? 5 : 0), tiefe, stellplaetze: [[0, -tiefe / 2 + 0.12, 0, 1]] };
+  }
+  if (spiel === 'rennen') { // hinten die Bahn, vorne die Tribünen: die erste vor dem Ziel, weitere links und rechts davon
+    const bahn = bahnmass(groesse), { breite, tiefe, vorne } = bahn, n = plaetze[groesse], nachRechts = Math.max(0, (n * TRIBUENE.breit - breite) / 2 + 2.85); // links brauchen Getränke und Pult Platz
+    const orte = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * TRIBUENE.breit + nachRechts).sort((a, b) => Math.abs(a) - Math.abs(b));
+    return { id, spiel, stil: art, breite, tiefe, bahn, eimer: [breite / 2 - 1.1, -tiefe / 2 + 0.55], putzwagen: [breite / 2 - 0.85, -tiefe / 2 + 1.5, -1], stellplaetze: orte.map((x) => [x, vorne, 0, -1]) };
   }
   if (ABSTAND[spiel]) {
     if (spiel === 'parkplatz') { // rechts bleibt eine Fahrspur frei
@@ -200,6 +207,21 @@ function tischAufstellen([x, z], spiel, nr, spur, aussehen) {
   return tisch;
 }
 
+// Tribüne beim Pferderennen. Alle schauen auf dieselbe Bahn, die hintere Reihe steht eine Stufe höher, nach vorne geht es zwischen zwei Podesten hindurch.
+function tribueneAufstellen([x, z], aussehen) {
+  const g = new THREE.Group(), p = (px, pz) => new THREE.Vector3(x + px, 0, z + pz), hinten = 3.1, { gang } = TRIBUENE;
+  g.position.set(x, 0, z);
+  g.userData.felder = Array.from({ length: 24 }, (_, i) => [-1.15 + i * 0.1, 0.2]); // im Weg steht nur die Ablage vorne, aufs Podest steigt man
+  const tribuene = {
+    g, hoehe: 2.4, zug: 0, malen() {}, becher: TRIBUENE.becher.map(([bx, y, bz]) => [x + bx, y, z + bz]),
+    holen: tribueneHolen,
+    anziehen(m) { if (this.modell) g.remove(this.modell.g); this.modell = m; g.add(m.g); },
+    sitze: TRIBUENE.sitze.map(([sx, sz]) => ({ ort: p(sx, sz), blick: 0, tribuene: true, weg: sz < 1 ? [p(gang, hinten), p(gang, 1.26)] : [p(sx, hinten)] })),
+  };
+  tribuene.anziehen(tribueneHolen(aussehen));
+  return tribuene;
+}
+
 // Formen, die nur für dieses Zimmer entstehen, werden beim Umbau wieder frei (freigeben). Nie für Kopien von Vorlagen.
 const nurHier = (o) => { o.traverse((n) => { if (n.isMesh) n.userData.form = true; }); return o; };
 // Das Portal mit seinen Türen. Gäste kommen davor auf dem Gehweg an und gehen dann durch ihre Tür in die Halle dahinter.
@@ -290,7 +312,8 @@ export function halleBauen(behaelter) {
   const funken = funkenBauen(), schatten = schattenBauen();
   szene.add(funken.g, schatten.netz);
   let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
-  let empfang, buesche, eintreiber = [], team, eigener, automaten = [], tuer, treffpunkt, personalplaetze;
+  let empfang, buesche, eintreiber = [], team, eigener, automaten = [], rennbahn = null, tuer, treffpunkt, personalplaetze;
+  const geraete = () => [...automaten, eigener, rennbahn].filter(Boolean); // alles, was beim Ausbauen sein Modell wechselt
   let gross = 0, huelle = null, fassade = null, einzug = null; // gezeigte Grösse, Boden, Wände und Licht dazu (raum.js) oder das Haus von aussen (fassade.js), und wie weit neue Wände schon gewachsen sind
   let zier = null, zierDa = '', zierListe = [], bandzeit = 0; // Werbung, Getränke und was sonst dazukam (schmuck.js)
   const putzknoepfe = []; // { el, k: Nummer der Stelle in schmutz, ort: [x, z] }
@@ -327,7 +350,7 @@ export function halleBauen(behaelter) {
       szene.remove(bau);
       bau.traverse((o) => { o.skeleton?.dispose(); freigeben(o); });
       alteFreigeben(true);
-      for (const a of [...automaten, eigener, zier]) a?.wegraeumen?.();
+      for (const a of [...geraete(), zier]) a?.wegraeumen?.();
       funken.leeren();
       schmutzWeg();
     }
@@ -337,7 +360,7 @@ export function halleBauen(behaelter) {
     bau = new THREE.Group();
     szene.add(bau);
     automaten = [];
-    eigener = null;
+    eigener = rennbahn = null;
     eigeneRunde = null;
     personal.length = tuersteher.length = 0;
     putzbar = false;
@@ -353,7 +376,7 @@ export function halleBauen(behaelter) {
   let masse = [13, 11.5, 0, 0]; // Breite, Tiefe, von aussen gesehen (Grösse des Eingangs, sonst 0), Mitte des Bildes
   function abstandSetzen() {
     const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? Math.max(8, 13 * aspekt / 1.5) : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
-    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : 1.32);
+    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : 1.32) * (rennbahn ? 0.92 : 1); // beim Rennen will man nah dran sein
     ANSICHT.ort.set(x, 7.6 * k, 12.2 * k);
     ANSICHT.ziel.set(x, hoch ?? 0.7, -0.4);
   }
@@ -395,6 +418,7 @@ export function halleBauen(behaelter) {
       tuer.set(W / 2 - 1.7, 0, D / 2 + 3);
       treffpunkt.set(W / 2 - 1.7, 0, D / 2 - 1);
     }
+    if (spiel === 'rennen') treffpunkt.set(W / 2 - 1.35, 0, D / 2 - 0.9); // hinter den Tribünen
     empfang = null;
     buesche = null;
     if (spiel === 'eingang') { // von aussen: Gäste kommen auf dem Gehweg von rechts
@@ -457,6 +481,7 @@ export function halleBauen(behaelter) {
       eigener = automatBauen([W / 2 - 1.05, -D / 2 + 1.05, -Math.SQRT1_2, Math.SQRT1_2], EIGENER, spiel, aussehen, true);
       bau.add(eigener.g);
     }
+    if (spiel === 'rennen') bahnAufstellen(plan);
     nahSetzen(plan);
     ansichtSetzen(W, D, aussen ? plan.tor.n : 0, vip ? 1.9 : 0);
     return plan;
@@ -466,7 +491,12 @@ export function halleBauen(behaelter) {
   // ---- Aussehen der Automaten und Tische: beim Bau des Zimmers gleich richtig, beim Ausbauen wechseln sie sichtbar ----
   const aussehenVon = (s, i = s.aktuell) => { const { id } = ZIMMER[i], { stufen } = s.zimmer[i], g = generation(id, stufen); return g === null ? null : { generation: g, trabanten: trabanten(id, stufen) }; };
   // Beim Selbstspielen: vor dem eigenen Automaten, für hohe Modelle etwas weiter weg, sonst schräg vor dem ersten Tisch. So hängt kein Kronleuchter vor der Kamera, und der ganze Tisch passt neben das Fenster.
-  function nahSetzen({ stellplaetze, spiel } = plan) {
+  function nahSetzen({ stellplaetze, spiel, bahn } = plan) {
+    if (bahn) { // am Ziel, über die Köpfe hinweg
+      const x = bahn.zielX, z = bahn.z0 + bahn.r, k = bahn.breit / 2.6;
+      nahAnsicht = { ort: new THREE.Vector3(x + 4.2 * k, 3.4 + 0.3 * k, z + 3.7 * k), ziel: new THREE.Vector3(x - 0.4 * k, 0.75, z - 0.9 * k) };
+      return;
+    }
     if (!eigener) {
       const [tx, tz] = stellplaetze[0], frei = (behaelter.clientWidth - 2 * nahVersatz[0]) / behaelter.clientHeight, hoch = 2 * 4.4 * Math.tan(THREE.MathUtils.degToRad(kamera.fov / 2)), k = Math.max(1, (spiel === 'blackjack' ? 2.7 : 3.4) / (hoch * frei));
       nahAnsicht = { ort: new THREE.Vector3(tx + 2.5 * k, 0.9 + 2.4 * k, tz + 2.7 * k), ziel: new THREE.Vector3(tx, 0.95, tz) };
@@ -480,20 +510,20 @@ export function halleBauen(behaelter) {
     gesehen[s.aktuell] = neu;
     if (neu.generation === alt.generation && neu.trabanten === alt.trabanten) return;
     aussehen = neu;
-    const alle = eigener ? [...automaten, eigener] : automaten, schritt = Math.min(WECHSEL.abstand, WECHSEL.zusammen / alle.length), gross = neu.generation > alt.generation;
+    const alle = geraete(), schritt = Math.min(WECHSEL.abstand, WECHSEL.zusammen / alle.length), gross = neu.generation > alt.generation;
     const zurueck = !gross && (neu.generation < alt.generation || neu.trabanten < alt.trabanten); // alles zurückgesetzt
     alle.forEach((a, i) => {
       const modell = a.holen(neu); // jetzt gleich für alle, sonst stockt mitten im Wechsel das Bild
       a.modell.dehnen(1, 1); // falls der vorige Wechsel noch läuft
       a.wechsel = zurueck || ruhig.matches ? null : { t: -i * schritt - (betreten ? WECHSEL.warten : 0), gross, modell };
-      if (!a.wechsel) umziehen(a, modell); else if (!i || a === eigener) renderer.compile(modell.g, kamera, szene); // damit das erste Bild danach nicht stockt
+      if (!a.wechsel) umziehen(a, modell); else if (!i || a === eigener || a === rennbahn) renderer.compile(modell.g, kamera, szene); // damit das erste Bild danach nicht stockt
     });
     alteFreigeben();
   }
   // Ein gemaltes Bild gehört allen Geräten einer Generation gemeinsam. Von der Grafikkarte kommt es erst, wenn das letzte gewechselt hat. Wird es wieder gebraucht, lädt Three.js es von selbst neu.
   const alteBilder = new Set(), bilderVon = (a, tun) => a.modell?.g.traverse((o) => { if (o.material?.map) tun(o.material.map); });
   function alteFreigeben(alle = false) { // alle: Das Zimmer wird abgeräumt
-    const da = eigener ? [...automaten, eigener] : automaten;
+    const da = geraete();
     if (!alle && da.some((a) => a.wechsel)) return;
     for (const a of da) bilderVon(a, (b) => (alle ? alteBilder.add(b) : alteBilder.delete(b)));
     for (const b of alteBilder) b.dispose();
@@ -516,6 +546,23 @@ export function halleBauen(behaelter) {
     if (w.t >= dauer || !w.gross) { a.modell.dehnen(1, 1); a.wechsel = null; alteFreigeben(); return; }
     const u = (w.t - tausch) / (dauer - tausch), feder = Math.exp(-5 * u) * Math.cos(8 * u);
     if (u < 0) a.modell.dehnen(...(w.modell ? [1 - 0.1 * (1 + u), 1 - 0.35 * (1 + u) ** 2] : [0.01, 0.01])); else a.modell.dehnen(1 + 0.14 * feder, 1 - 0.5 * feder);
+  }
+
+  // ---- Pferderennen: Bahn und Tiere (rennbahn.js), die Leute auf den Tribünen schauen dem führenden Tier nach und jubeln ----
+  function bahnAufstellen({ bahn }) {
+    rennbahn = rennbahnBauen(bahn);
+    rennbahn.anziehen(rennbahn.holen(aussehen));
+    rennbahn.g.userData.felder = bahn.felder(); // niemand geht über die Bahn
+    rennbahn.beimSieg = (tier, x, z) => { if (!ruhig.matches && !nah) for (const s of [-1, 1]) funken.zuenden(x, z + s * bahn.breit * 0.4, 2.6, RENNEN.farben[tier], false); };
+    bau.add(rennbahn.g);
+  }
+  const aufPodest = (x, z) => (rennbahn ? automaten.reduce((hoch, { g: { position: o } }) => Math.max(hoch, podesthoehe(x - o.x, z - o.z)), 0) : 0);
+  function zuschauen(f) { // der Körper dreht sich nur wenig mit, den Rest macht der Kopf
+    const { x, z } = f.g.position, [vx, vz] = rennbahn.vorne, w = Math.max(-1.2, Math.min(1.2, Math.atan2(x - vx, z - vz)));
+    f.blick = Math.max(-0.4, Math.min(0.4, w));
+    f.schaut = w - f.blick;
+    f.mut ??= 0.12 + Math.random() * 0.7;
+    f.jubelt = !ruhig.matches && (rennbahn.spannung > f.mut || f.jubelBis > leuchtuhr);
   }
 
   function figurSchicken(f, ...punkte) {
@@ -596,7 +643,7 @@ export function halleBauen(behaelter) {
     const r = zufall(nr * 97 + 5), orte = [], viele = Math.min(60, Math.round((x1 - x0) * (z1 - z0) * (id === 'toiletten' ? 0.62 : 0.46)));
     for (let k = 0; k < 900 && orte.length < viele; k++) {
       const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0);
-      if (leute.begehbar({ x, z }) && orte.every(([a, b]) => Math.hypot(a - x, b - z) > 0.75)) orte.push([x, z]);
+      if (leute.begehbar({ x, z }) && !aufPodest(x, z) && orte.every(([a, b]) => Math.hypot(a - x, b - z) > 0.75)) orte.push([x, z]);
     }
     const ecken = aussen ? [[W / 2 - 0.4, -D / 2 + 0.7]] : [[-W / 2 + 0.55, D / 2 - 0.45], [-W / 2 + 0.5, -D / 2 + 0.5]];
     ecken.forEach(([x, z], k) => orte.splice(Math.round(orte.length * (0.45 + 0.3 * k)), 0, [x, z, 'sack'])); // Müllsäcke stehen erst da, wenn es schlimm ist
@@ -908,7 +955,7 @@ export function halleBauen(behaelter) {
     if (zier) { bau.remove(zier.g); zier.wegraeumen(); }
     if (huelle && da.includes('gluecksrad') !== huelle.rad) huelleBauen(plan, !huelle.rad);
     const [wx, wz] = fassade?.wagen ?? [-breite / 2 + 1, 0.8];
-    zier = huelle ? schmuckBauen({ da, id, stil: plan.stil, name: ZIMMER[s.aktuell].name.toUpperCase(), breite, tiefe, waschtisch: plan.waschtisch, theken: spiel === 'bar' ? plan.stellplaetze.slice(0, automaten.length) : [], becher: automaten.flatMap((a) => a.becher ?? []) })
+    zier = huelle ? schmuckBauen({ da, id, stil: plan.stil, name: ZIMMER[s.aktuell].name.toUpperCase(), breite, tiefe, waschtisch: plan.waschtisch, putzwagen: plan.putzwagen, theken: spiel === 'bar' ? plan.stellplaetze.slice(0, automaten.length) : [], becher: automaten.flatMap((a) => a.becher ?? []) })
       : putzwagenBauen(z.putzkraft ? [wx, -tiefe / 2 + wz, 0.3] : null);
     zier.bewegen(leuchtuhr, 0);
     bandzeit = -99;
@@ -942,7 +989,7 @@ export function halleBauen(behaelter) {
     const n = eingang ? 1 : z.einheiten;
     while (automaten.length < n) {
       const i = automaten.length, ort = plan.stellplaetze[i];
-      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel, aussehen) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : tischAufstellen(ort, plan.spiel, i, plan.breite / 2 - 1.7, aussehen);
+      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel, aussehen) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : rennbahn ? tribueneAufstellen(ort, aussehen) : tischAufstellen(ort, plan.spiel, i, plan.breite / 2 - 1.7, aussehen);
       automaten.push(a);
       bau.add(a.g);
       if (a.modell && !nachbau && !ruhig.matches) a.wechsel = { t: 0, gross: true };
@@ -954,6 +1001,7 @@ export function halleBauen(behaelter) {
       a.wegraeumen?.();
     }
     if (aussehen && !dunkel) { aussehenAbgleichen(s); betreten = false; }
+    rennbahn?.zeigen(z, rundenDauer(s, s.aktuell));
     if (eigener) {
       if (plan.spiel === 'crash') eigener.anschreiben('REKORD IM HAUS', geld(s.statistik.gaeste.hoechster)); else eigener.anschreiben('ZAHLT GÄSTEN', geld(einsatz(s, s.aktuell) * SYMBOLE[0].faktor));
     }
@@ -1044,11 +1092,14 @@ export function halleBauen(behaelter) {
     a.gastId = a.tex ? e.gast.id : null;
     a.malen({ gewinn: e.gewinn > e.einsatz, zeile: bilanz(e.gast) });
     if (plan.spiel === 'roulette') a.gefallen(e.ergebnis.zahl);
+    if (rennbahn && e.gewinn > e.einsatz && figuren.has(e.gast.id)) figuren.get(e.gast.id).jubelBis = leuchtuhr + 3; // auf den Sieger gesetzt
     a.zug = 1;
-    if (ruhig.matches || texteInLuft.length > 30 || !e.einnahme) return;
-    const t = schwebetext(`+${zahl(e.einnahme, e.einnahme < 10 ? 1 : 0)}`);
-    if (a.hebelArm) t.position.copy(a.g.position); else t.position.copy(p.sitz.ort);
-    t.position.y = a.hoehe;
+    if (rennbahn) a.summe = (a.summe ?? 0) + e.einnahme; else betragZeigen(e.einnahme, a.hebelArm ? a.g.position : p.sitz.ort, a.hoehe);
+  }
+  function betragZeigen(betrag, { x, z }, hoehe) {
+    if (ruhig.matches || texteInLuft.length > 30 || !betrag) return;
+    const t = schwebetext(`+${zahl(betrag, betrag < 10 ? 1 : 0)}`);
+    t.position.set(x, hoehe, z);
     if (nah) t.scale.multiplyScalar(0.36); // dort ist die Kamera viel näher
     szene.add(t);
     texteInLuft.push({ t, alter: 0 });
@@ -1072,8 +1123,9 @@ export function halleBauen(behaelter) {
     if (!nah) fliegen(ANSICHT, rechts / 2, unten / 3);
   }
 
-  // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis.
+  // Gleiche Haltezeiten wie die Walzen im Bedienfeld, unabhängig vom Ergebnis. Beim Rennen { tier }: Über diesem schwebt ein Pfeil, null = keiner.
   function eigeneRundeZeigen(r) {
+    if (rennbahn) rennbahn.tier = r?.tier ?? null;
     if (!eigener || !r.walzen) return;
     eigener.zug = 1;
     eigeneRunde = { r, t: ruhig.matches ? 9 : 0, bild: 0 };
@@ -1107,8 +1159,9 @@ export function halleBauen(behaelter) {
 
   // Setzt nur die Haltung (Beine, Arme, Wippen) und bewegt die Figur nicht. laeuft: true oder Meter pro Sekunde. f.bewaffnet: beide Arme halten die Waffe.
   function gehbild(f, dt, laeuft) {
-    const spielt = f.automat && !f.unterwegs && !f.sitz?.ruhig, rolle = f.g?.userData.merkmale?.rolle;
-    haltung(f, dt, { laeuft: laeuft === true ? 1.2 : Number(laeuft) || 0, art: spielt ? 'spielen' : rolle === 'croupier' && !f.tisch ? 'personal' : rolle, zug: (f.automat ?? f.tisch)?.zug, ruhig: ruhig.matches });
+    const dabei = f.automat && !f.unterwegs && !f.sitz?.ruhig, schaut = dabei && f.sitz.tribuene, spielt = dabei && !schaut, rolle = f.g?.userData.merkmale?.rolle;
+    if (schaut) zuschauen(f);
+    haltung(f, dt, { laeuft: laeuft === true ? 1.2 : Number(laeuft) || 0, schaut: schaut ? f.schaut : undefined, art: schaut ? (f.jubelt ? 'jubeln' : 'stehen') : spielt ? 'spielen' : rolle === 'croupier' && !f.tisch ? 'personal' : rolle, zug: (f.automat ?? f.tisch)?.zug, ruhig: ruhig.matches });
   }
 
   function figurBewegen(f, dt) {
@@ -1116,6 +1169,7 @@ export function halleBauen(behaelter) {
     if (!f.gelenke) return autoFahren(f, dt);
     g.visible = f.da !== false;
     if (f.tuergang === 'drin') return;
+    g.position.y = aufPodest(g.position.x, g.position.z);
     const soll = f.unterwegs ? f.richtung ?? g.rotation.y : f.blick ?? 0;
     const unterschied = Math.atan2(Math.sin(soll - g.rotation.y), Math.cos(soll - g.rotation.y));
     g.rotation.y += Math.max(-dt * 6.5, Math.min(dt * 6.5, unterschied * Math.min(1, dt * 9)));
@@ -1246,7 +1300,8 @@ export function halleBauen(behaelter) {
     const stehende = [...personal, ...eintreiber, ...tuersteher, gastgeberin, ...automaten.map((a) => a.mitarbeiter)].filter(Boolean);
     for (const f of stehende) gehbild(f, dt, 0);
     schatten.stellen([...[...figuren.values()].filter((f) => f.gelenke), ...stehende].map((f) => f.g));
-    for (const a of eigener ? [...automaten, eigener] : automaten) {
+    rennbahn?.schritt(dt, ruhig.matches);
+    for (const a of geraete()) {
       a.zug = Math.max(0, a.zug - dt * 2.4);
       if (a.dreht) a.dreht.rotation.y += dt * (0.6 + a.zug * 5);
       for (const t of a.tueren ?? []) if (t.fluegel) { // Schiebetür: offen steht jeder Flügel ganz vor der festen Scheibe daneben
@@ -1256,6 +1311,7 @@ export function halleBauen(behaelter) {
         else t.fluegel.forEach((f, k) => { f.position.x = t.x + (k ? 1 : -1) * t.breite * (0.25 + t.offen * 0.5); });
       }
       if (a.wechsel) wechselBewegen(a, dt);
+      if (a.summe) { const { x, z } = a.g.position; betragZeigen(a.summe, { x, z: z + 1.3 }, a.hoehe); a.summe = 0; } // nach dem Rennen eine Summe je Tribüne statt dreissig gleicher Beträge
       if (a.gefallen) a.anschreiben(dt);
       if (a.hebel) a.hebel.rotation.x = -Math.sin(a.zug * Math.PI) * 0.9;
       if (!ruhig.matches) a.modell?.bewegen?.(leuchtuhr);
@@ -1353,6 +1409,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, platzMachen, eigenerAutomat, eigeneRunde: eigeneRundeZeigen, rennlage: () => rennbahn?.lage() ?? null };
   return schnittstelle;
 }

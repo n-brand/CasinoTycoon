@@ -9,6 +9,7 @@ const { raumBauen } = await import('../js/teile/raum.js');
 const { schmuckBauen, RADPLATZ } = await import('../js/teile/schmuck.js');
 const { reiheBauen } = await import('../js/teile/einrichtung.js');
 const { TISCHMASS } = await import('../js/teile/tische.js');
+const { TRIBUENE } = await import('../js/teile/rennbahn.js');
 const { umgebungLesen } = await import('../js/teile/gehen.js');
 
 assert.ok(B, 'Bühne');
@@ -17,7 +18,7 @@ const netze = (g) => { const l = []; g.traverse((o) => { if (o.isMesh || o.isPoi
 const huelleVon = ({ plan }) => raumBauen({ ...plan, hoehe: 4.4, tuerZ: plan.tiefe / 2 - 2.4, platz: [[plan.tiefe * RADPLATZ, 0.95]] });
 // Wo sitzt oder steht jeder Gast, und wo kommt er herein?
 function plaetze({ d, plan, einheiten }) {
-  const tisch = d.spiel === 'bar' ? reiheBauen('bar') : TISCHMASS[d.spiel];
+  const tisch = d.spiel === 'bar' ? reiheBauen('bar') : d.spiel === 'rennen' ? TRIBUENE : TISCHMASS[d.spiel];
   return [...plan.stellplaetze.slice(0, einheiten).flatMap(([x, z, dx, dz]) => (tisch ? tisch.sitze.map(([sx, sz]) => [x + sx, z + sz]) : [[x + dx * 1.2, z + dz * 1.2]])), [plan.breite / 2 - 0.4, plan.tiefe / 2 - 2.4], [plan.breite / 2 - 3.2, plan.tiefe / 2 - 2.9]];
 }
 
@@ -44,11 +45,11 @@ test('Wände: Säulen, Vorhänge und Rohre ragen höchstens 35 cm in den Raum, v
 
 test('Schmuck: Voll ausgebaut bleibt neben jedem Gästeplatz und an der Tür genug Platz', () => {
   for (const z of zimmer) {
-    const { plan, d, groesse, einheiten } = z, { breite, tiefe, id, stil, waschtisch } = plan, name = `${d.id} ${groesse}`, tisch = TISCHMASS[d.spiel]?.becher;
+    const { plan, d, groesse, einheiten } = z, { breite, tiefe, id, stil, waschtisch, putzwagen } = plan, name = `${d.id} ${groesse}`, tisch = d.spiel === 'rennen' ? TRIBUENE.becher : TISCHMASS[d.spiel]?.becher;
     const becher = plan.stellplaetze.slice(0, einheiten).flatMap(([x, zz, dx, dz]) => (tisch ? tisch.map(([a, y, b]) => [x + a, y, zz + b]) : [[x - dz * 0.675 + dx * 0.62, 0, zz + dx * 0.675 + dz * 0.62]]));
     for (const n of [15, 6]) { // am Schluss und in der Mitte des Ausbaus
       const da = [...schmuck(id, { werbung: n, getraenke: n, personal: n }), 'putzwagen'];
-      const { g, orte } = schmuckBauen({ da, id, stil, name: d.name, breite, tiefe, becher: d.art === 'spiel' ? becher : [], theken: d.id === 'bar' ? plan.stellplaetze.slice(0, einheiten) : [], waschtisch }), { moebel } = umgebungLesen(g);
+      const { g, orte } = schmuckBauen({ da, id, stil, name: d.name, breite, tiefe, becher: d.art === 'spiel' ? becher : [], theken: d.id === 'bar' ? plan.stellplaetze.slice(0, einheiten) : [], waschtisch, putzwagen }), { moebel } = umgebungLesen(g);
       assert.ok(netze(g).length <= 11 && dreiecke(g) < 40_000, `${name}: ${netze(g).length} Netze, ${Math.round(dreiecke(g))} Dreiecke`);
       for (const [x, zz] of plaetze(z)) {
         const nah = moebel.reduce((n, [a, b]) => Math.min(n, Math.hypot(a - x, b - zz)), 9);

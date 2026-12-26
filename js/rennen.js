@@ -3,7 +3,7 @@
 import { RENNEN } from './balance.js';
 
 const SCHRITT = 0.05; // Sekunden, in diesem Takt weichen sie einander aus
-const KOERPER = { lang: 2.1, breit: 0.56 }, JE_METER = 1 / 3.4; // Pferd mit Reiter auf einer 3.4 m breiten Bahn, auf schmaleren sind alle entsprechend kleiner. So passen immer sechs nebeneinander.
+const KOERPER = { lang: 2.35, breit: 0.56 }, JE_METER = 1 / 3.4; // Pferd mit Reiter auf einer 3.4 m breiten Bahn, auf schmaleren sind alle entsprechend kleiner. So passen immer sechs nebeneinander.
 const FEIN = 160; // Stützstellen für das Tempo eines Tiers
 
 const zufallAus = (saat) => { let a = Math.floor(saat * 4294967296) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
@@ -17,17 +17,24 @@ function verlauf(rng) {
   return { am, schluss: tempo(1) * FEIN / ganz }; // schluss: Tempo an der Ziellinie, 1 = Schnitt
 }
 
-// Raum und Bahn je Zimmergrösse, in Metern. Zwei Geraden, je 2 * g lang, und zwei Halbkreise um (g, z0) und (-g, z0). Gelaufen wird von oben gesehen gegen den Uhrzeigersinn, das Ziel liegt vorne bei x 0, die Tribünen stehen davor (ab vorne).
+// Raum und Bahn je Zimmergrösse, in Metern. Zwei Geraden, je 2 * g lang, und zwei Halbkreise um (g, z0) und (-g, z0). Gelaufen wird von oben gesehen gegen den Uhrzeigersinn. Vorne, vor den Tribünen, liegt links das Ziel (x: zielX) und rechts der Start, beide auf der Geraden.
 // Strecken zählen auf der zweiten Spur von innen, dort laufen die meisten. In der Kurve ist darum schneller, wer weiter aussen läuft, und etwas langsamer, wer ganz innen ist. enge: so viel näher rücken dort innen zwei hintereinander zusammen.
 export function bahnmass(groesse) {
   const breite = 13.4 + groesse * 1.5, tiefe = 12.4 + groesse * 0.95, b = (tiefe - 4.7) / 2, breit = 2.6 + (b - 3.85) * 0.526, z0 = b + 0.75 - tiefe / 2, g = breite / 2 - 0.8 - b, r = b - breit / 2;
-  const dick = KOERPER.breit * breit * JE_METER, innen = r - (breit - dick) / 2, ideal = innen + dick, laenge = 4 * g + 2 * Math.PI * ideal, bogen = [0, 1, 0, 1, 0], stuecke = (R) => [g, Math.PI * R, 2 * g, Math.PI * R, g], rund = (x, n) => ((x % n) + n) % n;
+  const dick = KOERPER.breit * breit * JE_METER, innen = r - (breit - dick) / 2, ideal = innen + dick, laenge = 4 * g + 2 * Math.PI * ideal, bogen = [0, 1, 0, 1, 0], stuecke = (R) => [g, Math.PI * R, 2 * g, Math.PI * R, g], rund = (x, n) => ((x % n) + n) % n, zielX = -0.55 * g;
   return {
-    breite, tiefe, b, g, r, z0, breit, laenge, auslauf: laenge * 0.14, enge: ideal / innen, vorne: z0 + b,
+    breite, tiefe, b, g, r, z0, breit, laenge, auslauf: laenge * 0.14, enge: ideal / innen, vorne: z0 + b, zielX,
+    platz: (k) => ((2 * k) / 5 - 1) * (breit - dick) / 2, // Startplatz 0 bis 5 von innen, als Meter neben der Bahnmitte
+    // Alles innerhalb des äusseren Geländers als Punkte [x, z], für die Wege der Leute darum herum (gehen.js)
+    felder() {
+      const punkte = [], aussen = b + 0.12, halb = breite / 2;
+      for (let x = -halb; x <= halb; x += 0.2) for (let z = z0 - aussen; z <= z0 + aussen; z += 0.1) if (Math.hypot(Math.max(0, Math.abs(x) - g), z - z0) <= aussen) punkte.push([x, z]);
+      return punkte;
+    },
     // Punkt [x, z] auf der Bahn. p: Meter ab der Ziellinie, quer: Meter neben der Bahnmitte, minus = innen, vor: noch so viele Meter weiter auf derselben Spur
     ort(p, quer = 0, vor = 0) {
       const R = r + quer, spur = stuecke(R), mass = stuecke(ideal);
-      let s = rund(p, laenge), k = 0, weg = 0;
+      let s = rund(p + zielX, laenge), k = 0, weg = 0;
       while (k < 4 && s > mass[k]) { weg += spur[k]; s -= mass[k++]; }
       s = rund(weg + s * (bogen[k] ? R / ideal : 1) + vor, 4 * g + 2 * Math.PI * R);
       for (k = 0; k < 4 && s > spur[k]; k++) s -= spur[k];

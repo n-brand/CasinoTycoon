@@ -194,9 +194,9 @@ export function putzwagenBauen(platz) {
   return { g, orte: platz ? { putzwagen: [[platz[0], 0, platz[1]]] } : {}, schreiben() {}, bewegen() {}, wegraeumen() { g.traverse((o) => o.geometry?.dispose()); } };
 }
 
-// Baut den ganzen Schmuck eines Zimmers. da: Liste aus schmuck(), becher: [x, y, z] je Platz (y über 0: steht schon auf einem Tisch), theken: [x, z] je Bartheke, waschtisch: [x, z] in den Toiletten.
+// Baut den ganzen Schmuck eines Zimmers. da: Liste aus schmuck(), becher: [x, y, z] je Platz (y über 0: steht schon auf einem Tisch), theken: [x, z] je Bartheke, waschtisch: [x, z] in den Toiletten, putzwagen: [x, z, Drehung], wenn er nicht vorne rechts stehen kann.
 // Zurück: { g, orte: { was: [[x, y, z], ...] }, schreiben(Text fürs Laufband), bewegen(Sekunden, dt), wegraeumen() }
-export function schmuckBauen({ da, id, stil, name, breite: W, tiefe: D, becher = [], theken = [], waschtisch }) {
+export function schmuckBauen({ da, id, stil, name, breite: W, tiefe: D, becher = [], theken = [], waschtisch, putzwagen: [px, pz, pw] = [W / 2 - 1.9, D / 2 - 0.75, -0.4] }) {
   const F = FARBEN[id], g = new THREE.Group(), S = sammler(), orte = {}, hat = (was) => da.includes(was), bewegt = [], eigen = [];
   function stellen(was, teil, x, y, z, ry = 0, ...mehr) {
     const T = sammler(), o = new THREE.Group();
@@ -283,7 +283,7 @@ export function schmuckBauen({ da, id, stil, name, breite: W, tiefe: D, becher =
     if (hat('spiegel')) stellen('spiegel', 'spiegel', -W / 2 + 0.02, 2.3, z, Math.PI / 2);
   }
   if (hat('pflanze')) stellen('pflanze', 'pflanze', W / 2 - 0.65, 0, hinten + 0.65);
-  if (hat('putzwagen')) stellen('putzwagen', 'putzwagen', W / 2 - 1.9, 0, D / 2 - 0.75, -0.4);
+  if (hat('putzwagen')) stellen('putzwagen', 'putzwagen', px, 0, pz, pw);
 
   S.fertig(g);
   return {

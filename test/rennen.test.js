@@ -142,35 +142,35 @@ test('Lauf: Niemand läuft rückwärts, springt zur Seite oder durch einen ander
       jetzt.forEach((l, i) => {
         assert.ok(l.p >= alt[i].p - 1e-9, 'rückwärts');
         assert.ok(Math.abs(l.quer) <= (breit - dick) / 2 + 1e-6, 'über das Geländer');
-        schnellste = Math.max(schnellste, Math.abs(l.quer - alt[i].quer) * 30);
+        schnellste = Math.max(schnellste, Math.abs(l.quer - alt[i].quer) * 30 / plan.mass);
         for (let k = 0; k < i; k++) if (Math.abs(l.p - jetzt[k].p) < lang * 0.94) engste = Math.min(engste, Math.abs(l.quer - jetzt[k].quer) / dick);
       });
       alt = jetzt;
     }
   }
   assert.ok(engste > 0.9, `zwei Tiere kommen sich auf ${engste.toFixed(2)} Körperbreiten nahe`);
-  assert.ok(schnellste < 2.4, `seitwärts mit ${schnellste.toFixed(1)} m/s`);
+  assert.ok(schnellste < 2.4, `seitwärts mit ${schnellste.toFixed(1)} m/s, auf volle Grösse gerechnet`);
 });
 
 test('Bahn: eine Runde passt in jeden Raum, hört dort auf, wo sie anfängt, und die Tiere darauf laufen nicht durcheinander', () => {
   const abstand = ([a, b], [c, d]) => Math.hypot(a - c, b - d);
   for (const groesse of [0, 1, 2, 3, 4]) {
-    const { ort, laenge, breit, breite, tiefe, auslauf, vorne } = bahnmass(groesse);
+    const { ort, laenge, breit, breite, tiefe, auslauf, vorne, g, zielX } = bahnmass(groesse);
     for (const quer of [-breit / 2, 0, breit / 2]) {
-      nah(abstand(ort(0, quer), ort(laenge, quer)), 0, 1e-6, 'zu'); nah(ort(0, quer)[0], 0, 1e-9, 'Ziel in der Mitte');
+      nah(abstand(ort(0, quer), ort(laenge, quer)), 0, 1e-6, 'zu'); nah(ort(0, quer)[0], zielX, 1e-9, 'Ziel'); nah(ort(auslauf, quer)[0], zielX + auslauf, 1e-9, 'Start');
       for (let p = 0; p < laenge; p += 0.25) {
         const [x, z] = ort(p, quer);
         assert.ok(Math.abs(x) <= breite / 2 - 0.8 + 1e-6 && z >= -tiefe / 2 + 0.75 - 1e-6 && z <= vorne + 1e-6, `Grösse ${groesse}: ${x}, ${z}`);
         nah(abstand(ort(p, quer), ort(p, quer, 0.05)), 0.05, 1e-3, 'vor zählt in echten Metern');
       }
     }
-    assert.ok(vorne < tiefe / 2 - 3.9 && auslauf > 2, 'davor passen die Tribünen');
+    assert.ok(vorne < tiefe / 2 - 3.9 && auslauf > 2 && zielX > -g && zielX + auslauf < g, 'davor passen die Tribünen, und Ziel und Start liegen auf der Geraden');
   }
   // Rumpf mit Reiter als Rechteck, 1.35 auf 0.5 m bei voller Grösse: So tief stecken zwei höchstens ineinander
   const tief = (A, B) => Math.min(...[A, B].flatMap(({ dreh }) => [[Math.sin(dreh), Math.cos(dreh)], [Math.cos(dreh), -Math.sin(dreh)]]).map((n) => { const [a, b] = [A, B].map(({ ecken }) => ecken.map(([x, z]) => x * n[0] + z * n[1])); return Math.min(Math.max(...a) - Math.min(...b), Math.max(...b) - Math.min(...a)); }));
   let schlimmste = 0;
   for (const { sekunden, pause, bahn, plan } of plaene(14, zufall(91))) for (let t = 0; t < sekunden + pause; t += 0.1) {
-    const tiere = plan.lage(t).map(({ p, quer }) => { const h = 0.5 * plan.mass, [v, n] = [h, -h].map((x) => bahn.ort(p + plan.auslauf, quer, x)), dreh = Math.atan2(v[0] - n[0], v[1] - n[1]), m = [(v[0] + n[0]) / 2, (v[1] + n[1]) / 2]; return { m, dreh, nase: bahn.ort(p + plan.auslauf, quer, 1.25 * plan.mass), ecken: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([l, b]) => [m[0] + (Math.sin(dreh) * l * 0.675 + Math.cos(dreh) * b * 0.25) * plan.mass, m[1] + (Math.cos(dreh) * l * 0.675 - Math.sin(dreh) * b * 0.25) * plan.mass]) }; });
+    const tiere = plan.lage(t).map(({ p, quer }) => { const h = 0.5 * plan.mass, [v, n] = [h, -h].map((x) => bahn.ort(p + plan.auslauf, quer, x)), dreh = Math.atan2(v[0] - n[0], v[1] - n[1]), m = [(v[0] + n[0]) / 2, (v[1] + n[1]) / 2]; return { m, dreh, nase: bahn.ort(p + plan.auslauf, quer, 1.52 * plan.mass), ecken: [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([l, b]) => [m[0] + (Math.sin(dreh) * l * 0.675 + Math.cos(dreh) * b * 0.25) * plan.mass, m[1] + (Math.cos(dreh) * l * 0.675 - Math.sin(dreh) * b * 0.25) * plan.mass]) }; });
     tiere.forEach((a, i) => tiere.forEach((b, k) => {
       if (k < i && abstand(a.m, b.m) < 1.5) schlimmste = Math.max(schlimmste, tief(a, b) / plan.mass);
       const x = a.nase[0] - b.m[0], z = a.nase[1] - b.m[1], laengs = Math.abs(x * Math.sin(b.dreh) + z * Math.cos(b.dreh)), quer = Math.abs(x * Math.cos(b.dreh) - z * Math.sin(b.dreh));
