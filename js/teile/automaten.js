@@ -19,7 +19,7 @@ function scheinstoff(farbe, kraft, sprite = false) {
   return scheine.get(name);
 }
 const bodenplatte = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-function bodenschein(farbe, breite, kraft) {
+export function bodenschein(farbe, breite, kraft) {
   const m = new THREE.Mesh(bodenplatte, scheinstoff(farbe, kraft));
   m.scale.set(breite, 1, breite);
   m.position.y = 0.012;
@@ -292,7 +292,7 @@ function gold(fein, crash) {
 
 // ---- 6 Diamant und UFO ----
 let kristallstoff;
-function kristall() { // geschliffenes Glas: Dreiecke in vielen Blautönen mit hellen Kanten
+export function kristall() { // geschliffenes Glas: Dreiecke in vielen Blautönen mit hellen Kanten
   if (kristallstoff) return kristallstoff;
   const t = canvasTex(512, 512, (c, w, h) => {
     const n = 7, r = zufall(5), P = [], ton = () => { const l = r(); return l < 0.16 ? '#eafcff' : l < 0.4 ? '#8fdcff' : l < 0.66 ? '#3fa4ee' : l < 0.88 ? '#1d6fc4' : '#0d4590'; };

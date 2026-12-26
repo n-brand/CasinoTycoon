@@ -250,6 +250,15 @@ test('Umgebung: ein Gerät mit eigenem Umriss zählt als einfaches Rechteck, sei
   for (let a = 1.25; a < 2.4; a += 0.1) for (let b = 0.55; b < 1.5; b += 0.1) assert.ok(moebel.some(([mx, mz]) => Math.abs(mx - a) <= 0.1 && Math.abs(mz - b) <= 0.1), `Lücke bei ${a}, ${b}`);
 });
 
+test('Umgebung: ein Tisch gibt seine belegten Punkte an, nur der Croupier daran wird noch gelesen', () => {
+  const matrixWorld = { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 0, -2, 1] }, teil = { visible: true, isMesh: true, userData: {}, children: [], get geometry() { throw new Error('Teile gelesen'); } };
+  const croupier = { visible: true, userData: { mensch: true }, children: [teil], matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3, 0, -3, 1] } };
+  const tisch = { visible: true, userData: { felder: [[0, 0], [0.5, 0], [0, 0.5]] }, children: [{ visible: true, userData: {}, children: [teil] }, croupier], matrixWorld };
+  const { moebel, steht } = umgebungLesen({ visible: true, userData: {}, children: [tisch], matrixWorld });
+  assert.deepEqual(moebel.map(([x, z]) => [x, z]).sort(), [[3, -1.5], [3, -2], [3.5, -2]]);
+  assert.deepEqual(steht, [p(3, -3)]);
+});
+
 test('Begehbar: neben Möbeln ist Abstand für den Körper, Menschen zählen nicht, ausserhalb ist nichts', () => {
   const leute = leuteBauen([-5, -3, 5, 3]);
   leute.einrichten({ moebel: [[0, 0, 0.5, 0.5]], steht: [p(3, 0)] });

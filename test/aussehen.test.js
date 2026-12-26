@@ -8,8 +8,9 @@ const mit = (einsatz) => ({ einsatz, werbung: 0, getraenke: 0, personal: 0 });
 test('Generation: wechselt genau an den Schwellen und bleibt am Ende auf der letzten', () => {
   for (const [stufe, soll] of [[0, 0], [9, 0], [10, 1], [24, 1], [25, 2], [49, 2], [50, 3], [74, 3], [75, 4], [99, 4], [100, 5], [1000, 5]]) {
     assert.equal(generation('automaten', mit(stufe)), soll, `Automaten Stufe ${stufe}`);
-    assert.equal(generation('crash', mit(stufe)), soll, `Crash Stufe ${stufe}`);
+    for (const id of ['crash', 'blackjack', 'roulette', 'poker']) assert.equal(generation(id, mit(stufe)), soll, `${id} Stufe ${stufe}`);
   }
+  assert.equal(generation('bar', mit(100)), null, 'die Bar kommt noch');
   assert.equal(generation('eingang', mit(100)), null, 'Zimmer ohne Generationen');
 });
 

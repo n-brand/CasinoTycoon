@@ -6,6 +6,8 @@ Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg.
 
+Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generationen, vom Klapptisch bis zum Diamanten (Teil 3 von `docs/ausbau-sichtbar.md`). Das Fenster „Ausbauen“ ist von Anfang an offen.
+
 Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Der Eingang hat je Grösse eine eigene Fassade, vom Bröckelputz bis zum Diamantpalast. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung, ihm (und nur ihm) kann man folgen. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
@@ -17,7 +19,7 @@ Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die be
 
 Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, keine neuen Räume oder grossen Mechaniken. Das Spiel soll simpel, aber gut sein, darum ist auch der Parkplatz vorerst raus. Echte Karten und Rouletteergebnisse auf den 3D-Tischen braucht es nicht.
 
-- Ausbau sichtbar machen (`docs/ausbau-sichtbar.md`), nach Teil 1, 2 und dem Eingang: 3 Tische, 4 Bar und Toiletten mit Waschbecken in sechs Stufen. Jeder Teil wird angesehen, bevor der nächste beginnt
+- Ausbau sichtbar machen (`docs/ausbau-sichtbar.md`), nach Teil 1 bis 3 und dem Eingang bleibt Teil 4: Bar und Toiletten mit Waschbecken in sechs Stufen. Jeder Teil wird angesehen, bevor der nächste beginnt
 - Selbst spielen ist bei Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: mit Karten tauschen. Blackjack ist seit dem 25.12.2026 wieder an, noch ohne Verdoppeln und Teilen
 - Ziel für das späte Spiel, wenn die Räume voll sind
 - Tempo selbst testen, auf einem echten Handy testen

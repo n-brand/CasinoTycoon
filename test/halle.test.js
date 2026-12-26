@@ -7,6 +7,8 @@ import { ZIMMER, DRECK, SCHMUCK } from '../js/balance.js';
 const { halleBauen } = await import('../js/halle.js');
 const { automatHolen } = await import('../js/teile/automaten.js');
 const { figurHolen, FIG_PERSONAL } = await import('../js/teile/figur.js');
+const { tischHolen } = await import('../js/teile/tische.js');
+const { umgebungLesen } = await import('../js/teile/gehen.js');
 
 const halle = halleBauen(behaelter), CRASH = sp.nummer('crash');
 function haus(aendern) { // alle Zimmer offen, sauber, Automaten und Crash gut besetzt
@@ -115,6 +117,61 @@ test('Eigene Runde während des Wechsels: Das Ergebnis steht am Ende auf dem neu
   assert.ok(automaten().some((a) => a.schirm.texte.at(-1) === `+1’234` || a.schirm.texte.at(-1).replace(/\D/g, '') === '1234'), automaten().map((a) => a.schirm.texte.at(-1)).join());
   halle.eigenerAutomat(false);
   spielen(s, 1);
+});
+
+// ---- Spieltische ----
+const zuTisch = new Map(), TISCHZIMMER = ['blackjack', 'roulette', 'poker'];
+for (const spiel of TISCHZIMMER) for (let g = 0; g < 6; g++) zuTisch.set(ersteForm(tischHolen({ spiel, generation: g }).g), `${spiel} ${g}`);
+function tische() {
+  const liste = [];
+  B.szene.traverse((o) => {
+    if (!o.userData.felder) return;
+    const modelle = o.children.filter((k) => !k.userData.mensch), innen = modelle[0].children[0];
+    let turm;
+    o.traverse((x) => { if (x.isMesh && x.material.map?.image.height === 384) turm = x.material.map.image.texte; });
+    liste.push({ gen: zuTisch.get(ersteForm(modelle[0])), modelle: modelle.length, schief: Math.abs(innen.scale.x - innen.scale.y) > 1e-9, croupier: o.children.find((k) => k.userData.mensch), turm });
+  });
+  return liste;
+}
+const tischgens = () => [...new Set(tische().map((t) => t.gen))].join();
+const amTisch = (id, aendern) => { const nr = sp.nummer(id), s = haus((x) => { x.aktuell = nr; Object.assign(x.zimmer[nr], { groesse: 1, einheiten: 4 }); }); aendern?.(s.zimmer[nr]); s.dia.kommt = Infinity; return s; };
+
+test('Tische: wechseln an jeder Schwelle nacheinander, der Croupier und die Hindernisse bleiben, dazugekaufte erscheinen mit Licht', () => {
+  for (const id of TISCHZIMMER) {
+    const s = amTisch(id), z = s.zimmer[s.aktuell];
+    halle.zeichnen(s); spielen(s, 1);
+    assert.equal(tischgens(), `${id} 0`);
+    const leute = tische().map((t) => t.croupier), moebel = () => umgebungLesen(B.szene).moebel.map(String).sort().join(';'), umriss = tische().length && umgebungLesen(B.szene).steht.length;
+    assert.ok(leute.length === 4 && leute.every(Boolean) && umriss >= 4, id);
+    z.gaeste.length = 0;
+    for (const [n, stufe] of [10, 25, 50, 75, 100].entries()) {
+      z.stufen.einsatz = stufe;
+      let gemischt = false, licht = false, dauer = 0, fertig = null;
+      spielen(s, 2.5, { je: () => { dauer += 1 / 30; licht ||= effekt(); const alle = tische(); if (new Set(alle.map((t) => t.gen)).size > 1) gemischt = true; if (fertig === null && alle.every((t) => t.gen === `${id} ${n + 1}` && !t.schief && t.modelle === 1)) fertig = dauer; } });
+      assert.ok(licht && gemischt && fertig < 1.6, `${id} ${n + 1}: Licht ${licht}, nacheinander ${gemischt}, fertig nach ${fertig} s`);
+      assert.deepEqual(tische().map((t) => t.croupier), leute, `${id}: derselbe Croupier`);
+    }
+    z.groesse = 2; spielen(s, 0.3); z.einheiten = 5; // vergrössert, dann einen Tisch dazugekauft
+    let licht = false; spielen(s, 0.2, { je: () => { licht ||= effekt(); } });
+    assert.ok(licht && tische().length === 5 && tischgens() === `${id} 5`);
+    spielen(s, 1);
+    assert.ok(tische().every((t) => !t.schief && t.modelle === 1), id);
+    // Der Weg um die Tische ist in jeder Generation derselbe
+    const vorher = moebel(); z.stufen.einsatz = 0; spielen(s, 1); assert.ok(tischgens() === `${id} 0` && moebel() === vorher, `${id}: zurückgesetzt, gleicher Umriss`);
+  }
+});
+
+test('Roulette: Auf dem Turm stehen genau die Zahlen, die an diesem Tisch gefallen sind, die neueste oben', () => {
+  const s = amTisch('roulette', (z) => { Object.assign(z.stufen, { einsatz: 50, werbung: 15, personal: 12 }); }), echt = halle.ereignis, gefallen = [[], [], [], []];
+  let saat = 11;
+  halle.zeichnen(s);
+  halle.ereignis = (e) => { if (e.art === 'runde' && e.zimmer === s.aktuell) gefallen[Math.floor(e.gast.platz / 4)].unshift(e.ergebnis.zahl); echt(e); };
+  try { spielen(s, 30, { rng: () => (saat = (saat * 16807) % 2147483647) / 2147483647 }); } finally { halle.ereignis = echt; }
+  laufen(1); // auch die letzte steht jetzt da
+  const alle = tische();
+  assert.equal(alle.length, 4);
+  assert.ok(gefallen.some((l) => l.length > 8), 'es wurde gespielt');
+  alle.forEach(({ turm }, i) => { const soll = gefallen[i].slice(0, 7).map(String); assert.deepEqual(turm.slice(-soll.length || turm.length), soll, `Tisch ${i + 1}`); });
 });
 
 // ---- Wände, Schmuck und Personal ----
@@ -226,6 +283,23 @@ test('Speicher: Zimmerwechsel, Ausbau und Dreck lassen nichts liegen', () => {
   assert.ok(nachher[0] <= vorher[0] && nachher[1] <= vorher[1], `Formen ${vorher[0]} -> ${nachher[0]}, Bilder ${vorher[1]} -> ${nachher[1]}`);
 });
 
+test('Speicher: Bilder früherer Generationen bleiben nicht auf der Grafikkarte, weder nach dem Wechsel noch nach dem Verlassen des Zimmers', () => {
+  const gross = () => [...B.bilder].filter((b) => b.image?.width * b.image?.height > 7e5).length, s = haus(); // die gemalten Bilder der Geräte, je rund 1000 x 800 Punkte, dazu einige des Raums
+  s.dia.kommt = Infinity;
+  const bar = () => { s.aktuell = sp.nummer('bar'); halle.zeichnen(s); laufen(0.1); return gross(); };
+  const anfang = bar();
+  for (const id of ['blackjack', 'roulette', 'poker', 'automaten', 'crash']) {
+    const nr = sp.nummer(id), z = s.zimmer[nr];
+    Object.assign(z, { groesse: 1, einheiten: 4 });
+    s.aktuell = nr; halle.zeichnen(s); laufen(0.1);
+    const eines = gross();
+    for (const stufe of [10, 25, 50, 75, 100]) { z.stufen.einsatz = stufe; spielen(s, 2.2); assert.ok(gross() <= eines + 1, `${id} Stufe ${stufe}: ${gross()} grosse Bilder, am Anfang ${eines}`); }
+    z.stufen.einsatz = 10; spielen(s, 0.4); // zurückgesetzt, und gleich darauf mitten im Wechsel hinaus
+    z.stufen.einsatz = 25; spielen(s, 0.3);
+    assert.equal(bar(), anfang, `${id}: in der Bar`);
+  }
+});
+
 test('Tempo: Ist die Grafikkarte zu langsam, wird gröber gezeichnet und danach wieder scharf. Schnelle Bildschirme bekommen höchstens 100 Bilder pro Sekunde.', () => {
   const andere = B.schleife; // eine frische Halle: Die gemeinsame läuft hier immer mit 30 Bildern und hat längst gemerkt, dass gröber nichts bringt
   halleBauen(behaelter).zeichnen(haus());
@@ -241,10 +315,11 @@ test('Tempo: Ist die Grafikkarte zu langsam, wird gröber gezeichnet und danach 
 });
 
 test('Budget: Jedes Zimmer bleibt voll ausgebaut und gut besucht unter 300 Zeichenaufrufen und 300000 Dreiecken', () => {
-  for (const nr of ZIMMER.keys()) {
-    const s = haus((x) => { const z = x.zimmer[nr]; x.aktuell = nr; Object.assign(z, { groesse: ZIMMER[nr].plaetze.length - 1, einheiten: ZIMMER[nr].plaetze.at(-1), dreck: 3 }); Object.assign(z.stufen, { einsatz: 250, werbung: 15, getraenke: 8, personal: 12 }); });
+  const roulette = sp.nummer('roulette'); // dort stehen die aufwendigsten Tische, am meisten Teile haben der dritte und der fünfte
+  for (const [nr, stufe] of [...[...ZIMMER.keys()].map((n) => [n, 250]), [roulette, 25], [roulette, 75]]) {
+    const s = haus((x) => { const z = x.zimmer[nr]; x.aktuell = nr; Object.assign(z, { groesse: ZIMMER[nr].plaetze.length - 1, einheiten: ZIMMER[nr].plaetze.at(-1), dreck: 3 }); Object.assign(z.stufen, { einsatz: stufe, werbung: 15, getraenke: 8, personal: 12 }); });
     let saat = 5, aufrufe = 0, dreiecke = 0;
     spielen(s, 20, { rng: () => (saat = (saat * 16807) % 2147483647) / 2147483647, je: () => { aufrufe = Math.max(aufrufe, B.aufrufe); dreiecke = Math.max(dreiecke, B.dreiecke); } });
-    assert.ok(aufrufe < 300 && dreiecke < 300_000, `${ZIMMER[nr].id}: ${aufrufe} Aufrufe, ${Math.round(dreiecke)} Dreiecke`);
+    assert.ok(aufrufe < 300 && dreiecke < 300_000, `${ZIMMER[nr].id}, Stufe ${stufe}: ${aufrufe} Aufrufe, ${Math.round(dreiecke)} Dreiecke`);
   }
 });
