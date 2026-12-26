@@ -53,7 +53,6 @@ Schäbig, Klassisch, Lichter, Neon, Gold, Diamant. Jeder Raum hat seine eigene A
 
 - Waschbecken (Wunsch vom 25.12.2026) stehen in den Toiletten und wechseln zusammen mit den Kabinen über „Ausstattung“.
 - Toiletten: Ist eine Kabine frei, steht ihre Tür offen, sonst sähe man das Klo nie. Besetzt geht sie zu.
-- Der eigene Automat „für dich“ macht dieselben Generationen mit und fällt durch ein beleuchtetes Podest auf, nicht mehr durch die goldene Farbe.
 - Auch das Fenster zum Selbstspielen sieht aus wie das Gerät daneben (Wunsch vom 25.12.2026, gebaut für Automaten, Crash, Roulette und Blackjack).
 - Croupiers und Barkeeper stehen wie heute von Anfang an am Tisch. Ihre Kleidung richtet sich nach „Personal“.
 - Nach Stufe 100 ist nicht Schluss: Mit jeder weiteren Verdopplung (125, 150 ...) kreisen zwei kleine Diamanten mehr um den grossen, höchstens zwölf. An den Tischen genauso.
@@ -113,7 +112,7 @@ Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Ver
 
 ## Anzeigen
 
-- Automaten: Auf dem Frontglas steht ab der dritten Generation „7 7 7 zahlt den Einsatz × 200“. Den Betrag beim jetzigen Einsatz der Gäste zeigt die Leuchttafel des eigenen Neon-Automaten, bei Crash steht dort der Rekord im Haus.
+- Automaten: Auf dem Frontglas steht ab der dritten Generation „7 7 7 zahlt den Einsatz × 200“. Der Rekord im Haus steht auf dem Laufband.
 - Andere Räume: „Rekord im Haus …“, der höchste Gewinn eines Gastes im ganzen Haus (`statistik.gaeste.hoechster`).
 - Walzen, Gewinnblitz und die Bilanz des Gastes bleiben an jedem Automaten zu sehen wie heute.
 
@@ -121,7 +120,7 @@ Damit auch das kleinste Zimmer (8.8 × 9 m) nicht vollgestellt ist, hat jede Ver
 
 - Grundlage ist der Stand mit den neuen Figuren (Commit „Neue Figuren“, 24.12.2026). Wege um neue Möbel, für Kellner und Putzkraft gibt es dort schon (`js/teile/gehen.js`), Kleidung in `js/teile/leute.js`.
 - Modelle entstehen im Code wie bisher, ohne Dateien von aussen. Automat und Glücksrad kommen aus Batverse (`js/gotham/spielautomat-modell.js`, `geraete-bau.js`, `js/fahrzeuge/modellbau.js`, `buildGluecksrad` in `js/ui/casino-spiele.js`), als Module kopiert, dort nichts ändern.
-- Jedes Gerät gibt es schlank für die Reihen. Nur der eigene Automat „für dich“ und die Nahansicht beim Selbstspielen dürfen fein sein.
+- Jedes Gerät gibt es nur schlank, auch in der Nahansicht beim Selbstspielen.
 - In der Reihe höchstens 1.3 m breit (Abstand 1.35 m) und 3.2 m hoch, sonst verdecken sie das Schild. Sitzplätze, Wege und Türen bleiben, wo sie sind. Gehwege lesen neue Möbel von selbst ab.
 - Budget im vollsten Raum mit allen Gästen: höchstens 300 Zeichenaufrufe und 300'000 Dreiecke, ein Test prüft jedes Zimmer. Nach Teil 2 sind es bei den vollen Automaten 225 und 244'000, im vollen Roulette 107 und 267'000, nach Teil 3 dort 180 und je nach Generation bis 290'000. Mehr verträgt das Roulettezimmer nicht. Bewegte Bilder werden je Raum einmal gezeichnet, höchstens zehnmal pro Sekunde.
 - Metall und Lack brauchen eine Spiegelung, eine kleine gemalte Umgebung genügt für alles.
