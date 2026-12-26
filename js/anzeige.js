@@ -110,17 +110,18 @@ function fensterSchliessen(zurueck = true) {
   wegnehmen(zurueck);
   ausbauenZeigen();
 }
+const niedrig = () => innerHeight < (innerWidth > 820 ? 520 : 640); // etwa ein Handy quer: Dort verdeckte „Ausbauen“ fast den ganzen Raum und geht nur auf, wenn man es will
 function ausbauenZeigen() {
-  if (ausbauenZu || offen) return;
+  if (ausbauenZu || offen || niedrig()) return;
   nurZimmer = true;
-  reiter = 'ausbau';
   fensterOeffnen('verwalten', $('ausbauenKnopf'), false);
 }
-// Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein
+// Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein. Die Leiste auf dem Handy ist je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
 function platzHalten() {
   if (!daneben(offen)) return;
   const el = $('fenster-verwalten'), breit = innerWidth > 820;
-  raum.platzMachen(breit ? el.offsetWidth + 14 : 0, breit ? 0 : el.offsetHeight);
+  raum.platzMachen(breit ? el.offsetWidth + 14 : 0, breit ? 0 : 200);
+  document.body.style.setProperty('--ueber', `${innerHeight - el.offsetTop}px`); // so weit oben beginnt die Leiste, für alles, was darüber steht
 }
 function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fenster, nicht wenn es von selbst aufgeht
   if (offen === id && oeffner === knopf) return fensterSchliessen();
@@ -143,7 +144,7 @@ function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fens
   if (hinein) el.focus({ preventScroll: true });
 }
 function pauseOeffnen() {
-  wegnehmen(false);
+  if (!daneben(offen)) wegnehmen(false);
   aktion.pause(true);
   setzen($('pauseInfo'), `Tag ${sp.spieltag(stand)}, ${uhrText(stand)} Uhr. Kasse: ${geld(Math.max(0, stand.kasse))}. Dein Spielstand ist gespeichert.`);
   $('pause').showModal();
@@ -151,7 +152,6 @@ function pauseOeffnen() {
 function verwaltenOeffnen(nur, knopf) {
   nurZimmer = nur;
   verwaltet = stand.aktuell; // das Büro beginnt mit dem Zimmer, in dem man steht
-  if (nur) reiter = 'ausbau';
   fensterOeffnen('verwalten', knopf);
 }
 
@@ -246,7 +246,13 @@ export function aufbauen(aktionen, raumBauen) {
     if (offen && !daneben(offen)) fensterSchliessen(); else pauseOeffnen();
   });
   $('pause').addEventListener('close', () => { aktionen.pause(false); ausbauenZeigen(); });
-  addEventListener('resize', platzHalten);
+  let vorherNiedrig = niedrig();
+  addEventListener('resize', () => {
+    if (niedrig() && !vorherNiedrig && daneben(offen)) wegnehmen(false); // Handy gedreht, zurückgedreht kommt es wieder
+    vorherNiedrig = niedrig();
+    platzHalten();
+  });
+  new ResizeObserver(platzHalten).observe($('fenster-verwalten'));
   $('feld-ausbau').lastElementChild.addEventListener('wheel', (e) => { // in schmalen Fenstern liegen die Karten nebeneinander, dann schiebt das Mausrad sie seitlich
     const el = e.currentTarget;
     if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
@@ -256,9 +262,9 @@ export function aufbauen(aktionen, raumBauen) {
   $('pauseWeiter').addEventListener('click', () => $('pause').close());
   $('pauseEinstellungen').addEventListener('click', () => $('einstellungenKnopf').click());
   $('pauseKnopf').addEventListener('click', () => { $('einstellungen').close(); if (!$('pause').open) pauseOeffnen(); });
-  addEventListener('pointerdown', (e) => { // kleine Fenster gehen zu, wenn man daneben klickt
+  addEventListener('click', (e) => { // kleine Fenster gehen zu, wenn man daneben klickt. Erst beim Klick und nicht schon beim Drücken, sonst läge „Ausbauen“ mit seinen Knöpfen bereits unter dem Finger.
     if ((offen === 'info' || offen === 'meldungen') && !e.target.closest(`#fenster-${offen}, #ausbauenKnopf`) && !oeffner.contains(e.target)) fensterSchliessen(false); // der Knopf „Ausbauen“ wechselt selbst
-  });
+  }, true);
 
   $('zielKlappe').insertAdjacentHTML('beforeend', linie('pfeil'));
   klappeBauen('ziel', $('zielKlappe'), $('zielMehr'), false);
@@ -507,12 +513,13 @@ function listeZeichnen(s) {
 function verwaltenZeichnen(s) {
   $('fenster-verwalten').classList.toggle('nurZimmer', nurZimmer);
   setzen($('verwaltenTitel'), nurZimmer ? ZIMMER[s.aktuell].name : 'Büro');
+  const feld = nurZimmer ? 'ausbau' : reiter; // das Büro merkt sich seinen Reiter
   for (const r of REITER) {
-    $(`reiter-${r}`).setAttribute('aria-selected', r === reiter);
-    $(`feld-${r}`).hidden = r !== reiter;
+    $(`reiter-${r}`).setAttribute('aria-selected', r === feld);
+    $(`feld-${r}`).hidden = r !== feld;
   }
-  if (reiter === 'aktionen') return aktionenZeichnen(s);
-  if (reiter === 'statistik') { uebersichtZeichnen(s); return statistikZeichnen(s); }
+  if (feld === 'aktionen') return aktionenZeichnen(s);
+  if (feld === 'statistik') { uebersichtZeichnen(s); return statistikZeichnen(s); }
   if (!nurZimmer) listeZeichnen(s);
   if (!nurZimmer) karteAusbau(s, verwaltet); // neben dem Raum steht der Hausvorteil schon auf seinem eigenen Knopf
   ausbauZeichnen(s, verwaltet);
@@ -751,7 +758,6 @@ export function melden(text, extra, artikel) {
   setTimeout(() => el.remove(), extra ? 9000 : 5000);
 }
 
-let gezeigtes = -1;
 export function zeichnen(s) {
   stand = s;
   if (nurZimmer || verwaltet >= s.zimmer.length) verwaltet = s.aktuell;
@@ -766,8 +772,7 @@ export function zeichnen(s) {
   else if (offen === 'spielen') spielenZeichnen(s);
   else if (offen === 'info') karteInfo(s, s.aktuell);
   else if (offen === 'erfolge') erfolgeZeichnen(s);
-  else ausbauenZeigen(); // beim ersten Mal
-  if (gezeigtes !== s.aktuell) { gezeigtes = s.aktuell; platzHalten(); } // nicht jedes Zimmer hat gleich viele Verbesserungen
+  else ausbauenZeigen(); // beim ersten Mal, und wenn das Handy wieder aufrecht steht
 }
 
 export const ereignisZeigen = (e) => raum.ereignis(e);

@@ -167,7 +167,7 @@ function tischmodell(g, spiel) {
       turmMalen(turm.map.image.getContext('2d'), this.modell.generation, zahlen);
       turm.map.needsUpdate = true;
     },
-    wegraeumen() { turm?.map.dispose(); turm?.dispose(); this.modell.freigeben(); },
+    wegraeumen() { turm?.map.dispose(); turm?.dispose(); },
   };
 }
 // Spieltisch, Theke oder Parkreihe mit den Plätzen der Gäste
@@ -326,6 +326,7 @@ export function halleBauen(behaelter) {
     if (bau) {
       szene.remove(bau);
       bau.traverse((o) => { o.skeleton?.dispose(); freigeben(o); });
+      alteFreigeben(true);
       for (const a of [...automaten, eigener, zier]) a?.wegraeumen?.();
       funken.leeren();
       schmutzWeg();
@@ -487,8 +488,19 @@ export function halleBauen(behaelter) {
       a.wechsel = zurueck || ruhig.matches ? null : { t: -i * schritt - (betreten ? WECHSEL.warten : 0), gross, modell };
       if (!a.wechsel) umziehen(a, modell); else if (!i || a === eigener) renderer.compile(modell.g, kamera, szene); // damit das erste Bild danach nicht stockt
     });
+    alteFreigeben();
+  }
+  // Ein gemaltes Bild gehört allen Geräten einer Generation gemeinsam. Von der Grafikkarte kommt es erst, wenn das letzte gewechselt hat. Wird es wieder gebraucht, lädt Three.js es von selbst neu.
+  const alteBilder = new Set(), bilderVon = (a, tun) => a.modell?.g.traverse((o) => { if (o.material?.map) tun(o.material.map); });
+  function alteFreigeben(alle = false) { // alle: Das Zimmer wird abgeräumt
+    const da = eigener ? [...automaten, eigener] : automaten;
+    if (!alle && da.some((a) => a.wechsel)) return;
+    for (const a of da) bilderVon(a, (b) => (alle ? alteBilder.add(b) : alteBilder.delete(b)));
+    for (const b of alteBilder) b.dispose();
+    alteBilder.clear();
   }
   function umziehen(a, modell) {
+    bilderVon(a, (b) => alteBilder.add(b));
     a.anziehen(modell);
     if (a !== eigener) return;
     nahSetzen();
@@ -501,7 +513,7 @@ export function halleBauen(behaelter) {
     if (w.t < 0) return;
     if (!w.los) { w.los = true; for (const [dx, dz] of a.ringe ?? [[0, 0]]) funken.zuenden(x + dx, z + dz, a.modell.hoehe, GLANZ[aussehen.generation], w.gross); }
     if (w.t >= (w.gross ? tausch : 0) && !w.da) { w.da = true; if (w.modell) umziehen(a, w.modell); }
-    if (w.t >= dauer || !w.gross) { a.modell.dehnen(1, 1); a.wechsel = null; return; }
+    if (w.t >= dauer || !w.gross) { a.modell.dehnen(1, 1); a.wechsel = null; alteFreigeben(); return; }
     const u = (w.t - tausch) / (dauer - tausch), feder = Math.exp(-5 * u) * Math.cos(8 * u);
     if (u < 0) a.modell.dehnen(...(w.modell ? [1 - 0.1 * (1 + u), 1 - 0.35 * (1 + u) ** 2] : [0.01, 0.01])); else a.modell.dehnen(1 + 0.14 * feder, 1 - 0.5 * feder);
   }
@@ -1037,7 +1049,7 @@ export function halleBauen(behaelter) {
     const t = schwebetext(`+${zahl(e.einnahme, e.einnahme < 10 ? 1 : 0)}`);
     if (a.hebelArm) t.position.copy(a.g.position); else t.position.copy(p.sitz.ort);
     t.position.y = a.hoehe;
-    if (nah) t.scale.multiplyScalar(0.5);
+    if (nah) t.scale.multiplyScalar(0.36); // dort ist die Kamera viel näher
     szene.add(t);
     texteInLuft.push({ t, alter: 0 });
   }

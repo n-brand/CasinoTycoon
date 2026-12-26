@@ -305,10 +305,10 @@ function vorlage(spiel, gen) {
   EIGENES[spiel](T);
   const koerper = T.S.fertig(new THREE.Group()), [b, t, z] = WEITE[spiel];
   if (SCHEIN[gen]) { const s = bodenschein(SCHEIN[gen][0], 1, SCHEIN[gen][1]); s.scale.set(b, 1, t); s.position.z = z; koerper.add(s); }
-  return { map, koerper, tafel: T.tafel, rad: spiel === 'roulette' ? radBauen(T) : null, brillant: gen === 5 ? brillantBauen(T) : null };
+  return { koerper, tafel: T.tafel, rad: spiel === 'roulette' ? radBauen(T) : null, brillant: gen === 5 ? brillantBauen(T) : null };
 }
 
-// Zurück: { g, generation, dreht: das Rad oder null, tafel: Netz für den Turm mit den letzten Zahlen oder null, hoehe, bewegen(t) oder null, dehnen(breit, hoch): 1, 1 = normal, freigeben: nimmt das Bild von der Grafikkarte, beim nächsten Zeichnen ist es wieder da }
+// Zurück: { g, generation, dreht: das Rad oder null, tafel: Netz für den Turm mit den letzten Zahlen oder null, hoehe, bewegen(t) oder null, dehnen(breit, hoch): 1, 1 = normal }
 export function tischHolen({ spiel, generation, trabanten = 0 }) {
   const v = einmal(`${spiel}/${generation}`, () => vorlage(spiel, generation)), g = new THREE.Group(), innen = v.koerper.clone(), tun = [], dreht = v.rad?.clone() ?? null, tafel = v.tafel ? new THREE.Mesh(v.tafel, LEER) : null;
   if (dreht) innen.add(dreht);
@@ -321,5 +321,5 @@ export function tischHolen({ spiel, generation, trabanten = 0 }) {
     if (trabanten) { const ring = einmal(`ring/${trabanten}`, () => trabantenBauen(trabanten)).clone(); ring.position.set(x, y, z); innen.add(ring); tun.push((t) => { ring.rotation.y = -t * 0.9; }); }
   }
   g.add(innen);
-  return { g, generation, dreht, tafel, hoehe: 1.3, freigeben: () => v.map.dispose(), bewegen: tun.length ? (t) => { for (const f of tun) f(t); } : null, dehnen(breit, hoch) { innen.scale.set(breit, hoch, breit); } };
+  return { g, generation, dreht, tafel, hoehe: 1.3, bewegen: tun.length ? (t) => { for (const f of tun) f(t); } : null, dehnen(breit, hoch) { innen.scale.set(breit, hoch, breit); } };
 }

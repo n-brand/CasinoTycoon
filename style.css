@@ -290,7 +290,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .nurZimmer .kauf, .nurZimmer .putzen { flex: 0 0 158px; display: grid; grid-template: "bild text" 1fr "knopf knopf" auto / 25px minmax(0, 1fr); gap: 5px 7px; align-items: start; padding: 6px 7px 7px; border: 1px solid var(--linie) !important; border-radius: 9px; background: var(--wand2); scroll-snap-align: start; } .nurZimmer .kauf[hidden] { display: none; }
   .nurZimmer .kauf .bild { height: 25px; } .nurZimmer .kauf b { display: block; font-size: .84rem; line-height: 1.15; } .nurZimmer .kauf small { display: block; font-size: .7rem; line-height: 1.25; } .nurZimmer .kauf p { display: none; font-size: .72rem; line-height: 1.2; } .nurZimmer .kauf .wirkung, .nurZimmer .kauf .bringt:not(:empty) { display: block; }
   .nurZimmer .kauf button { grid-area: knopf; min-height: 34px; padding: 3px 6px; font-size: .92rem; } .nurZimmer .putzen button small:not(:empty) { display: inline; margin-left: 6px; font-size: .74rem; }
-  [data-fenster=ausbauen] .mitte { justify-self: stretch; } [data-fenster=ausbauen] .folgen { bottom: calc(var(--unten) + 350px); } [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 168px); bottom: calc(var(--unten) + 364px); }
+  [data-fenster=ausbauen] .mitte { justify-self: stretch; } [data-fenster=ausbauen] .folgen { bottom: calc(var(--ueber, 385px) + 7px); } [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 168px); bottom: calc(var(--ueber, 385px) + 7px); } /* --ueber: so weit oben beginnt die Leiste (platzHalten) */
   .raumkacheln { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .raumkachel { min-height: 170px; padding: 10px 12px; } .raumkachel svg { width: 64px; height: 64px; }
   .reiter button { flex: 1; padding: 4px; font-size: .9rem; line-height: 1.2; }
   .verwaltung, #verbesserungen, .statistik, .ausbau .karte { grid-template-columns: minmax(0, 1fr); gap: 12px; } #verbesserungen { gap: 0; } .ausbau .karte { gap: 0; } .ausbau .karte dl { grid-area: auto; }
@@ -300,4 +300,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #meldungen { top: calc(var(--oben) + 96px); }
   .halle.flach { inset: calc(var(--oben) + 230px) var(--rand) calc(var(--unten) + 146px); }
 }
+/* Weniger hohe Handys: Karten ohne „Bringt etwa“. Sehr niedrig, etwa quer, geht „Ausbauen“ nur auf Wunsch auf (niedrig in anzeige.js) und liegt dann über den Knöpfen. */
+@media (max-width: 820px) and (max-height: 759px) { .nurZimmer .kauf .bringt:not(:empty) { display: none; } }
+@media (max-width: 820px) and (max-height: 639px) { #fenster-verwalten.nurZimmer { bottom: 8px; } }
 @media (prefers-reduced-motion: reduce) { .putzknopf i { animation: none; } .balken i, #zielKlappe svg { transition: none; } #meldungen div { animation: none; } }

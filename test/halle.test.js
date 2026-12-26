@@ -283,6 +283,23 @@ test('Speicher: Zimmerwechsel, Ausbau und Dreck lassen nichts liegen', () => {
   assert.ok(nachher[0] <= vorher[0] && nachher[1] <= vorher[1], `Formen ${vorher[0]} -> ${nachher[0]}, Bilder ${vorher[1]} -> ${nachher[1]}`);
 });
 
+test('Speicher: Bilder früherer Generationen bleiben nicht auf der Grafikkarte, weder nach dem Wechsel noch nach dem Verlassen des Zimmers', () => {
+  const gross = () => [...B.bilder].filter((b) => b.image?.width * b.image?.height > 7e5).length, s = haus(); // die gemalten Bilder der Geräte, je rund 1000 x 800 Punkte, dazu einige des Raums
+  s.dia.kommt = Infinity;
+  const bar = () => { s.aktuell = sp.nummer('bar'); halle.zeichnen(s); laufen(0.1); return gross(); };
+  const anfang = bar();
+  for (const id of ['blackjack', 'roulette', 'poker', 'automaten', 'crash']) {
+    const nr = sp.nummer(id), z = s.zimmer[nr];
+    Object.assign(z, { groesse: 1, einheiten: 4 });
+    s.aktuell = nr; halle.zeichnen(s); laufen(0.1);
+    const eines = gross();
+    for (const stufe of [10, 25, 50, 75, 100]) { z.stufen.einsatz = stufe; spielen(s, 2.2); assert.ok(gross() <= eines + 1, `${id} Stufe ${stufe}: ${gross()} grosse Bilder, am Anfang ${eines}`); }
+    z.stufen.einsatz = 10; spielen(s, 0.4); // zurückgesetzt, und gleich darauf mitten im Wechsel hinaus
+    z.stufen.einsatz = 25; spielen(s, 0.3);
+    assert.equal(bar(), anfang, `${id}: in der Bar`);
+  }
+});
+
 test('Tempo: Ist die Grafikkarte zu langsam, wird gröber gezeichnet und danach wieder scharf. Schnelle Bildschirme bekommen höchstens 100 Bilder pro Sekunde.', () => {
   const andere = B.schleife; // eine frische Halle: Die gemeinsame läuft hier immer mit 30 Bildern und hat längst gemerkt, dass gröber nichts bringt
   halleBauen(behaelter).zeichnen(haus());
