@@ -1,7 +1,7 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Räume, Büro oder Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK, CRASH } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
@@ -46,7 +46,7 @@ const SPIELHINWEIS = {
   automat: 'Der Hausvorteil ändert die Chancen, die Gewinne bleiben gleich.',
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   roulette: 'Das Rad hat 37 gleich wahrscheinliche Zahlen. Der Hausvorteil ändert nur den Gewinn, nie das Rad.',
-  crash: 'Der Faktor steigt, bis er abstürzt. Jeder Ausstieg ist im Schnitt gleich gut. Wechselst du den Tab, steigst du automatisch aus.',
+  crash: `Der Faktor steigt, bis der Flieger abstürzt, frühestens bei ${CRASH.absturz}×. Aussteigen kannst du ab ${CRASH.ausstieg}×. Jeder Ausstieg ist im Schnitt gleich gut. Das Tempo verrät nichts über den Absturz. Wechselst du den Tab oder schliesst das Fenster, steigst du aus.`,
   poker: 'Fünf Karten aus einem frischen Deck, bezahlt wird nach Blatt. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Ausgelost wird nach den Chancen, egal worauf jemand setzt.',
 };

@@ -1,11 +1,11 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
 //   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)    api.design() -> Ausführung des Geräts, 0 bis 5
 //   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null    api.verpasst()
-import { SYMBOLE, RENNEN } from './balance.js';
+import { SYMBOLE, RENNEN, CRASH } from './balance.js';
 import { runde } from './automat.js';
 import {
   karteZiehen, karteText, karteRot, handWert, blackjackTipp, blackjackErgebnis, dealerSpielen,
-  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, absturzZiehen, crashFaktor, blattZiehen, rennQuote, SPIELE,
+  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, crashRunde, blattZiehen, rennQuote, SPIELE,
 } from './spiele.js';
 import { WALZENBILD } from './symbole.js';
 import { flugMalen, FLUGSTILE } from './teile/flieger.js';
@@ -145,63 +145,107 @@ const BAUEN = {
   },
 
   crash(feld, api) {
-    feld.innerHTML = `<div class="kurve"><canvas width="640" height="260"></canvas><b>1.00×</b></div>
+    feld.innerHTML = `<div class="kurve"><canvas></canvas><b>1.00×</b></div>
       <label class="auto">Automatisch aussteigen bei <select><option value="">nie</option>${[1.5, 2, 3, 5, 10].map((x) => `<option value="${x}">${x}×</option>`).join('')}</select></label>`;
     const flaeche = feld.querySelector('canvas'), c = flaeche.getContext('2d'), anzeige = feld.querySelector('b'), auto = feld.querySelector('select');
-    let lauf = null;
-    const malen = (t, zustand = 0) => { // zustand: 0 im Flug, 1 ausgestiegen, 2 abgestürzt
-      const m = crashFaktor(t), hoch = Math.max(2, m) - 1, breit = Math.max(5, t), design = api.design?.() ?? 1, farbe = KURVE[design][zustand];
-      c.clearRect(0, 0, 640, 260);
-      c.lineWidth = 6;
-      c.lineCap = 'round';
-      c.strokeStyle = farbe;
+    let breit = 0, hoch = 0; // Leinwand in CSS-Pixeln
+    let bild = { flug: null, t: 0, zustand: 0 }; // was zu sehen ist. zustand: 0 im Flug, 1 ausgestiegen, 2 abgestürzt
+    let lauf = null; // laufende Runde: { runde, seit, steht, wecker, naechstes, weg }. seit und steht: wann sie losging und wann sie angehalten wurde, 0 = sie läuft
+
+    // Nach oben zählt der Logarithmus des Faktors, so ist die Bahn überall so steil, wie der Flug dort schnell war. Rechts oben kommt das Gerät allmählich zum Stehen, dafür rückt die Bahn zusammen.
+    function malen() {
+      if (!breit) return;
+      const { flug, t, zustand } = bild, design = api.design?.() ?? 1, farbe = KURVE[design][zustand], punkte = Math.min(2, devicePixelRatio || 1);
+      const [b, h] = [breit, hoch].map((x) => Math.round(x * punkte)), s = Math.min(breit * 0.2, hoch * 0.33); // s: so gross ist das Gerät
+      if (flaeche.width !== b || flaeche.height !== h) Object.assign(flaeche, { width: b, height: h });
+      c.setTransform(punkte, 0, 0, punkte, 0, 0);
+      c.clearRect(0, 0, breit, hoch);
+      const jeSekunde = (breit - s * 1.4) / Math.hypot(t, 4), jeHoehe = (hoch - s) / Math.hypot(flug?.hoehe(t) ?? 0, 0.6);
+      const ort = (u) => [s * 0.8 + u * jeSekunde, hoch - s * 0.5 - (flug?.hoehe(u) ?? 0) * jeHoehe];
+      Object.assign(c, { lineWidth: s * 0.06, lineCap: 'round', lineJoin: 'round', strokeStyle: farbe });
       c.beginPath();
-      for (let k = 0; k <= 60; k++) {
-        const u = (k / 60) * t;
-        c[k ? 'lineTo' : 'moveTo'](...ort(u));
-      }
-      if (design > 1) { c.shadowColor = farbe; c.shadowBlur = 14; }
+      for (let k = 0; k <= 80; k++) c[k ? 'lineTo' : 'moveTo'](...ort((k / 80) * t));
+      if (design > 1) Object.assign(c, { shadowColor: farbe, shadowBlur: s * 0.14 * punkte });
       c.stroke();
       c.shadowBlur = 0;
-      const [x, y] = ort(t), [vx, vy] = ort(Math.max(0, t - 0.25)); // das Fluggerät dieser Generation, Nase in Flugrichtung, beim Absturz kopfüber
-      flugMalen(c, FLUGSTILE[design], Math.min(590, x), Math.max(34, y), 88, zustand === 2 ? 1.1 : t ? Math.atan2(y - vy, x - vx) : -0.12);
-      function ort(u) { return [38 + (u / breit) * 540, 226 - ((Math.exp(u * 0.16) - 1) / hoch) * 178]; }
-    };
-    function ende(faktor, text) {
-      clearInterval(lauf.uhr);
-      document.removeEventListener('visibilitychange', lauf.weg);
-      malen((performance.now() - lauf.seit) / 1000, faktor ? 1 : 2);
-      anzeige.textContent = faktorText(faktor || lauf.absturz);
-      lauf = null;
-      if (!faktor) api.klang('walze');
-      api.fertig(faktor, text);
+      const steil = flug ? Math.atan2(flug.tempo(t) * jeHoehe, jeSekunde) : 0, hebtAb = Math.min(1, t / 0.4);
+      flugMalen(c, FLUGSTILE[design], ...ort(t), s, zustand === 2 ? 1.1 : -0.12 * (1 - hebtAb) - steil * hebtAb); // Nase in Flugrichtung, beim Absturz kopfüber
     }
-    malen(0); // steht bereit
-    const aussteigen = () => {
+
+    const uhr = () => ((lauf.steht || performance.now()) - lauf.seit) / 1000;
+    // Ist die Runde vorbei? Das fragen jedes Bild und der Wecker, so endet sie auch im Hintergrund richtig, wo nichts gezeichnet wird. Gibt die Flugzeit zurück, solange sie läuft.
+    function pruefen() {
       if (!lauf) return;
-      const m = crashFaktor((performance.now() - lauf.seit) / 1000);
-      if (m <= lauf.absturz) ende(m, `Ausgestiegen bei ${faktorText(m)}`); else ende(0, `Abgestürzt bei ${faktorText(lauf.absturz)}`);
-    };
+      if (!flaeche.isConnected) return aufhoeren(); // hier steht inzwischen ein anderes Spiel, die Runde gibt es nicht mehr
+      const dialog = document.querySelector('dialog[open]');
+      if (dialog) { // Pause, Einstellungen oder eine Frage: Dahinter kann man nicht aussteigen, darum steht der Flug still, genau bei dem Faktor, der zu sehen ist
+        lauf.steht ||= lauf.seit + bild.t * 1000;
+        clearTimeout(lauf.wecker);
+        dialog.addEventListener('close', los, { once: true });
+        return;
+      }
+      const t = uhr(), { runde } = lauf;
+      if (t < runde.ende.t) return t;
+      const { faktor } = runde.ende, text = faktorText(faktor || runde.absturz);
+      aufhoeren();
+      bild = { flug: runde.flug, t: Math.max(bild.t, runde.ende.t), zustand: faktor ? 1 : 2 };
+      malen();
+      anzeige.textContent = text;
+      if (!faktor) api.klang('walze');
+      api.fertig(faktor, `${faktor ? 'Ausgestiegen' : 'Abgestürzt'} bei ${text}`);
+    }
+    function aufhoeren() {
+      clearTimeout(lauf.wecker);
+      document.removeEventListener('visibilitychange', lauf.weg);
+      lauf = null;
+    }
+    function wecken() {
+      clearTimeout(lauf.wecker);
+      lauf.wecker = setTimeout(() => { if (pruefen() !== undefined) wecken(); }, (lauf.runde.ende.t - uhr()) * 1000 + 1);
+    }
+    function los() { // beim Start und nach einem Dialog
+      if (!lauf) return;
+      if (lauf.steht) lauf.seit += performance.now() - lauf.steht;
+      lauf.steht = 0;
+      wecken();
+      cancelAnimationFrame(lauf.naechstes);
+      lauf.naechstes = requestAnimationFrame(zeigen);
+    }
+    function zeigen() {
+      const t = pruefen();
+      if (t === undefined) return;
+      const { runde } = lauf, faktor = runde.faktor(t);
+      if (faktor >= CRASH.ausstieg) api.sperren(false);
+      anzeige.textContent = faktorText(faktor);
+      bild = { flug: runde.flug, t, zustand: 0 };
+      malen();
+      lauf.naechstes = requestAnimationFrame(zeigen);
+    }
+    function aussteigen() { // auch wer den Tab wechselt oder das Fenster schliesst, steigt aus. Vor dem ersten möglichen Ausstieg gilt es erst dort
+      if (!lauf) return;
+      lauf.runde.aussteigen(uhr());
+      if (pruefen() === undefined) return;
+      wecken();
+      api.sagen(`Du steigst bei ${CRASH.ausstieg}× aus, falls er so weit kommt`);
+    }
+    new ResizeObserver(([{ contentRect: r }]) => { // ohne Breite ist das Fenster zu. Abgerechnet wird erst nach der Meldung, denn dabei ändern andere Fenster ihre Grösse
+      breit = r.width;
+      hoch = r.height;
+      if (breit) malen(); else setTimeout(aussteigen);
+    }).observe(flaeche.parentElement);
     return [
       { text: 'Starten', start: true, tun() {
         const e = api.einsetzen();
         if (!e) return;
-        const ziel = Number(auto.value) || Infinity;
-        lauf = { seit: performance.now(), absturz: Math.floor(absturzZiehen(e.vorteil) * 100) / 100 };
-        lauf.weg = () => { if (document.hidden) aussteigen(); }; // wer den Tab wechselt, steigt aus statt abzustürzen
+        const runde = crashRunde(e.vorteil, Number(auto.value) || Infinity);
+        lauf = { runde, seit: performance.now(), steht: 0, wecker: 0, naechstes: 0, weg: () => { if (document.hidden) aussteigen(); } };
         document.addEventListener('visibilitychange', lauf.weg);
+        bild = { flug: runde.flug, t: 0, zustand: 0 };
         api.klang('hebel');
-        api.sagen('Steig aus, bevor die Kurve abstürzt');
-        api.sperren(false);
-        lauf.uhr = setInterval(() => {
-          const t = (performance.now() - lauf.seit) / 1000, m = crashFaktor(t);
-          if (ziel <= m && ziel <= lauf.absturz) return ende(ziel, `Ausgestiegen bei ${faktorText(ziel)}`);
-          if (m > lauf.absturz) return ende(0, `Abgestürzt bei ${faktorText(lauf.absturz)}`);
-          anzeige.textContent = faktorText(m);
-          malen(t);
-        }, 40);
+        api.sagen('Steig aus, bevor er abstürzt');
+        los();
       } },
-      { text: 'Aussteigen', tun: aussteigen },
+      { text: 'Aussteigen', gesperrt: `Aussteigen ab\u00a0${CRASH.ausstieg}×`, tun: aussteigen }, // geschütztes Leerzeichen, damit „ab 1.3×“ auf schmalen Knöpfen zusammenbleibt
     ];
   },
 
@@ -260,7 +304,7 @@ const BAUEN = {
   },
 };
 
-// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde.
+// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde. gesperrt: So heisst einer, solange man ihn nicht drücken kann.
 export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, raum, design, ...mehr }) {
   let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
   const api = {
@@ -293,8 +337,10 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
     for (const k of liste) {
       const wartet = k.warten?.();
       k.el.disabled = !!wartet || (k.start ? zustand !== 'bereit' || !genug : zustand !== 'dran');
-      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : k.text);
-      if (k.el.textContent !== text) k.el.textContent = text;
+      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : (k.el.disabled && k.gesperrt) || k.text);
+      if (k.el.textContent === text) continue;
+      if (k.gesperrt) k.el.style.minHeight = k.el.disabled ? '' : `${k.el.offsetHeight}px`; // bleibt so hoch wie mit dem längeren Text, sonst rutscht er unter dem Finger weg
+      k.el.textContent = text;
     }
   }
   return { art, aktualisieren };

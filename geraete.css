@@ -110,6 +110,6 @@
   [data-design] .spielkasten { gap: 5px; padding-top: 7px; } [data-design="2"] .spielkasten, [data-design="3"] .spielkasten { padding-top: 19px; } [data-design="3"] .spielkasten { padding-top: 13px; }
   [data-design] .kastenschild { min-height: 30px; font-size: 1.12rem; } [data-design="4"] .kastenschild { padding-top: 19px; }
   .spielkasten .ergebnis { min-height: 28px; font-size: .92rem; } .spielkasten .einsatzfeld { padding: 4px 6px; } .spielkasten .einsatzfeld button { height: 44px; } .spielkasten .einsatzfeld b { font-size: 1.25rem; line-height: 1.15; } .spielkasten .einsatzfeld span { font-size: .78rem; } .spielkasten .einsaetze button { min-height: 40px; }
-  .spielkasten .auto { margin-top: 5px; } .spielkasten .wetten { margin-top: 6px; gap: 5px; } .spielkasten .haupt.gross { min-height: 48px; padding-block: 8px; } .spielkasten .walzen { max-width: 270px; } .spielkasten .kurve canvas { height: 104px; } .spielkasten .spielkarte, .spielkasten .hand > div { height: 50px; min-height: 50px; }
+  .spielkasten .auto { margin-top: 5px; } .spielkasten .wetten { margin-top: 6px; gap: 5px; } .spielkasten .haupt.gross { min-height: 48px; padding-block: 8px; } .spielkasten .walzen { max-width: 270px; } .spielkasten .kurve { flex-basis: 125px; min-height: min(125px, 15dvh); } .spielkasten .spielkarte, .spielkasten .hand > div { height: 50px; min-height: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { .spielkasten::before, .spielkasten::after, .kastenschild { animation: none !important; } }

@@ -3,7 +3,7 @@
 //   tabelle(h)      -> [{ name, chance, faktor }], das ist auch die Anzeige im Spiel
 //   ziehen(h, rng)  -> { faktor, name, kurz, walzen? }, eine Runde eines Gastes
 import * as automat from './automat.js';
-import { RENNEN } from './balance.js';
+import { RENNEN, CRASH } from './balance.js';
 
 const waehlen = (liste, rng) => liste[Math.floor(rng() * liste.length)];
 const merken = (f) => { const m = new Map(); return (h) => { if (!m.has(h)) m.set(h, f(h)); return m.get(h); }; };
@@ -135,17 +135,67 @@ const roulette = {
 };
 
 // ---- Crash ----
-// Der Faktor steigt ab 1. Die Chance, ihn bis x zu erleben, ist (1 - h) / x. Darum ist jeder Ausstieg gleich gut.
-export const absturzZiehen = (h, rng = Math.random) => Math.max(1, (1 - h) / (1 - rng()));
-export const crashFaktor = (sekunden) => Math.floor(Math.exp(sekunden * 0.16) * 100) / 100;
-const AUSSTIEGE = [1.2, 1.5, 2, 3, 5, 10];
+// Der Faktor steigt ab 1. Die Chance, ihn bis x zu erleben, ist für jeden möglichen Ausstieg (1 - h) / x. Darum ist jeder Ausstieg gleich gut.
+// Wer es nicht bis zum ersten Ausstieg schafft, stürzt kurz davor ab, gleichmässig verteilt.
+export function absturzZiehen(h, rng = Math.random) {
+  const { absturz, ausstieg } = CRASH, u = 1 - rng(), weiter = (1 - h) / ausstieg; // weiter: Anteil, der bis zum ersten Ausstieg kommt
+  return u <= weiter ? (1 - h) / u : ausstieg - (ausstieg - absturz) * (u - weiter) / (1 - weiter);
+}
+const hundertstel = (x) => Math.floor(x * 100 + 1e-9) / 100; // so steht der Faktor da, und so wird er ausgezahlt
+const AUSSTIEGE = [CRASH.ausstieg, 1.5, 2, 3, 5, 10];
 const crash = {
   tabelle: merken((h) => AUSSTIEGE.map((x) => ({ name: `Ausstieg bei ${x}`, chance: (1 - h) / x, faktor: x }))),
   ziehen(h, rng) {
     const ziel = waehlen(AUSSTIEGE, rng), absturz = absturzZiehen(h, rng), da = absturz >= ziel;
-    return { faktor: da ? ziel : 0, name: `Ausstieg bei ${ziel}`, kurz: da ? `${ziel}×` : `Crash ${Math.min(99, absturz).toFixed(2)}` };
+    return { faktor: da ? ziel : 0, name: `Ausstieg bei ${ziel}`, kurz: da ? `${ziel}×` : `Crash ${hundertstel(Math.min(99, absturz)).toFixed(2)}` };
   },
 };
+
+// Ein Flug zum Selbstspielen, t in Sekunden. Er hebt mit seinem eigenen Tempo ab, danach geht es im Wechsel schneller und langsamer, weich im Übergang. Tempo ist das Wachstum pro Sekunde, der Faktor steigt also immer.
+// Der Flug kennt den Absturz nicht und bekommt eigene Zufallszahlen: Das Tempo verrät nichts.
+export function flugZiehen(rng = Math.random) {
+  const { min, max, start, schnell, langsam, wechsel, uebergang } = CRASH.tempo, zwischen = (a, b) => a * (b / a) ** rng();
+  const grund = zwischen(...start), teile = [{ ab: 0, hoehe: 0, von: grund, auf: grund, dauer: zwischen(...wechsel) }]; // hoehe: Logarithmus des Faktors am Anfang des Abschnitts
+  let hoch = rng() < 0.5;
+  const tempo = ({ von, auf }, s) => { const x = Math.min(1, s / uebergang); return von + (auf - von) * x * x * (3 - 2 * x); };
+  const gestiegen = ({ von, auf }, s) => { const x = Math.min(1, s / uebergang); return von * s + (auf - von) * (s - uebergang * (x - x ** 3 + x ** 4 / 2)); }; // Summe des Tempos bis dahin
+  function teil(t) { // gewürfelt wird erst, wenn der Flug so weit ist
+    let a = teile.at(-1);
+    while (a.ab + a.dauer < t) {
+      a = { ab: a.ab + a.dauer, hoehe: a.hoehe + gestiegen(a, a.dauer), von: a.auf, auf: hoch ? zwischen(grund * schnell, max) : zwischen(min, grund * langsam), dauer: zwischen(...wechsel) };
+      teile.push(a);
+      hoch = !hoch;
+    }
+    return teile.findLast((x) => x.ab <= t);
+  }
+  const hoehe = (t) => { const a = teil(t); return a.hoehe + gestiegen(a, t - a.ab); };
+  return {
+    hoehe,
+    faktor: (t) => Math.exp(hoehe(t)),
+    tempo: (t) => { const a = teil(t); return tempo(a, t - a.ab); },
+    zeit(faktor) { // wann er so hoch ist
+      const ziel = Math.log(faktor);
+      let t = ziel / max, bis = ziel / min;
+      while (bis - t > 1e-9) { const m = (t + bis) / 2; if (hoehe(m) < ziel) t = m; else bis = m; }
+      return bis;
+    },
+  };
+}
+
+// Eine eigene Runde, ohne Uhr und Anzeige. ziel: automatischer Ausstieg. ende: wann und mit welchem Faktor sie ausgeht, 0 = abgestürzt.
+export function crashRunde(h, ziel = Infinity, rng = Math.random) {
+  const absturz = hundertstel(absturzZiehen(h, rng)), flug = flugZiehen(rng);
+  const enden = () => (ziel <= absturz ? { t: flug.zeit(ziel), faktor: ziel } : { t: flug.zeit(absturz + 0.01), faktor: 0 }); // stürzt ab, sobald mehr dastünde als sein Absturz
+  const runde = {
+    absturz, flug, ende: enden(),
+    faktor: (t) => hundertstel(flug.faktor(t)),
+    aussteigen(t) { // vor dem ersten möglichen Ausstieg gilt es erst dort, etwa wenn man mittendrin weggeht
+      ziel = Math.min(ziel, Math.max(CRASH.ausstieg, runde.faktor(t)));
+      runde.ende = enden();
+    },
+  };
+  return runde;
+}
 
 // ---- Poker: fünf Karten, bezahlt wird nach Blatt ----
 const ALLE = 2598960; // mögliche Blätter aus 52 Karten

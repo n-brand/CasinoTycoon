@@ -11,6 +11,14 @@ export const SYMBOLE = [
 ];
 export const ZWEI_KIRSCHEN_FAKTOR = 2;
 
+// Crash: Unter absturz stürzt nie einer ab, aussteigen kann man ab ausstieg. Wer es nicht bis dorthin schafft, stürzt dazwischen ab: Könnte man vor dem ersten möglichen Absturz aussteigen, gewänne man immer.
+// tempo: So viel wächst der Faktor pro Sekunde (0.2 = rund 20 %), immer zwischen min und max. Jeder Flug hebt mit seinem eigenen Tempo ab (start) und wird dann abwechselnd schneller und langsamer, nach je so vielen Sekunden (wechsel):
+// mindestens schnell-mal und höchstens langsam-mal so schnell wie beim Abheben. uebergang: So viele Sekunden dauert es, bis das neue Tempo da ist.
+export const CRASH = {
+  absturz: 1.2, ausstieg: 1.3,
+  tempo: { min: 0.06, max: 0.4, start: [0.115, 0.2], schnell: 1.6, langsam: 0.7, wechsel: [1.2, 3], uebergang: 0.7 },
+};
+
 export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 
 // Die Zimmer in der Reihenfolge der Freischaltung. Mit preis 0 von Anfang an offen, das müssen die ersten sein. Sie heissen nach dem, was drin ist.
