@@ -1,4 +1,4 @@
-// Ein eigenes Bild je Raum für die Übersicht „Räume“. Zeichenfläche 120 x 90, der Hintergrund in der Raumfarbe kommt aus style.css (data-raum). RAUMBILD_KLEIN zeigt für kleine Knöpfe nur das Wichtigste daraus.
+// Ein eigenes Bild je Raum für die Übersicht im Büro, die Aufgaben und die Raumwahl. Zeichenfläche 120 x 90, der Hintergrund in der Raumfarbe kommt aus style.css (data-raum).
 const bild = (inhalt) => `<svg viewBox="0 0 120 90" aria-hidden="true">${inhalt}</svg>`;
 const an = (x, y, inhalt, { dreh = 0, gross = 1 } = {}) => `<g transform="translate(${x} ${y}) rotate(${dreh}) scale(${gross})">${inhalt}</g>`;
 const reihe = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
@@ -75,5 +75,3 @@ export const RAUMBILD = {
     + schrift('?', 60, 46.500, 27, '#5a2a06') + '<circle cx="80" cy="60" r="3" fill="#ffcf4a"/><circle cx="79" cy="59" r="1" fill="#fff6cf"/><path d="M22 83h76v4H22z" fill="#7a4424"/>' + funkeln(16, 26, 5) + funkeln(105, 18, 4) + funkeln(108, 52, 3)),
 };
 
-const AUSSCHNITT = { automaten: '15 1 98 86', blackjack: '20 4 92 80', roulette: '4 8 112 78', crash: '58 0 62 56', poker: '14 10 92 78', rennen: '20 6 80 84', bar: '50 4 54 78', eingang: '6 0 108 84', toiletten: '26 0 60 88' };
-export const RAUMBILD_KLEIN = Object.fromEntries(Object.entries(RAUMBILD).map(([id, b]) => [id, AUSSCHNITT[id] ? b.replace('0 0 120 90', AUSSCHNITT[id]) : b]));

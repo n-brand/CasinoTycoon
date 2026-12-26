@@ -595,6 +595,29 @@ test('Lautstärken: kaputte oder fremde Werte fallen auf den Standard zurück', 
   assert.deepEqual(lautstaerkenLesen('{"musik":0,"effekte":7,"gesamt":"laut"}'), { ...standard, musik: 0 });
 });
 
+test('Aufgaben: Schulden zuerst, dann was gleich geht, dann Dreck, und am Schluss bleibt nur das Endlosziel', () => {
+  const s = sp.neuerSpielstand(['rennen', 'crash']), art = () => sp.aufgaben(s).map((a) => a.art + (a.art === 'dreck' ? a.zimmer : '')), schulden = () => sp.aufgaben(s)[0];
+  assert.deepEqual(art(), ['schulden', 'dreck0', 'dreck1', 'dreck2', 'dreck3', 'raum'], 'am Anfang ist alles sehr dreckig');
+  assert.deepEqual([schulden().leute, schulden().summe, schulden().betrag, schulden().bereit], [3, 7750, 250, false], 'so viele Geldeintreiber stehen vor dem Eingang, und so viel schuldet man ihnen');
+  assert.equal(ZIMMER[schulden().zimmer].id, 'eingang');
+  s.kasse = 1200;
+  assert.deepEqual(art().slice(0, 2), ['schulden', 'raum'], 'der neue Raum rückt vor, sobald das Geld reicht');
+  assert.ok(schulden().bereit);
+  sp.rateZahlen(s);
+  assert.deepEqual([schulden().leute, schulden().summe, schulden().betrag, schulden().nummer], [2, 7500, 1500, 2]);
+  s.zimmer[0].dreck = 1.2; // nur noch dreckig
+  sp.putzkraftSetzen(s, 1, true);
+  s.zimmer[3].dreck = 0;
+  assert.deepEqual(art(), ['schulden', 'dreck2', 'dreck0', 'raum'], 'sehr dreckig vor dreckig, wo jemand putzt oder alles sauber ist, gibt es nichts zu tun');
+  s.raten = 3;
+  sp.allesFreischalten(s);
+  s.zimmer.forEach((z) => { z.dreck = 0; });
+  assert.deepEqual(art(), ['rivale']);
+  s.rivale.besiegt = true;
+  assert.deepEqual(art(), ['endlos']);
+  for (const a of sp.aufgaben(s)) assert.ok(a.fortschritt >= 0 && a.fortschritt <= 1);
+});
+
 test('Geld aus Cheats zählt nicht als Einnahme und übersteht das Speichern', () => {
   const s = sp.neuerSpielstand();
   sp.geldCheaten(s, 1000);

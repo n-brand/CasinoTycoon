@@ -3,15 +3,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ZIMMER } from '../js/balance.js';
-import { RAUMBILD, RAUMBILD_KLEIN } from '../js/raumbilder.js';
+import { RAUMBILD } from '../js/raumbilder.js';
 import { MERKMAL, umschalten } from '../js/spielwahl.js';
 import * as sp from '../js/spiel.js';
 
-test('Raumbilder: Jeder Raum hat sein eigenes Bild, gross und klein, und seine Farbe im Stylesheet', () => {
+test('Raumbilder: Jeder Raum hat sein eigenes Bild und seine Farbe im Stylesheet', () => {
   const stil = readFileSync(new URL('../style.css', import.meta.url), 'utf8'), ids = [...ZIMMER.map((z) => z.id), 'parkplatz', 'neu']; // der Parkplatz ist nur abgeschaltet, neu ist der nächste Raum, solange man das Spiel noch nicht gewählt hat
   for (const id of ids) {
     assert.match(RAUMBILD[id] ?? '', /^<svg viewBox="0 0 120 90" aria-hidden="true">.*<\/svg>$/s, id);
-    assert.ok(!/undefined|NaN/.test(RAUMBILD[id] + RAUMBILD_KLEIN[id]), `${id}: sauber gezeichnet`);
+    assert.ok(!/undefined|NaN/.test(RAUMBILD[id]), `${id}: sauber gezeichnet`);
     assert.ok(stil.includes(`[data-raum=${id}] { --hell:`), `${id}: Farbe`);
   }
   assert.equal(new Set(ids.map((id) => RAUMBILD[id])).size, ids.length, 'keines doppelt');

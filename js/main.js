@@ -63,6 +63,32 @@ async function neuesSpiel() {
   zeichnen();
 }
 
+// Was sich über das Ziel oben links und das Fenster „Aufgaben“ erledigen lässt
+const aufgaben = {
+  raum: zimmerFreischalten,
+  schulden() {
+    const { belohnung } = RATEN[stand.raten] ?? {};
+    if (!sp.rateZahlen(stand)) return;
+    ton('schulden');
+    if (stand.raten < RATEN.length) anzeige.melden(`Rate ${stand.raten} bezahlt. ${belohnung}.`);
+    else {
+      anzeige.notieren(`Schuldenfrei. ${belohnung}.`);
+      anzeige.fragen({
+        titel: 'Schuldenfrei',
+        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald dein zweiter Spielraum offen ist, beginnt der Kampf um sie.`,
+        ja: 'Los geht’s',
+      });
+    }
+    sichern();
+    zeichnen();
+  },
+  rivale() {
+    if (sp.freispieleStarten(stand)) ton('kauf');
+    sichern();
+    zeichnen();
+  },
+};
+
 anzeige.aufbauen({
   neuZeichnen: zeichnen,
   kaufen(i, id, menge) {
@@ -99,26 +125,10 @@ anzeige.aufbauen({
     zeichnen();
   },
   zielKnopf() {
-    const ziel = sp.naechstesZiel(stand);
-    if (ziel.art === 'zimmer') {
-      zimmerFreischalten();
-    } else if (ziel.art === 'rivale') {
-      if (sp.freispieleStarten(stand)) ton('kauf');
-    } else if (ziel.art === 'rate' && sp.rateZahlen(stand)) {
-      ton('schulden');
-      if (stand.raten < RATEN.length) anzeige.melden(`Rate ${stand.raten} bezahlt. ${ziel.belohnung}.`);
-      else {
-        anzeige.notieren(`Schuldenfrei. ${ziel.belohnung}.`);
-        anzeige.fragen({
-          titel: 'Schuldenfrei',
-          text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald dein zweiter Spielraum offen ist, beginnt der Kampf um sie.`,
-          ja: 'Los geht’s',
-        });
-      }
-    }
-    sichern();
-    zeichnen();
+    const { art } = sp.naechstesZiel(stand);
+    aufgaben[{ rate: 'schulden', zimmer: 'raum' }[art] ?? art]?.();
   },
+  aufgabe: (art) => aufgaben[art](),
   einsetzen(i, prozent) {
     const e = sp.einsetzen(stand, i, prozent);
     if (e) sichern();

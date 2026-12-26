@@ -1,4 +1,4 @@
-// Was die Zeitung schreibt, nachdem der Diamant-VIP da war: acht Artikel der Reihe nach, beim neunten Besuch geht es wieder von vorne los.
+// Was die Gotham Newspaper (Name nach Batverse) schreibt, nachdem der Diamant-VIP da war: acht Artikel der Reihe nach, beim neunten Besuch geht es wieder von vorne los.
 // Kein Artikel nennt ein bestimmtes Spiel, denn welche es im Haus gibt, wählt man selbst.
 import { DIA } from './balance.js';
 

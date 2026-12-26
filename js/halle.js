@@ -32,7 +32,7 @@ const UMRISS = [-0.55, -0.76, 0.55, 0.45]; // so viel Platz braucht ein Automat 
 // Neue Generation: Die Automaten tauschen nacheinander, in Sekunden. warten: nach dem Betreten des Zimmers, damit man die alten noch sieht.
 const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, warten: 0.5 };
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
-const HANDY = 1.2; // so viel weiter weg steht die Kamera auf einem Handy
+const HANDY = { sonst: 1.2, schulden: 1.55 }; // so viel weiter weg steht die Kamera auf einem Handy. Vor dem Haus noch weiter, solange links davon Geldeintreiber stehen
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
 const OBEN = new THREE.Vector3(0, 1, 0);
 // Beim Selbstspielen: Von hier aus schaut die Kamera auf das Gerät, Tische sieht man eher vom Ende her, so füllen sie den schmalen Platz neben dem Fenster. Nirgends hängt dann eine Lampe davor (ein Test prüft es). fuellt: Anteil vom freien Platz
@@ -49,6 +49,8 @@ const EINZUG = 1.1; // Sekunden, in denen die neuen Wände aus dem Boden wachsen
 const SCHILDLICHT = [3, 9, 12, 15, 18, 20]; // so hell strahlt das Schild, je mehr Werbung dazukam
 
 
+// Wo die Limousine des Diamant-VIPs hält. Links davon braucht sie zwölf Meter, bis sie beim Wegfahren an einem parkierten Auto vorbei ist.
+const haltX = ({ tor, vip }) => (vip ? vip.x + 0.4 : tor.tueren[Math.floor(tor.tueren.length / 2)].x + 1.2);
 // Grundriss eines Zimmers. stellplaetze: [x, z, Blickrichtung x, z], bei Tischen sitzen die Gäste in Blickrichtung.
 const ABSTAND = { parkplatz: 7.7, bar: 4.6, blackjack: 4.2, roulette: 5.4, poker: 5.4 };
 export function grundriss(nr, { groesse, einheiten }, rang) {
@@ -302,7 +304,7 @@ export function halleBauen(behaelter) {
   const funken = funkenBauen(), schatten = schattenBauen();
   szene.add(funken.g, schatten.netz);
   let schmutz = null, dreckig = 0; // Flecken und Müll in diesem Zimmer, und wie viel davon da sein soll (0 bis 1)
-  let empfang, buesche, eintreiber = [], team, automaten = [], rennbahn = null, tuer, treffpunkt, personalplaetze;
+  let empfang, buesche, eintreiber = [], schulden = 0, team, automaten = [], rennbahn = null, tuer, treffpunkt, personalplaetze;
   const geraete = () => (rennbahn ? [...automaten, rennbahn] : automaten); // alles, was beim Ausbauen sein Modell wechselt
   let gross = 0, huelle = null, fassade = null, einzug = null; // gezeigte Grösse, Boden, Wände und Licht dazu (raum.js) oder das Haus von aussen (fassade.js), und wie weit neue Wände schon gewachsen sind
   let zier = null, zierDa = '', zierListe = [], bandzeit = 0; // Werbung, Getränke und was sonst dazukam (schmuck.js)
@@ -365,9 +367,9 @@ export function halleBauen(behaelter) {
   const hochkant = () => behaelter.clientWidth < behaelter.clientHeight * 0.75; // Handy: Dort geht die Kamera weiter weg, sonst ragt der Raum links und rechts hinaus
   function abstandSetzen() {
     const [W, D, aussen, x] = masse, aspekt = (behaelter.clientWidth - verdeckt.x) / behaelter.clientHeight, breite = verdeckt.x ? Math.max(8, 13 * aspekt / 1.5) : 13 * Math.min(1.25, Math.max(1, aspekt / 1.35));
-    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : verdeckt.y ? 1.5 : 1.32) * (rennbahn ? 0.92 : 1), weg = k * (hochkant() && !auftritt ? HANDY : 1); // beim Rennen will man nah dran sein, und wenn der Diamant-VIP kommt oder geht, ist auf dem Handy nichts im Weg
-    ANSICHT.ort.set(x, 7.6 * weg, 12.2 * weg);
-    ANSICHT.ziel.set(x, hoch ?? 0.7, -0.4);
+    const [mindestens, hoch] = DRAUSSEN[aussen - 1] ?? [], k = aussen ? Math.max(mindestens, (W / breite) * 1.1) : Math.max(W / breite, D / 11.5) * (verdeckt.x ? 1.4 : verdeckt.y ? 1.5 : 1.32) * (rennbahn ? 0.92 : 1), handy = hochkant() && !auftritt, links = handy && aussen && schulden, weg = k * (links ? HANDY.schulden : handy ? HANDY.sonst : 1); // beim Rennen will man nah dran sein, und wenn der Diamant-VIP kommt oder geht, ist auf dem Handy nichts im Weg
+    ANSICHT.ort.set(x - (links ? 1.7 : 0), 7.6 * weg, 12.2 * weg);
+    ANSICHT.ziel.set(x - (links ? 1.7 : 0), hoch ?? 0.7, -0.4);
   }
 
   function ansichtSetzen(W, D, aussen, x) { // x: Mitte des Bildes
@@ -424,6 +426,7 @@ export function halleBauen(behaelter) {
     }
     personalplaetze = spiel === 'eingang' ? WACHPLAETZE.map(([s, dx, dz]) => [s * (plan.tor.breite / 2 + dx), -D / 2 + dz, Math.PI]) : [[spiel === 'parkplatz' ? -W / 2 + 2.5 : -W / 2 + 0.5, D / 2 - 2.7, -Math.PI / 2], [-W / 2 + 0.8, -D / 2 + 0.95, -2.36], [W / 2 - 0.5, D / 2 - 0.95, Math.PI / 2], [spiel === 'parkplatz' ? -W / 2 + 3.4 : -W / 2 + 0.5, D / 2 - 1.7, -Math.PI / 2], [-W / 2 + 0.5, D / 2 - 0.75, -Math.PI / 2]];
     const aussen = spiel === 'eingang';
+    schulden = RATEN.length - s.raten; // so viele Geldeintreiber stehen vor dem Haus
     schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
     if (aussen) {
       fassade = fassadeBauen({ ...plan, spiele: s.spiele });
@@ -440,7 +443,8 @@ export function halleBauen(behaelter) {
     } else huelleBauen(plan, schmuck(plan.id, s.zimmer[s.aktuell].stufen).includes('gluecksrad'));
     if (aussen) { // ein Auto am Strassenrand
       const auto = autoHolen(3);
-      auto.position.set(-W / 2 + 0.5, -0.14, -D / 2 + GEHWEG + 1.15);
+      auto.name = 'Taxi';
+      auto.position.set(Math.min(-W / 2 + 0.5, haltX(plan) - 12), -0.14, -D / 2 + GEHWEG + 1.15);
       auto.rotation.y = Math.PI / 2;
       bau.add(auto);
       if (vip?.rang > 1) for (const s of [-1, 1]) { // Türsteher neben der VIP-Tür
@@ -780,9 +784,10 @@ export function halleBauen(behaelter) {
   }
   function auftrittBeginnen(t, ab) { // ab: er wird abgeholt
     const tueren = automaten[0].tueren, tuer = plan.vip ? tueren.at(-1) : tueren[Math.floor(tueren.length / 2)], wagen = limousineBauen(true);
+    wagen.name = 'Limousine';
     wagen.visible = false;
     bau.add(wagen);
-    auftritt = { ab, t, soll: t, wagen, tuer, x: tuer.x + (plan.vip ? 0.4 : 1.2), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > (ab ? ABHOLEN.raus + 1 : ZEIT.losgehen), leute: [] };
+    auftritt = { ab, t, soll: t, wagen, tuer, x: haltX(plan), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > (ab ? ABHOLEN.raus + 1 : ZEIT.losgehen), leute: [] };
     naeher();
   }
   function naeher() { if (hochkant() && !nah) { abstandSetzen(); fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2); } }
@@ -869,7 +874,7 @@ export function halleBauen(behaelter) {
     for (const e of schilder.values()) e.da = false;
     eintreiber.forEach(({ g }, k) => {
       const nr = RATEN.length - k, { betrag, belohnung } = RATEN[nr - 1];
-      schildZeigen(`eintreiber${k}`, g, '', 'Geldeintreiber', `Rate ${nr}: ${geld(betrag)}`, `Er wartet auf Rate ${nr} von ${RATEN.length} deiner Schulden. Es gibt keine Frist, und er nimmt dir nichts weg. Zahlst du ${geld(betrag)}, geht er, und ${belohnung.split(', und ')[1]}.`, k % 2 ? 64 : 0);
+      schildZeigen(`eintreiber${k}`, g, '', 'Geldeintreiber', `Rate ${nr}: ${geld(betrag)}`, `Er wartet auf Rate ${nr} von ${RATEN.length} deiner Schulden. Es gibt keine Frist, und er nimmt dir nichts weg. Zahlst du ${geld(betrag)}, geht er, und ${belohnung.split(', und ')[1]}.`, hochkant() ? k * 50 : k % 2 ? 64 : 0);
     });
     const gast = s.zimmer[s.aktuell].gaeste.find((g) => g.dia), f = gast ? figuren.get(gast.id) : figuren.get('dia'), mal = vipFaktor(s) * DIA.mal;
     if (f) schildZeigen('dia', f.g, 'dia', 'Diamant-VIP', `setzt ${mal}-mal so viel`, `Der reichste Gast von allen. Er setzt ${DIA.mal}-mal so viel wie ein normaler VIP, also ${mal}-mal so viel wie andere Gäste. Mehr wird es nur, wenn du die VIP-Betreuung am Eingang ausbaust. ${gast?.gebracht ? `Bisher hat er dir ${geld(gast.gebracht)} gebracht. ` : ''}Er kommt alle ${DIA.alle / 60} Minuten, und danach kommen eine Weile mehr Gäste.${s.dia.folgt ? '' : ' Klick auf ihn, und du folgst ihm.'}`);
@@ -1020,6 +1025,7 @@ export function halleBauen(behaelter) {
       empfang.visible = z.stufen.getraenke >= 5;
       buesche.visible = z.stufen.getraenke >= 3;
       const soll = Math.max(0, RATEN.length - s.raten); // je offene Rate ein Geldeintreiber
+      if (soll !== schulden) { schulden = soll; naeher(); } // ist der letzte gegangen, kommt die Kamera auf dem Handy wieder näher
       while (eintreiber.length < soll) {
         const g = geldeintreiberBauen(eintreiber.length);
         g.position.set(-plan.breite / 2 - 1.2 + eintreiber.length * 1.5, 0, -plan.tiefe / 2 + 2.6 + (eintreiber.length % 2) * 0.7);

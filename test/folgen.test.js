@@ -82,6 +82,31 @@ test('Handy: Die Kamera steht weiter weg als sonst, kommt der Diamant-VIP, geht 
   } finally { Object.assign(behaelter, { clientWidth, clientHeight }); B.anpassen(); }
 });
 
+test('Limousine: Sie fährt beim Kommen und Wegfahren an keinem Auto an, auch nicht am Taxi', () => {
+  const halle = halleBauen(behaelter), KASTEN = { Limousine: [0.86, 3.32], Taxi: [0.84, 1.72] }; // halbe Breite und halbe Länge
+  const ecken = (o) => { const [b, l] = KASTEN[o.name], c = Math.cos(o.rotation.y), s = Math.sin(o.rotation.y); return [[-b, -l], [b, -l], [b, l], [-b, l]].map(([x, z]) => [o.position.x + x * c + z * s, o.position.z - x * s + z * c]); };
+  const abstand = (a, b) => Math.max(...[a, b].flatMap((e) => [0, 1].map((k) => [e[k + 1][0] - e[k][0], e[k + 1][1] - e[k][1]])).map(([x, z]) => { // grösste Lücke auf einer der vier Achsen, unter 0 = Zusammenstoss
+    const lang = Math.hypot(x, z), auf = (e) => e.map(([p, q]) => (p * x + q * z) / lang), [m, n] = [auf(a), auf(b)];
+    return Math.max(Math.min(...m) - Math.max(...n), Math.min(...n) - Math.max(...m));
+  }));
+  for (const groesse of [1, 3, 6]) for (const vip of [0, 15]) for (const ab of [false, true]) {
+    const s = haus();
+    s.zimmer[EINGANG].einheiten = groesse; s.zimmer[EINGANG].stufen.getraenke = vip;
+    s.aktuell = 0; halle.zeichnen(s); laufen(0.1);
+    s.aktuell = EINGANG;
+    let naechste = 9, gesehen = 0;
+    for (let t = 0.1; t < (ab ? DIA.hinaus : DIA.anfahrt + DIA.hinein) - 0.1; t += 0.1) {
+      Object.assign(s.dia, ab ? { zeit: 0, raus: t } : { zeit: t, raus: 0 });
+      halle.zeichnen(s); laufen(0.1);
+      const autos = {}; B.szene.traverse((o) => { if (KASTEN[o.name]) autos[o.name] = o; });
+      if (!autos.Limousine?.visible) continue;
+      gesehen++;
+      naechste = Math.min(naechste, abstand(ecken(autos.Limousine), ecken(autos.Taxi)));
+    }
+    assert.ok(gesehen > 40 && naechste > 0.2, `Grösse ${groesse}, VIP-Eingang ${vip}, ${ab ? 'Abholen' : 'Kommen'}: ${naechste.toFixed(2)} m am Taxi vorbei`);
+  }
+});
+
 test('Abholen: Auch wer ihm aus dem Zimmer folgt, sieht ihn mit seinen vier Leibwächtern herauskommen', () => {
   const halle = halleBauen(behaelter), s = haus(), rng = zufall(4);
   s.aktuell = 0; halle.zeichnen(s); laufen(0.1);

@@ -432,7 +432,7 @@ export function fassadeBauen({ breite: W, tiefe: D, tor, vip, spiele = [] }) { /
   g.add(haus, weg, strasse);
   V.put(matt(0xc4c7ca, 0.8), new THREE.BoxGeometry(L, 0.16, 0.2), 0, -0.07, GEHWEG + 0.1);
   for (let x = -L / 2 + 1; x < L / 2; x += 2.4) V.put(matt(0xf1f1ec, 0.9), new THREE.BoxGeometry(1.2, 0.01, 0.12), x, -0.12, GEHWEG + 2.3);
-  V.put(matt(0x8d9096, 0.9), new THREE.BoxGeometry(L, 0.16, 0.2), 0, -0.07, D + 1.6); V.put(matt(0x34363d, 0.95), new THREE.PlaneGeometry(L, 10).rotateX(-Math.PI / 2), 0, 0, D + 6.6); // der Gehweg gegenüber, nur auf einem hohen Handy im Bild
+  V.put(matt(0x8d9096, 0.9), new THREE.BoxGeometry(L, 0.16, 0.2), 0, -0.07, D + 1.6); V.put(matt(0x34363d, 0.95), new THREE.PlaneGeometry(L, 20).rotateX(-Math.PI / 2), 0, 0, D + 11.6); // der Gehweg gegenüber, nur auf einem hohen Handy im Bild
   [-W / 2 - 1.5, W / 2 + 0.6].forEach((x, i) => { const T = sammler(), ort = new THREE.Group(), hoefe = []; LATERNEN[P.laterne](T, x, hoefe, i); ort.position.z = GEHWEG - 0.35; V.dazu(T, ort); for (const [hx, hy, hz, ...rest] of hoefe) R.schein.push([hx, hy, hz + GEHWEG - 0.35, ...rest]); });
   for (const s of [-1, 1]) for (let k = 0, x = B / 2 + 0.15; k < 3; k++) { // Nachbarhäuser, dunkel und immer gleich hoch: Das Casino wächst ihnen über den Kopf
     const nr = zufall(97 + k * 31 + (s > 0 ? 7 : 0)), w = 5.4 + nr() * 3.4, hoch = 5.6 + nr() * 1.5, f = new THREE.Color([0x2a3148, 0x352c40, 0x25343c][(k + (s > 0 ? 1 : 0)) % 3]).multiplyScalar(P.nachbar * 1.7).getHex();
