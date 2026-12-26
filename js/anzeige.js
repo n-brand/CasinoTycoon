@@ -33,7 +33,7 @@ function ruhigerWert(name, stand, rechnen) {
 const ausbauStand = (s) => JSON.stringify([Object.values(s.aktionen).map((rest) => rest > 0), s.raten, s.rivale.besiegt, s.dia.bonus > 0, s.zimmer.map((z, i) => [z.einheiten, z.groesse, z.hausvorteil, sp.dreckstufe(s, i), ...Object.values(z.stufen)])]);
 const proMinute = (n) => `${geld(n * 60)}/min`;
 const einnahmenWert = (s, i) => ruhigerWert(`zimmer${i}`, s.zimmer.length, () => sp.einnahmenProMinute(s, i)), einnahmen = (s, i) => geld(einnahmenWert(s, i));
-const pz = (n) => `+${zahl(n * 100)} %`;
+const pz = (n) => `+${zahl(n * 100)}\u00a0%`;
 
 const REGLER = ['gesamt', 'musik', 'effekte'];
 const REITER = ['raeume', 'aktionen', 'statistik'];
