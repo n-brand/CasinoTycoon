@@ -1,7 +1,7 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA, DRECK, PUTZLOHN, RENNEN,
+  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA, DRECK, PUTZLOHN, RENNEN, spieleOrdnen,
 } from './balance.js';
 import { SPIELE, formZiehen, zieleinlauf, tippen, rennErgebnis } from './spiele.js';
 import { ERFOLGE } from './erfolge.js';
@@ -26,12 +26,15 @@ export const neuesZimmer = (einheiten = 1) => ({
 
 const keineAktionen = () => Object.fromEntries(AKTIONEN.map((a) => [a.id, 0]));
 
-export function neuerSpielstand() {
+// wahl: Spiele für die ersten Spielräume, der erste ist gleich offen. Ohne Wahl steht alles in der üblichen Reihenfolge.
+export function neuerSpielstand(wahl) {
+  const gewaehlt = spieleOrdnen(wahl); // ZIMMER gehört ab jetzt zu diesem Stand
   return {
     version: VERSION,
     zeit: 0, // gespielte Sekunden
     kasse: START.kasse,
-    zimmer: Array.from({ length: START_ZIMMER }, (_, i) => ({ ...neuesZimmer(i ? 1 : START.einheiten), dreck: DRECK.hoechstens })), // nur freigeschaltete, Reihenfolge wie ZIMMER. Geerbt und lange nicht geputzt
+    zimmer: Array.from({ length: START_ZIMMER }, (_, i) => ({ ...neuesZimmer(ZIMMER[i].start), dreck: DRECK.hoechstens })), // nur freigeschaltete, Reihenfolge wie ZIMMER. Geerbt und lange nicht geputzt
+    spiele: gewaehlt.length ? gewaehlt : [ZIMMER[0].id], // Spiele der Spielräume in ihrer Reihenfolge, die offenen und was schon gewählt ist
     aktuell: 0, // angezeigtes Zimmer
     raten: 0,
     rivale: { anteil: RIVALE.startAnteil, zeit: 0, besiegt: false },
@@ -122,8 +125,9 @@ export const gaesteImHaus = (s) => s.zimmer.reduce((n, z, i) => n + (i === EINGA
 export const plaetze = (s, i) => ZIMMER[i].plaetze[s.zimmer[i].groesse];
 export const sitze = (s, i) => s.zimmer[i].einheiten * ZIMMER[i].sitze;
 // Einsatz im Spielzimmer in ganzen Dollar, Getränkepreis an der Bar auf den Cent (sonst brächten die ersten Stufen nichts), bei den Toiletten 0
+// Gerundet wird für das übliche Spiel an dieser Stelle und erst danach mit mal umgerechnet, sonst liefe das erste Zimmer je nach Spiel verschieden schnell.
 const genau = (i, n) => (ZIMMER[i].einsatz < 10 ? Math.round(n * 100) / 100 : Math.round(n));
-export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => genau(i, (ZIMMER[i].einsatz ?? 0) * wirkung('einsatz', stufe)
+export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => ZIMMER[i].mal * genau(i, (ZIMMER[i].einsatz ?? 0) * wirkung('einsatz', stufe)
   * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung) * (istSpiel(i) ? (1 + zufriedenheit(s)) * (1 + ausAktionen(s, 'einsatz')) : 1));
 export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
 export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
@@ -158,13 +162,16 @@ export function raumrang(s, wert = (i) => einnahmenProMinute(s, i)) {
 }
 
 // Zum Testen: öffnet alle Räume, die noch gesperrt sind, ohne etwas zu bezahlen
-export function allesFreischalten(s) { while (s.zimmer.length < ZIMMER.length) s.zimmer.push(neuesZimmer()); }
+export function allesFreischalten(s) {
+  while (s.zimmer.length < ZIMMER.length) s.zimmer.push(neuesZimmer(ZIMMER[s.zimmer.length].start));
+  s.spiele = ZIMMER.filter((z) => z.art === 'spiel').map((z) => z.id); // die gewählten stehen vorne, der Rest wie üblich dahinter
+}
 
 // ---- Preise ----
 const grundwert = (i) => ZIMMER[i].wert ?? (ZIMMER[i].sitze * ZIMMER[i].einsatz * (istSpiel(i) ? START.hausvorteil : 1)) / ZIMMER[i].dauer; // Einnahmen pro Sekunde des ersten Automaten oder Tisches
 const runden2 = (n) => { if (n < 100) return Math.round(n); const p = 10 ** (Math.floor(Math.log10(n)) - 2); return Math.round(n / p) * p; };
-const gekauft = (i, einheiten) => einheiten - (i === 0 ? START.einheiten : 1);
-const einheitPreis = (i, einheiten) => grundwert(i) * AUSBAU.einheit.preis * AUSBAU.einheit.wachstum ** gekauft(i, einheiten);
+const gekauft = (i, einheiten) => einheiten * ZIMMER[i].gewicht - (i === 0 ? START.einheiten : 1); // gezählt in Geräten des üblichen Spiels
+const einheitPreis = (i, einheiten) => grundwert(i) * AUSBAU.einheit.preis * AUSBAU.einheit.wachstum ** gekauft(i, einheiten) * ZIMMER[i].gewicht ** 2;
 
 export function preis(s, i, id, stufe = s.zimmer[i].stufen[id]) {
   const z = s.zimmer[i];
@@ -231,14 +238,24 @@ export function aktionStarten(s, id) {
 }
 export const bringtAktion = (s, id) => unterschied(s, (n) => { n.aktionen[id] = 1; }) * aktion(id).dauer; // über die ganze Dauer
 export const bringtVorteil = (s, i, h) => unterschied(s, (n) => { n.zimmer[i].hausvorteil = h; });
-export const bringtZimmer = (s) => (ZIMMER[s.zimmer.length] ? unterschied(s, (n) => n.zimmer.push(neuesZimmer())) : 0);
+export const bringtZimmer = (s) => (ZIMMER[s.zimmer.length] ? unterschied(s, (n) => n.zimmer.push(neuesZimmer(ZIMMER[s.zimmer.length].start))) : 0);
 
-export function zimmerKaufen(s) {
-  const naechstes = ZIMMER[s.zimmer.length];
-  if (!naechstes || s.kasse < naechstes.preis) return false;
-  ausgeben(s, naechstes.preis);
-  s.zimmer.push(neuesZimmer());
-  s.aktuell = s.zimmer.length - 1;
+// ---- Neuer Raum: Welches Spiel hineinkommt, wählt man, solange es mehr als eines gibt ----
+export const freieSpiele = (s) => ZIMMER.filter((z, i) => z.art === 'spiel' && i >= s.zimmer.length).map((z) => z.id); // in keinem offenen Raum
+// Steht schon fest, was als Nächstes kommt? Das zweite Spiel wählt man in der Einführung, das letzte ergibt sich. null = noch zu wählen oder alles offen
+export function naechstesSpiel(s) {
+  const z = ZIMMER[s.zimmer.length];
+  return z && (z.art !== 'spiel' || s.spiele.includes(z.id) || freieSpiele(s).length === 1) ? z.id : null;
+}
+// Ohne spiel kommt, was in ZIMMER als Nächstes steht
+export function zimmerKaufen(s, spiel = ZIMMER[s.zimmer.length]?.id) {
+  const n = s.zimmer.length, fest = naechstesSpiel(s);
+  if (!ZIMMER[n] || s.kasse < ZIMMER[n].preis || !(fest ? [fest] : freieSpiele(s)).includes(spiel)) return false;
+  ausgeben(s, ZIMMER[n].preis);
+  if (ZIMMER[n].art === 'spiel') s.spiele = [...new Set([...s.spiele, spiel])];
+  if (ZIMMER[n].id !== spiel) spieleOrdnen(s.spiele);
+  s.zimmer.push(neuesZimmer(ZIMMER[n].start));
+  s.aktuell = n;
   return true;
 }
 
@@ -247,7 +264,7 @@ export function setzeHausvorteil(s, i, wert) {
 }
 
 // ---- Rivale ----
-export const rivaleAktiv = (s) => s.raten >= RATEN.length && s.zimmer.length > nummer(RIVALE.abZimmer) && !s.rivale.besiegt;
+export const rivaleAktiv = (s) => s.raten >= RATEN.length && s.zimmer.length > START_ZIMMER && !s.rivale.besiegt; // erst mit einem zweiten Spielraum, egal mit welchem Spiel
 export const rivaleMitAktion = (s) => s.rivale.zeit % RIVALE.aktionAlle >= RIVALE.aktionAlle - RIVALE.aktionDauer;
 export const staerkeRivale = (s) => RIVALE.staerke * (rivaleMitAktion(s) ? RIVALE.aktionFaktor : 1);
 export function staerke(s) {
@@ -384,6 +401,8 @@ export function diaRufen(s) {
 }
 // Wann der nächste kommt: { da: true }, { unbekannt: true } (die Zeitung ist noch nicht da) oder { wann: Sekunden }
 export const diaNaechster = (s) => (diaImHaus(s) ? { da: true } : s.dia.artikel > 0 ? { unbekannt: true } : { wann: s.dia.kommt });
+// Dort spielt er: wo ein Gast bei einem Besuch am meisten setzt. Ein höherer Einsatz je Runde (mal) heisst auch weniger Runden, das hebt sich auf.
+export const diaZimmer = (s) => s.zimmer.reduce((best, _, i) => (istSpiel(i) && einsatz(s, i) / ZIMMER[i].mal > einsatz(s, best) / ZIMMER[best].mal ? i : best), 0);
 export const diaFrueher = (note) => Math.max(0, Math.floor((note - DIA.bonus.ab) / 10)) * DIA.bonus.frueher; // Sekunden
 function diaBewerten(s, i, g) { // nach der letzten Runde im Zimmer i. Beim Hausvorteil zählt der Schnitt über alle seine Runden.
   const vorteil = g.vorteile / g.runden, dreck = dreckstufe(s, i), zufrieden = zufriedenheit(s), { note } = DIA;
@@ -410,7 +429,7 @@ function diaSchritt(s, dt, ereignisse) {
   s.dia.zeit += dt;
   if (vorher < DIA.anfahrt && s.dia.zeit >= DIA.anfahrt) ereignisse.push({ art: 'dia', was: 'ankunft' });
   if (s.dia.zeit < spielt) return;
-  const zimmer = s.zimmer.reduce((best, _, i) => (istSpiel(i) && einsatz(s, i) > einsatz(s, best) ? i : best), 0), z = s.zimmer[zimmer];
+  const zimmer = diaZimmer(s), z = s.zimmer[zimmer];
   s.dia.zeit = 0;
   z.gaeste.unshift({ id: z.naechsterGast++, platz: -1, uhr: 0, bilanz: 0, vip: true, dia: true, gebracht: 0, runden: 0, vorteile: 0, seit: s.zeit, person: { id: 0, vip: true, dia: true } }); // vorne in der Schlange
   s.statistik.dias += 1;

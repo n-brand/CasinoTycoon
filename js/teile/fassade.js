@@ -191,7 +191,7 @@ const BAUPLAN = [
     return { himmel: [0xfff1d8, 0x4a2a22, 1.6], sonne: [0xffe2b4, 1.75], hintergrund: 0x141d33, funke: 0xffd890, tuerlicht: [0xffa85a, 0.85], mauer: { grund: 0.6, rau: 0.9 }, weg: { grund: 0.66, rau: 0.92 }, schild: [4.32, 0.18, 0], laterne: 'klassisch', nachbar: 0.4 };
   },
   function lichterfassade(R) {
-    const { S, B, H, tor, mitte, achsen, felder, oben, frei, lampen, schein, feld } = R, ROT = matt(0x7a1428, 0.45), DUNKELROT = matt(0x3a0a16, 0.5), GELB = 0xffcf6a;
+    const { S, B, H, tor, mitte, achsen, felder, oben, frei, lampen, schein, feld, spiele } = R, ROT = matt(0x7a1428, 0.45), DUNKELROT = matt(0x3a0a16, 0.5), GELB = 0xffcf6a;
     S.put(GOLD, quader(B + 0.3, 0.16, 0.5), 0, H, 0.18); S.put(ROT, quader(B + 0.1, 0.4, 0.34), 0, H - 0.28, 0.12); S.put(GOLD, quader(B, 0.07, 0.4), 0, H - 0.5, 0.14);
     birnenreihe(S, -B / 2 + 0.1, H - 0.28, B / 2 - 0.1, H - 0.28, 0.32, GELB, 0.3); birnenreihe(S, -B / 2, H + 0.12, B / 2, H + 0.12, 0.36, 0xffe9b0, 0.42, 0.055);
     S.put(GOLD, quader(B, 0.09, 0.18), 0, H - 2.22, 0.06);
@@ -210,12 +210,12 @@ const BAUPLAN = [
     });
     // Stufengiebel über der Mitte
     for (const [k, w] of [1, 0.72, 0.42].entries()) { S.put(ROT, quader(2 * mitte * w, 0.36, 0.42), 0, H + 0.24 + k * 0.36, 0.06); S.put(GOLD, quader(2 * mitte * w + 0.1, 0.06, 0.5), 0, H + 0.43 + k * 0.36, 0.08); birnenreihe(S, -mitte * w + 0.12, H + 0.25 + k * 0.36, mitte * w - 0.12, H + 0.25 + k * 0.36, 0.3, GELB, 0.3); }
-    // Schaukästen mit Plakaten
-    const plakate = new THREE.MeshBasicMaterial({ map: plakatbild(), toneMapped: false });
+    // Schaukästen mit Plakaten für die neuesten Spiele und die Bar
+    const ids = [...spiele.slice(-3), 'bar'], plakate = new THREE.MeshBasicMaterial({ map: plakatbild(ids), toneMapped: false });
     felder.forEach((x, i) => {
       if (!frei(x, 0.75)) return;
       const geo = new THREE.PlaneGeometry(1.12, 1.68), uv = geo.attributes.uv;
-      for (let k = 0; k < 4; k++) uv.setX(k, (uv.getX(k) + i % 4) / 4);
+      for (let k = 0; k < 4; k++) uv.setX(k, (uv.getX(k) + i % ids.length) / ids.length);
       S.put({ bild: plakate }, geo, x, 1.78, 0.13); S.put(DUNKELROT, quader(1.44, 2.0, 0.12), x, 1.78, 0.05); birnenrahmen(S, x, 1.78, 0.14, 1.28, 1.84, 0xffe2a0, { schritt: 0.23, q: 0.04 });
       lampen.push([x, 1.5, 0.7, 2.2, 0.5, 0xffc070]); schein.push([x, 1.8, 0.35, 0xffb050, 0.2, 3]);
     });
@@ -388,12 +388,12 @@ const LATERNEN = { // Strassenlaternen, sie stehen am Rand des Gehwegs
 
 // ---- Zusammensetzen ----
 // Zurück: { g, haus: was beim Vergrössern aus dem Boden wächst, himmel, sonne, hintergrund, funke, tuerlicht, hoehe, wagen: hier an der Mauer ist Platz für den Putzwagen, [x, z], bewegen(Sekunden) }. Gezeichnet mit userData.eigen (Form, Stoff und Bild) und userData.form (nur die Form), was nur für diesen Bau entstand.
-export function fassadeBauen({ breite: W, tiefe: D, tor, vip }) {
+export function fassadeBauen({ breite: W, tiefe: D, tor, vip, spiele = [] }) { // spiele: dafür hängen Plakate
   const n = tor.n - 1, H = HOCH[n], B = W + 10, halb = tor.breite / 2, mitte = halb + 0.75, fluegel = B / 2 - mitte, zahl = Math.max(2, Math.round(fluegel / 2.7)), feld = fluegel / zahl, r = zufall(n * 733 + 19);
   const g = new THREE.Group(), haus = new THREE.Group(), S = sammler(), V = sammler(), luecken = [{ x: 0, breite: tor.breite, hoch: tor.hoch }, ...(vip ? [vip] : [])], beidseits = (l, f) => [-1, 1].flatMap((s) => Array.from({ length: l }, (_, i) => s * f(i)));
   const eigen = (o) => { o.userData.eigen = true; return o; }, form = (o) => { o.traverse((k) => { if (k.isMesh || k.isPoints) k.userData[k.userData.eigen ? 'eigen' : 'form'] = true; }); return o; };
   const R = {
-    W, B, H, S, V, r, tor, vip, halb, mitte, feld, luecken, haus, eigen, lampen: [], schein: [], bewegt: [], eigenstoffe: [], fensterY: H - 1.12, bogen: [halb + 0.95, 3.2, H - 3.5],
+    W, B, H, S, V, r, tor, vip, spiele, halb, mitte, feld, luecken, haus, eigen, lampen: [], schein: [], bewegt: [], eigenstoffe: [], fensterY: H - 1.12, bogen: [halb + 0.95, 3.2, H - 3.5],
     get scheibe() { const m = new THREE.MeshBasicMaterial({ toneMapped: false, map: fassungsbild() }); R.eigenstoffe.push(m); return m; }, // dunkle Scheibe hinter dem Diamanten
     achsen: beidseits(zahl + 1, (i) => mitte + i * feld - (i === zahl ? 0.28 : 0)), felder: beidseits(zahl, (i) => mitte + (i + 0.5) * feld), // Pfeiler und die Mitten der Felder dazwischen, erst links, je von innen nach aussen
     frei: (x, q) => !vip || Math.abs(x - vip.x) > vip.breite / 2 + 0.95 + q, // nicht vor dem VIP-Eingang

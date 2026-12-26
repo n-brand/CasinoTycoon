@@ -1,7 +1,7 @@
 // Alles Gemalte am Eingang von aussen, in sechs Ausführungen (fassade.js baut daraus das Haus): Mauer, Gehweg, Schild. Gezeichnet wird in Metern, oben ist y 0.
 import * as THREE from 'three';
 import { canvasTex } from './helfer.js';
-import { mischen, flaeche, verlauf, wolke, linie, klecks, riss, koerner, marmor, holz, neon, zeichen, ziegel } from './raumbild.js';
+import { FARBEN, mischen, flaeche, verlauf, wolke, linie, klecks, riss, koerner, marmor, holz, neon, zeichen, ziegel } from './raumbild.js';
 
 export const NEON = ['#ff2d8e', '#22e0ff', '#a64bff', '#ffc23a']; // die Farben der Neonfassade
 export const rgb = (f) => { const t = new THREE.Color(f).convertLinearToSRGB(); return [t.r, t.g, t.b].map((v) => Math.round(v * 255)).join(); };
@@ -154,13 +154,13 @@ export const vordachbild = (b, h) => canvasTex(1024, Math.round(1024 * h / b), (
   c.fillStyle = '#8c0a20'; schrift(c, 'SPIEL  ★  SPASS  ★  GLÜCK', b / 2, h / 2 + 0.01, Math.min(h * 0.62, b * 0.074), '900 100px "Arial Black", Arial, sans-serif');
 });
 
-// Plakate für die Schaukästen: ein Zeichen aus einem Zimmer vor Strahlen, dazu sein Name
-export const plakatbild = () => canvasTex(1024, 384, (c, w, h) => {
-  c.scale(w / 4, h / 1.5);
-  [['automaten', 'AUTOMATEN', '#7a0f22'], ['roulette', 'ROULETTE', '#123a7a'], ['blackjack', 'BLACKJACK', '#0f5a36'], ['bar', 'BAR', '#8a4a0c']].forEach(([id, name, f], i) => {
-    c.save(); c.translate(i, 0); c.beginPath(); c.rect(0, 0, 1, 1.5); c.clip(); flaeche(c, f, 0, 0, 1, 1.5);
+// Plakate für die Schaukästen, je Zimmer eines: sein Zeichen vor Strahlen, dazu der Name
+export const plakatbild = (ids) => canvasTex(256 * ids.length, 384, (c, w, h) => {
+  c.scale(w / ids.length, h / 1.5);
+  ids.forEach((id, i) => {
+    c.save(); c.translate(i, 0); c.beginPath(); c.rect(0, 0, 1, 1.5); c.clip(); flaeche(c, FARBEN[id].stoff, 0, 0, 1, 1.5);
     for (let k = 0; k < 16; k += 2) { const a = (k / 16) * Math.PI * 2; c.fillStyle = 'rgba(255,230,160,.17)'; c.beginPath(); c.moveTo(0.5, 0.62); c.lineTo(0.5 + Math.cos(a) * 2, 0.62 + Math.sin(a) * 2); c.lineTo(0.5 + Math.cos(a + 0.39) * 2, 0.62 + Math.sin(a + 0.39) * 2); c.fill(); }
-    c.strokeStyle = c.fillStyle = '#ffe7a6'; c.lineWidth = 0.03; zeichen(c, id, 0.5, 0.62, 0.74); schrift(c, name, 0.5, 1.26, name.length > 8 ? 0.13 : 0.16, `900 100px ${SERIFEN}`); c.lineWidth = 0.02; c.strokeRect(0.05, 0.05, 0.9, 1.4); c.restore();
+    c.strokeStyle = c.fillStyle = '#ffe7a6'; c.lineWidth = 0.03; zeichen(c, id, 0.5, 0.62, 0.74); schrift(c, id.toUpperCase(), 0.5, 1.26, id.length > 8 ? 0.13 : 0.16, `900 100px ${SERIFEN}`); c.lineWidth = 0.02; c.strokeRect(0.05, 0.05, 0.9, 1.4); c.restore();
   });
 });
 

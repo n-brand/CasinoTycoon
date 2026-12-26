@@ -424,7 +424,7 @@ export function halleBauen(behaelter) {
     const aussen = spiel === 'eingang';
     schildlicht.position.set(0, 3.4, -D / 2 + 1.5);
     if (aussen) {
-      fassade = fassadeBauen(plan);
+      fassade = fassadeBauen({ ...plan, spiele: s.spiele });
       fassade.bewegen(leuchtuhr);
       bau.add(fassade.g);
       stimmungSetzen(fassade);
@@ -945,7 +945,7 @@ export function halleBauen(behaelter) {
   function zeichnen(s, dunkel = false) {
     const derselbe = s === gezeichnet;
     if (!derselbe) { gezeichnet = s; gesehen = s.zimmer.map((_, i) => aussehenVon(s, i)); } // gerade geladen oder zurückgesetzt
-    const z = s.zimmer[s.aktuell], eingang = ZIMMER[s.aktuell].spiel === 'eingang', schluessel = `${s.aktuell}/${eingang ? `${z.einheiten}/${vipRang(s)}` : z.groesse}`;
+    const z = s.zimmer[s.aktuell], eingang = ZIMMER[s.aktuell].spiel === 'eingang', schluessel = `${s.aktuell}/${eingang ? `${z.einheiten}/${vipRang(s)}` : z.groesse}/${ZIMMER[s.aktuell].id}`; // nach einem Neuanfang kann im gleichen Raum ein anderes Spiel stehen
     if (gebaut !== schluessel) {
       const mass = eingang ? z.einheiten : z.groesse, vergroessert = derselbe && !dunkel && !ruhig.matches && gebaut.split('/')[0] === String(s.aktuell) && mass > gross;
       gebaut = schluessel;

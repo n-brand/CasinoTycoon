@@ -15,8 +15,7 @@ export function raum2dBauen(behaelter) {
   behaelter.innerHTML = '<div class="wand"><div class="schild"></div><div class="regal"></div><div class="team"></div></div><div class="bahnen" hidden></div><div class="boden"></div><div class="warteschlange"></div>';
   const [schild, regal, team, bahnen, boden, schlange] = ['schild', 'regal', 'team', 'bahnen', 'boden', 'warteschlange'].map((k) => behaelter.querySelector(`.${k}`));
   const plaetze = [];
-  let raum = -1;
-
+  let raum = -1, id = ''; // gezeigtes Zimmer und was darin steht, nach einem Neuanfang kann das ein anderes Spiel sein
   function platzAnlegen() {
     const el = document.createElement('div');
     el.className = 'platz';
@@ -54,8 +53,9 @@ export function raum2dBauen(behaelter) {
     diaImBild: () => false, // hier läuft niemand hinaus
     zeichnen(s) {
       const z = s.zimmer[s.aktuell], n = sp.sitze(s, s.aktuell);
-      if (raum !== s.aktuell) {
+      if (raum !== s.aktuell || id !== ZIMMER[raum].id) {
         raum = s.aktuell;
+        id = ZIMMER[raum].id;
         boden.replaceChildren();
         plaetze.length = 0;
         schild.textContent = ZIMMER[raum].name;

@@ -1,6 +1,6 @@
 // Spielstand in localStorage. Ein unlesbarer oder fremder Stand führt zu einem neuen Spiel, nie zu einem Absturz.
 import { neuerSpielstand, neuesZimmer, VERSION, STUFEN, setzeHausvorteil, offeneRundeErstatten } from './spiel.js';
-import { ZIMMER, START_ZIMMER, AUSBAU, RATEN, DRECK, DIA } from './balance.js';
+import { ZIMMER, START_ZIMMER, AUSBAU, RATEN, DRECK, DIA, spieleOrdnen } from './balance.js';
 
 const SCHLUESSEL = 'casinotycoon3d-spielstand'; // Name aus der Zeit mit zwei Versionen, bleibt wegen vorhandener Spielstände
 const SCHLUESSEL_2D = 'casinotycoon-spielstand'; // alte 2D-Version, wird nur gelesen
@@ -21,10 +21,13 @@ const ganz = (n, max) => Math.min(max, Math.floor(n));
 // Reihenfolge der Zimmer in alten Ständen, die noch keine id gespeichert haben
 const FRUEHER = { 2: ['automaten', 'blackjack', 'roulette', 'crash', 'poker'], 3: ['automaten', 'blackjack', 'bar', 'roulette', 'toiletten', 'crash', 'poker'] };
 // Ordnet Zimmer nach id. Kommt später ein Zimmer dazwischen neu dazu, bekommt es geschenkt, wer schon weiter war.
+// Welches Spiel wo steht, sagt spiele. Im Zweifel gilt, was offen ist. Stände von früher haben keine Wahl gespeichert, dort steht alles in der üblichen Reihenfolge.
 function zimmerOrdnen(alt) {
+  const gewaehlt = spieleOrdnen(Array.isArray(alt.spiele) ? alt.spiele : []);
   const liste = (Array.isArray(alt.zimmer) ? alt.zimmer : []).map((z, n) => ({ ...z, id: z?.id ?? FRUEHER[alt.version]?.[n] ?? ZIMMER[n]?.id }));
-  const bis = Math.max(START_ZIMMER - 1, ZIMMER.findLastIndex((z) => liste.some((x) => x.id === z.id)));
-  return { zimmer: ZIMMER.slice(0, bis + 1).map((z) => liste.find((x) => x.id === z.id) ?? {}), aktuell: Math.max(0, ZIMMER.findIndex((z) => z.id === liste[alt.aktuell]?.id)) };
+  if (Array.isArray(alt.spiele)) spieleOrdnen([...liste.map((z) => z.id), ...gewaehlt]);
+  const bis = Math.max(START_ZIMMER - 1, ZIMMER.findLastIndex((z) => liste.some((x) => x.id === z.id))), offen = ZIMMER.slice(0, bis + 1);
+  return { zimmer: offen.map((z) => liste.find((x) => x.id === z.id) ?? {}), aktuell: Math.max(0, ZIMMER.findIndex((z) => z.id === liste[alt.aktuell]?.id)), spiele: [...offen.filter((z) => z.art === 'spiel').map((z) => z.id), ...gewaehlt] };
 }
 
 // Stand aus der Zeit mit nur einem Zimmer. Automaten sind seither viel wertvoller, darum höchstens 6.
@@ -48,9 +51,9 @@ export function lesen(text) {
     if (alt?.version === 1) alt = vonVersion1(alt);
     if (![2, 3, VERSION].includes(alt?.version)) return null;
     alt = { ...alt, ...zimmerOrdnen(alt), version: VERSION };
-    const stand = abgleichen(neuerSpielstand(), alt);
+    const stand = abgleichen(neuerSpielstand(alt.spiele), alt); // die Spiele kommen von hier, ohne Doppeltes
     stand.zimmer = alt.zimmer.map((quelle, i) => {
-      const z = abgleichen(neuesZimmer(i ? 1 : 3), quelle), { plaetze } = ZIMMER[i];
+      const z = abgleichen(neuesZimmer(ZIMMER[i].start), quelle), { plaetze } = ZIMMER[i];
       for (const id of STUFEN) z.stufen[id] = id in ZIMMER[i].stufen ? ganz(z.stufen[id], AUSBAU[id].max) : 0;
       z.einheiten = Math.max(1, ganz(z.einheiten, plaetze.at(-1)));
       z.groesse = Math.max(ganz(z.groesse, plaetze.length - 1), plaetze.findIndex((p) => p >= z.einheiten));

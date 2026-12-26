@@ -7,10 +7,12 @@ import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, FASSADEN, DRE
 import { generation, stil } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
 import { artikel } from './zeitung.js';
+import { spieleWaehlen } from './spielwahl.js';
 
 const SCHRITT = 0.1;
 const geladen = laden();
 let stand = geladen?.stand ?? sp.neuerSpielstand();
+let einfuehrung = false; // Solange man die ersten Spiele wählt, steht das Spiel still, und gespeichert wird nichts
 sp.erfolgePruefen(stand); // was ein älterer Spielstand schon erreicht hat, ohne Meldung
 let letzteZeit = Date.now();
 
@@ -29,13 +31,34 @@ async function raumWaehlen() {
 const raumBauen = await raumWaehlen();
 
 const zeichnen = () => anzeige.zeichnen(stand);
-const sichern = () => speichern(stand);
+const sichern = () => !einfuehrung && speichern(stand);
 
-function zimmerFreischalten() {
-  if (!sp.zimmerKaufen(stand)) return;
-  const z = ZIMMER[stand.aktuell];
+// Steht das Spiel für den neuen Raum noch nicht fest, wählt man es zuerst. Bezahlt wird erst danach.
+async function zimmerFreischalten() {
+  const raum = ZIMMER[stand.zimmer.length];
+  if (!raum || stand.kasse < raum.preis) return;
+  const [spiel] = sp.naechstesSpiel(stand) ? [sp.naechstesSpiel(stand)] : await spieleWaehlen({
+    titel: 'Neuer Raum', text: `Welches Spiel kommt hinein? Der Raum kostet ${anzeige.geld(raum.preis)}, egal was du wählst.`, spiele: sp.freieSpiele(stand), ja: 'Raum eröffnen', nein: 'Später',
+  }) ?? [];
+  if (!spiel || !sp.zimmerKaufen(stand, spiel)) return;
+  const z = ZIMMER[stand.aktuell], { einheiten } = stand.zimmer[stand.aktuell];
   ton('schulden');
-  anzeige.melden(`${z.name}: offen. ${z.artikel === 'eine' ? 'Die erste' : 'Der erste'} ${z.einheit} steht schon da${z.art === 'service' ? '' : ' und verdient sofort Geld'}.`);
+  anzeige.melden(`${z.name}: offen. ${einheiten > 1 ? `${einheiten} ${z.mehrzahl} stehen` : `${z.artikel === 'eine' ? 'Die erste' : 'Der erste'} ${z.einheit} steht`} schon da${z.art === 'service' ? '' : ` und ${einheiten > 1 ? 'verdienen' : 'verdient'} sofort Geld`}.`);
+  sichern();
+  zeichnen();
+}
+
+// Erst worum es geht, dann die ersten zwei Spiele. Ein alter Spielstand bleibt gespeichert, bis das neue Spiel wirklich beginnt.
+async function neuesSpiel() {
+  einfuehrung = true;
+  await anzeige.fragen({
+    titel: 'Dein Casino',
+    text: 'Du hast ein pleitegegangenes Casino geerbt, samt einem Berg Schulden. Gäste kommen von allein. Baue aus und zahle die Schulden ab, dein nächstes Ziel steht oben links. Alles ist Spielgeld.',
+    ja: 'Weiter',
+  });
+  const spiele = await spieleWaehlen({ titel: 'Womit fängst du an?', text: 'Wähle zwei Spiele. Der erste Raum ist sofort offen, der zweite kommt als Nächstes dazu. Die anderen Spiele kannst du dir später holen.', anzahl: 2, ja: 'Aufschliessen' });
+  stand = sp.neuerSpielstand(spiele);
+  einfuehrung = false;
   sichern();
   zeichnen();
 }
@@ -67,8 +90,8 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
-  zimmer(i) {
-    if (i < stand.zimmer.length) stand.aktuell = i; else if (i === stand.zimmer.length) zimmerFreischalten();
+  async zimmer(i) {
+    if (i < stand.zimmer.length) stand.aktuell = i; else if (i === stand.zimmer.length) await zimmerFreischalten();
     zeichnen();
   },
   hausvorteil(i, wert) {
@@ -88,7 +111,7 @@ anzeige.aufbauen({
         anzeige.notieren(`Schuldenfrei. ${ziel.belohnung}.`);
         anzeige.fragen({
           titel: 'Schuldenfrei',
-          text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald ${ZIMMER.find((z) => z.id === RIVALE.abZimmer).name} offen ist, beginnt der Kampf um sie.`,
+          text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald dein zweiter Spielraum offen ist, beginnt der Kampf um sie.`,
           ja: 'Los geht’s',
         });
       }
@@ -126,10 +149,8 @@ anzeige.aufbauen({
       nein: 'Weiterspielen',
     });
     if (!ja) return;
-    stand = sp.neuerSpielstand();
-    anzeige.meldungenLeeren();
-    sichern();
-    zeichnen();
+    anzeige.neuAnfangen();
+    neuesSpiel();
   },
   aktion(id) {
     if (!sp.aktionStarten(stand, id)) return;
@@ -213,6 +234,7 @@ function erfolgeMelden() {
 
 function takt() {
   const jetzt = Date.now();
+  if (einfuehrung) { letzteZeit = jetzt; return; }
   const vergangen = Math.max(0, (jetzt - letzteZeit) / 1000);
   if (vergangen >= OFFLINE.abSekunden) {
     offline(vergangen);
@@ -247,12 +269,7 @@ function takt() {
 }
 
 anzeige.tonZeigen(tonAn(), lautstaerken());
-if (geladen) offline((Date.now() - geladen.gespeichert) / 1000);
-else anzeige.fragen({
-  titel: 'Dein Casino',
-  text: 'Du hast ein pleitegegangenes Casino geerbt: einen Raum mit drei Automaten und ein Berg Schulden. Gäste kommen von allein. Baue aus, stelle den Hausvorteil ein und zahle die Schulden ab. Dein nächstes Ziel steht immer oben links. Alles ist Spielgeld.',
-  ja: 'Aufschließen',
-});
+if (geladen) offline((Date.now() - geladen.gespeichert) / 1000); else neuesSpiel();
 zeichnen();
 let uhrwerk = setInterval(takt, 100), sicherung = setInterval(sichern, 10_000);
 addEventListener('pagehide', sichern);

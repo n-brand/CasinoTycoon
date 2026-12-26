@@ -4,16 +4,31 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ZIMMER } from '../js/balance.js';
 import { RAUMBILD, RAUMBILD_KLEIN } from '../js/raumbilder.js';
+import { MERKMAL, umschalten } from '../js/spielwahl.js';
 import * as sp from '../js/spiel.js';
 
 test('Raumbilder: Jeder Raum hat sein eigenes Bild, gross und klein, und seine Farbe im Stylesheet', () => {
-  const stil = readFileSync(new URL('../style.css', import.meta.url), 'utf8'), ids = [...ZIMMER.map((z) => z.id), 'parkplatz']; // der Parkplatz ist nur abgeschaltet
+  const stil = readFileSync(new URL('../style.css', import.meta.url), 'utf8'), ids = [...ZIMMER.map((z) => z.id), 'parkplatz', 'neu']; // der Parkplatz ist nur abgeschaltet, neu ist der nächste Raum, solange man das Spiel noch nicht gewählt hat
   for (const id of ids) {
     assert.match(RAUMBILD[id] ?? '', /^<svg viewBox="0 0 120 90" aria-hidden="true">.*<\/svg>$/s, id);
     assert.ok(!/undefined|NaN/.test(RAUMBILD[id] + RAUMBILD_KLEIN[id]), `${id}: sauber gezeichnet`);
     assert.ok(stil.includes(`[data-raum=${id}] { --hell:`), `${id}: Farbe`);
   }
   assert.equal(new Set(ids.map((id) => RAUMBILD[id])).size, ids.length, 'keines doppelt');
+});
+
+test('Auswahl: Jedes Spiel hat eine kurze Zeile, antippen wählt, noch einmal antippen wählt ab', () => {
+  assert.deepEqual(Object.keys(MERKMAL), ZIMMER.filter((z) => z.art === 'spiel').map((z) => z.id), 'alle Spiele, in der üblichen Reihenfolge');
+  const zeilen = Object.values(MERKMAL);
+  assert.equal(new Set(zeilen).size, zeilen.length);
+  for (const z of ZIMMER) if (z.art === 'spiel') assert.equal(/nur für Gäste/.test(MERKMAL[z.id]), z.selbst === false, `${z.name}: Die Zeile sagt, wenn man hier nicht selbst spielen kann`);
+  for (const zeile of zeilen) assert.ok(zeile.length <= 32 && !/ß/.test(zeile), `${zeile}: auf dem Handy ist neben dem Bild nur eine Zeile Platz`);
+  const klicks = (anzahl, ...ids) => ids.reduce((l, id) => umschalten(l, id, anzahl), []);
+  assert.deepEqual(klicks(2, 'rennen', 'crash'), ['rennen', 'crash']);
+  assert.deepEqual(klicks(2, 'rennen', 'crash', 'rennen'), ['crash'], 'das Zweite rückt nach');
+  assert.deepEqual(klicks(2, 'rennen', 'crash', 'poker'), ['rennen', 'poker'], 'ein drittes ersetzt das letzte');
+  assert.deepEqual(klicks(1, 'rennen', 'crash'), ['crash']);
+  assert.deepEqual(klicks(1, 'rennen', 'rennen'), []);
 });
 
 test('Rang: Bester und schlechtester Spielraum nach Einnahmen, Bar und Eingang zählen nicht, einer allein bekommt keinen', () => {

@@ -21,7 +21,8 @@ export const CRASH = {
 
 export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 
-// Die Zimmer in der Reihenfolge der Freischaltung. Mit preis 0 von Anfang an offen, das müssen die ersten sein. Sie heissen nach dem, was drin ist.
+// Die Zimmer in der üblichen Reihenfolge der Freischaltung. Mit preis 0 von Anfang an offen, das müssen die ersten sein. Sie heissen nach dem, was drin ist.
+// Welches Spiel in welchem Spielraum steht, wählt man selbst (spieleOrdnen weiter unten). Die Zahlen hier gelten, wenn es an seiner üblichen Stelle steht.
 // art: spiel (Gäste spielen), verkauf (Bar und Parkplatz: Gäste zahlen für etwas), service (Eingang und Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 // einsatz: Einsatz oder Getränkepreis am Anfang. dauer: Sekunden je Runde. sitze: Gäste je Automat, Tisch, Theke oder Kabine.
 // selbst: false = hier kann man vorerst nicht selbst spielen (Spielfeld ist fertig, zum Einschalten Zeile löschen).
@@ -55,8 +56,29 @@ const ALLE_ZIMMER = [
   { id: 'rennen', name: 'Pferderennen', art: 'spiel', spiel: 'rennen', einheit: 'Tribüne', mehrzahl: 'Tribünen', artikel: 'eine',
     preis: 20e18, lohn: 1.5e15, einsatz: 36e15, dauer: 36, bleiben: 0.2, sitze: 6, plaetze: [1, 2, 3, 4, 5], stufen: SPIELSTUFEN },
 ];
-export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus);
+export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus).map((z, i) => ({ start: i ? 1 : START.einheiten, gewicht: 1, mal: 1, ...z }));
 export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele sind am Anfang offen
+
+// ---- Welches Spiel in welchem Spielraum steht, wählt man selbst. Warum es so gerechnet wird: docs/raumwahl.md ----
+// Preis, Lohn und Wert hängen nur an der Stelle, also daran, der wievielte Spielraum es ist. Die Zahlen des Spiels richten sich danach:
+// gewicht: So viele Geräte des üblichen Spiels zählt eines davon. Voll ausgebaut setzt der Raum so mit jedem Spiel gleich viel um. kraft: Poker etwas weniger, es beginnt mit zwei Tischen und wäre als erster Raum sonst zu stark.
+// mal: So viel mal mehr setzt ein Gast je Runde. Dafür bleibt er entsprechend weniger Runden, sein ganzer Besuch bringt überall gleich viel.
+// start: Mit so vielen Geräten beginnt der Raum, mindestens anfang-mal so stark wie mit dem üblichen Spiel, höchstens mit so vielen, wie in die kleinste Grösse passen.
+export const RAUMWAHL = { kraft: { poker: 0.88 }, anfang: 0.8 };
+const UEBLICH = ZIMMER.filter((z) => z.art === 'spiel'), STELLEN = UEBLICH.map((z) => ZIMMER.indexOf(z));
+const schoen = (n) => { const p = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 1); return Math.round(n / p) * p; }; // zwei Stellen, nie Cents
+function anStelle(z, ueblich) { // Spiel z dort, wo sonst das übliche steht
+  if (z === ueblich) return z;
+  const { preis, lohn, einsatz, dauer, sitze, plaetze, bleiben = 1 } = ueblich, gewicht = (RAUMWAHL.kraft[z.id] ?? 1) * plaetze.at(-1) / z.plaetze.at(-1);
+  const mal = schoen(sitze * einsatz / dauer * gewicht * z.dauer / z.sitze) / einsatz;
+  return { ...z, preis, lohn, einsatz, wert: sitze * einsatz * START.hausvorteil / dauer, gewicht, mal, bleiben: bleiben / mal, start: Math.min(z.plaetze[0], Math.ceil(RAUMWAHL.anfang * ueblich.start / gewicht)) };
+}
+// Stellt die gewählten Spiele der Reihe nach in die Spielräume, dahinter die übrigen wie üblich. Zurück kommt die Wahl ohne Unbekanntes und Doppeltes.
+export function spieleOrdnen(wahl = []) {
+  const gewaehlt = [...new Set(wahl)].map((id) => UEBLICH.find((z) => z.id === id)).filter(Boolean);
+  [...gewaehlt, ...UEBLICH.filter((z) => !gewaehlt.includes(z))].forEach((z, k) => { ZIMMER[STELLEN[k]] = anStelle(z, UEBLICH[k]); });
+  return gewaehlt.map((z) => z.id);
+}
 
 // Pferderennen. chancen: vom Favoriten bis zum Aussenseiter, vor jedem Rennen neu auf die Tiere verteilt. pause: Anteil der Zeit, in dem man wettet und die Tiere sich aufstellen.
 // sieg und letzter: Anteil des Rennens, nach dem das erste und spätestens das letzte Tier im Ziel ist. tempo: Meter pro Sekunde, danach richtet sich, wie viele Runden gelaufen werden, höchstens runden.
@@ -106,7 +128,7 @@ export const TAG = { sekunden: 600 };
 // weg: So viele Sekunden braucht jemand mindestens von einem Zimmer zum nächsten. reserve: für so viele Sekunden bleiben Leute im Haus unterwegs, erst wer darüber hinaus da ist, geht heim.
 export const GAESTE = { proSekunde: 0.14, maxWartend: 5, geduld: 12, weg: 3, reserve: 25 };
 
-// einheit: Jeder weitere Automat oder Tisch kostet so viel mal mehr als der vorige.
+// einheit: Jeder weitere Automat oder Tisch kostet so viel mal mehr als der vorige. Zählt einer für mehrere (gewicht), wächst der Preis entsprechend schneller, und er kostet gewicht * gewicht mal so viel.
 // Üblich sind 1.07 bis 1.15 je Stufe und rund 12 für eine ganz neue Einnahmequelle. Simulation: npm run simulation -- faktor
 
 // Preis der Stufe n (ab 0) = preis * wachstum^n. preis in Sekunden Einnahmen des ersten Automaten oder Tisches im Zimmer.
@@ -173,7 +195,6 @@ export const RATE3_EINSATZ = 1.25;
 
 export const RIVALE = {
   name: 'Spielhalle gegenüber',
-  abZimmer: 'blackjack', // dieses Zimmer muss offen sein, bevor es losgeht
   staerke: 360,
   startAnteil: 40, // Anteil der Kundschaft in Prozent, bei 100 gewonnen
   tempo: 2.5,

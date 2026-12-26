@@ -2,11 +2,11 @@
 
 ## Fertig: neun Zimmer
 
-Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker, Pferderennen. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Automaten, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jedes andere Zimmer kostet einmal Geld, kommt mit genau einem Automaten oder Tisch, hat eigenen Ausbau und lässt sich vergrössern. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Spielautomaten, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker, Pferderennen. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Der erste Spielraum, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jeder weitere Spielraum kostet einmal Geld, kommt mit einem bis drei Geräten, hat eigenen Ausbau und lässt sich vergrössern. Welches Spiel hineinkommt, wählt man selbst. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg.
 
-Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generationen, vom Klapptisch bis zum Diamanten (Teil 3 von `docs/ausbau-sichtbar.md`). Das Fenster „Ausbauen“ ist von Anfang an offen. Neues letztes Zimmer nach Poker: das Pferderennen (`docs/pferderennen.md`), alle Gäste wetten auf dasselbe Rennen. Crash: Flüge mal schneller, mal langsamer, Absturz ab 1.2×, Ausstieg ab 1.3×. „Selbst spielen“ füllt fast drei Viertel des Bildschirms, die Automaten „für dich“ sind weg. Neue Übersicht der Räume mit eigenen Bildern, bestem und schlechtestem Spielraum, Pfeile zum Raumwechsel, Vollbild am PC, Büro und „Ausbauen“ auf dem Handy neu.
+Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generationen, vom Klapptisch bis zum Diamanten (Teil 3 von `docs/ausbau-sichtbar.md`). Das Fenster „Ausbauen“ ist von Anfang an offen. Neues letztes Zimmer nach Poker: das Pferderennen (`docs/pferderennen.md`), alle Gäste wetten auf dasselbe Rennen. Crash: Flüge mal schneller, mal langsamer, Absturz ab 1.2×, Ausstieg ab 1.3×. „Selbst spielen“ füllt fast drei Viertel des Bildschirms, die Automaten „für dich“ sind weg. Neue Übersicht der Räume mit eigenen Bildern, bestem und schlechtestem Spielraum, Pfeile zum Raumwechsel, Vollbild am PC, Büro und „Ausbauen“ auf dem Handy neu. Raumwahl (`docs/raumwahl.md`): In der Einführung wählt man zwei Spiele, bei jedem neuen Raum eines der übrigen, Preis und Einnahmen hängen nur daran, der wievielte Raum es ist.
 
 Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Der Eingang hat je Grösse eine eigene Fassade, vom Bröckelputz bis zum Diamantpalast. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan mit Bewertung in der Zeitung, ihm (und nur ihm) kann man folgen. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
 
@@ -23,8 +23,8 @@ Nicolas (23.12.2026): Zuerst die vorhandenen Räume inhaltlich perfektionieren, 
 - Selbst spielen ist bei Poker auf Wunsch von Nicolas vorerst aus (`selbst: false` in `ZIMMER`). Falls es zurückkommt: mit Karten tauschen. Blackjack ist seit dem 25.12.2026 wieder an, noch ohne Verdoppeln und Teilen
 - Ziel für das späte Spiel, wenn die Räume voll sind
 - Tempo selbst testen, auf einem echten Handy testen
-- Einleitung beim ersten Start: bisher nur ein Fenster mit Text, noch zu entwerfen
-- Automaten, höhere Einsätze: Stufe 3 bringt nichts, weil auf ganze Dollar gerundet wird (13 $ bleibt 13 $)
+- Einleitung beim ersten Start: bisher ein Fenster mit Text und die Wahl der ersten zwei Spiele, mehr ist noch zu entwerfen
+- Erster Raum, höhere Einsätze: Die erste Stufe bringt nichts, weil auf ganze Dollar gerundet wird (11 $ bleibt 11 $)
 
 ## Ideen
 

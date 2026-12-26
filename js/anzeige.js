@@ -288,14 +288,12 @@ export function aufbauen(aktionen, raumBauen) {
 
   $('raumkacheln').innerHTML = '<h3>Spielräume</h3><div class="spielraeume"></div><h3>Weitere Räume</h3><div class="weitereRaeume"></div>';
   ZIMMER.forEach((d, i) => {
-    const waehlen = () => { aktionen.zimmer(i); return i < stand.zimmer.length; };
-    const kachel = knopfBauen($('raumkacheln').querySelector(d.art === 'spiel' ? '.spielraeume' : '.weitereRaeume'), () => { if (waehlen()) fensterSchliessen(); }, 'raumkachel');
-    kachel.innerHTML = `<span class="buehne">${RAUMBILD[d.id]}</span><b></b><span class="wert"></span><span class="gaeste"></span><strong hidden></strong><em>Du bist hier</em>`;
-    kachel.dataset.raum = d.id; // Farbe in style.css
+    const waehlen = async () => { await aktionen.zimmer(i); return i < stand.zimmer.length; }; // bei einem neuen Raum wählt man vielleicht erst das Spiel
+    const kachel = knopfBauen($('raumkacheln').querySelector(d.art === 'spiel' ? '.spielraeume' : '.weitereRaeume'), async () => { if (await waehlen()) fensterSchliessen(); }, 'raumkachel');
+    kachel.innerHTML = '<span class="buehne"></span><b></b><span class="wert"></span><span class="gaeste"></span><strong hidden></strong><em>Du bist hier</em>';
     kacheln.push(kachel);
-    const knopf = knopfBauen($('zimmerliste'), () => { if (i < stand.zimmer.length || waehlen()) verwaltet = i; aktionen.neuZeichnen(); });
-    knopf.innerHTML = `<i class="bild">${RAUMBILD_KLEIN[d.id]}</i><b></b><span></span>`;
-    knopf.dataset.raum = d.id;
+    const knopf = knopfBauen($('zimmerliste'), async () => { if (i < stand.zimmer.length || await waehlen()) verwaltet = i; aktionen.neuZeichnen(); });
+    knopf.innerHTML = '<i class="bild"></i><b></b><span></span>';
     listenknoepfe.push(knopf);
   });
   karteInfo = karteBauen($('fenster-info'));
@@ -412,8 +410,9 @@ function zielZeichnen(s) {
     knopf.disabled = s.kasse < z.betrag;
   } else if (z.art === 'zimmer') {
     setzen($('zielNummer'), 'Nächstes Zimmer');
-    setzen($('zielName'), `${z.zimmer.name} freischalten, ${geld(z.betrag)}`);
-    setzen($('zielInfo'), `Mit ${z.zimmer.artikel === 'eine' ? 'einer' : 'einem'} ${z.zimmer.einheit.replace(/Automat$/, 'Automaten')} gratis. ${VORTEIL[z.zimmer.id] ?? ''}Bringt sofort etwa +${proMinute(ruhigerWert('ziel', ausbauStand(s), () => sp.bringtZimmer(s)))}.`);
+    const { artikel, einheit, mehrzahl, start } = z.zimmer, fest = sp.naechstesSpiel(s);
+    setzen($('zielName'), `${fest ? `${z.zimmer.name} freischalten` : NEU.name}, ${geld(z.betrag)}`);
+    setzen($('zielInfo'), !fest ? `${NEU.wahl}. Der Raum verdient sofort Geld.` : `Mit ${start > 1 ? `${start} ${mehrzahl.replace(/e$/, 'en')}` : `${artikel === 'eine' ? 'einer' : 'einem'} ${einheit.replace(/Automat$/, 'Automaten')}`} gratis. ${VORTEIL[z.zimmer.id] ?? ''}Bringt sofort etwa +${proMinute(ruhigerWert('ziel', ausbauStand(s), () => sp.bringtZimmer(s)))}.`);
     setzen(knopf, s.kasse >= z.betrag ? 'Freischalten' : `Noch ${kosten(z.betrag - s.kasse)}`);
     knopf.disabled = s.kasse < z.betrag;
   } else if (z.art === 'rivale') {
@@ -504,23 +503,27 @@ function folgenZeichnen(s) {
 }
 
 // ---- Fenster: Räume, Büro und Ausbauen ----
+const NEU = { id: 'neu', name: 'Neuer Raum', wahl: 'Du wählst das Spiel' }; // der nächste Raum, solange das Spiel dafür nicht feststeht (spielwahl.js)
 const wertText = (s, i) => (ZIMMER[i].id === 'toiletten' ? `Zufriedenheit ${pz(sp.zufriedenheit(s))}` : ZIMMER[i].id === 'eingang' ? `VIP-Gäste ${pz(sp.vipAnteil(s))}` : null);
 const RANG = { bester: ['Bester Raum', 'Verdient gerade am meisten von allen Spielräumen'], schlechtester: ['Schlechtester Raum', 'Verdient gerade am wenigsten von allen Spielräumen'] };
 function raeumeZeichnen(s) {
   const { bester, schlechtester } = sp.raumrang(s, (i) => einnahmenWert(s, i)); // mit den Zahlen, die auf den Kacheln stehen
   $('raumkacheln').style.setProperty('--n', ZIMMER.filter((z, i) => z.art === 'spiel' && i <= s.zimmer.length).length); // so viele Spielräume stehen nebeneinander
   kacheln.forEach((el, i) => {
-    const z = ZIMMER[i], da = i < s.zimmer.length, kaufbar = i === s.zimmer.length && s.kasse >= z.preis, [, name, wert, gaeste, rang] = el.children, art = i === bester ? 'bester' : i === schlechtester ? 'schlechtester' : null;
+    const z = ZIMMER[i], da = i < s.zimmer.length, kaufbar = i === s.zimmer.length && s.kasse >= z.preis, [buehne, name, wert, gaeste, rang] = el.children, art = i === bester ? 'bester' : i === schlechtester ? 'schlechtester' : null;
     el.hidden = i > s.zimmer.length; // nur das nächste gesperrte zeigen
     if (el.hidden) return;
+    const { id, name: heisst, wahl } = da || sp.naechstesSpiel(s) ? z : NEU;
+    bildSetzen(buehne, id, RAUMBILD);
+    el.dataset.raum = id; // Farbe in style.css
     rang.hidden = !art;
     if (art && rang.className !== art) { rang.className = art; [rang.textContent, rang.title] = RANG[art]; }
     el.className = `raumkachel${da ? '' : kaufbar ? ' kaufbar' : ' zu'}`;
     el.disabled = !da && !kaufbar;
     el.setAttribute('aria-current', da && i === s.aktuell);
-    setzen(name, z.name);
+    setzen(name, heisst);
     setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Kostet ${geld(z.preis)}`);
-    setzen(gaeste, da ? `${s.zimmer[i].gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)} besetzt${sp.dreckstufe(s, i) ? `, ${DRECK.namen[sp.dreckstufe(s, i)].toLowerCase()}` : ''}` : kaufbar ? 'Freischalten' : `Noch ${kosten(z.preis - s.kasse)}`);
+    setzen(gaeste, da ? `${s.zimmer[i].gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)} besetzt${sp.dreckstufe(s, i) ? `, ${DRECK.namen[sp.dreckstufe(s, i)].toLowerCase()}` : ''}` : wahl ?? (kaufbar ? 'Freischalten' : `Noch ${kosten(z.preis - s.kasse)}`));
   });
 }
 
@@ -532,10 +535,12 @@ function listeZeichnen(s) {
     el.className = da ? '' : kaufbar ? 'kaufbar' : 'zu';
     el.disabled = !da && !kaufbar;
     el.setAttribute('aria-current', i === verwaltet);
-    const [, name, wert] = el.children;
-    setzen(name, z.name);
-    setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `Freischalten: ${geld(z.preis)}`);
-    el.setAttribute('aria-label', `${z.name}, ${wert.textContent}`); // auf dem Handy sieht man nur das Bild
+    const [bild, name, wert] = el.children, r = da || sp.naechstesSpiel(s) ? z : NEU;
+    bildSetzen(bild, r.id, RAUMBILD_KLEIN);
+    el.dataset.raum = r.id; // Farbe in style.css
+    setzen(name, r.name);
+    setzen(wert, da ? wertText(s, i) ?? `${einnahmen(s, i)}/min` : `${r.wahl ?? 'Freischalten'}: ${geld(z.preis)}`);
+    el.setAttribute('aria-label', `${r.name}, ${wert.textContent}`); // auf dem Handy sieht man nur das Bild
   });
 }
 
@@ -700,8 +705,8 @@ function spielenZeichnen(s) {
   const design = spieldesign(ZIMMER[i].id, s.zimmer[i].stufen), art = ZIMMER[i].spiel;
   Object.assign($('fenster-spielen').dataset, { design, spiel: art }); // geraete.css
   setzen($('kastenschild'), GERAETESCHILD[art]?.[design] ?? SPIELNAME[art]);
-  if (spielZimmer !== i || !spiel) {
-    spielZimmer = i;
+  if (spielZimmer !== ZIMMER[i].id || !spiel) { // nach einem Neuanfang kann hier ein anderes Spiel stehen
+    spielZimmer = ZIMMER[i].id;
     spiel = spielBauen(ZIMMER[i].spiel, {
       feld: $('spielfeld'), knoepfe: $('spielknoepfe'), ergebnis: $('ergebnis'),
       einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.rennwahl(r), design: () => Number($('fenster-spielen').dataset.design),
@@ -719,7 +724,7 @@ function spielenZeichnen(s) {
   spiel.aktualisieren(betrag > 0);
   balken($('stimmungBalken'), s.stimmung);
   setzen($('stimmungText'), `+${zahl(s.stimmung * STIMMUNG.mehrEinsatz * 100)} %`);
-  const h = s.zimmer[i].hausvorteil, fuer = `${i}/${h}`;
+  const h = s.zimmer[i].hausvorteil, fuer = `${ZIMMER[i].id}/${h}`;
   if (tabelleFuer === fuer) return;
   tabelleFuer = fuer;
   const zeilen = SPIELE[ZIMMER[i].spiel].tabelle(h);
@@ -765,8 +770,10 @@ export function zeitungZeigen(artikel) {
   melden(`Zeitung: Der Diamant-VIP gibt ${artikel.note} %`, { knopf: 'Lesen', klick: () => fensterOeffnen('meldungen', $('meldungenKnopf')) }, artikel);
 }
 
-// Nach dem Zurücksetzen fängt auch die Liste neu an
-export function meldungenLeeren() {
+// Nach dem Zurücksetzen fängt auch die Liste neu an, und die Fenster darüber gehen zu
+export function neuAnfangen() {
+  gemerkt.clear();
+  for (const id of ['einstellungen', 'pause']) if ($(id).open) $(id).close();
   meldungen.length = ungelesen = 0;
   $('meldungen').replaceChildren(); // auch die sichtbaren, ihre Knöpfe führten sonst in Zimmer, die es nicht mehr gibt
   meldungenZeichnen();

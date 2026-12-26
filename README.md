@@ -2,7 +2,7 @@
 
 **Live:** [https://n-brand.github.io/CasinoTycoon/](https://n-brand.github.io/CasinoTycoon/)
 
-Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer mit drei Automaten und Schulden. Ziel ist das ganze Casino-Hochhaus. Von Anfang an offen sind Spielautomaten, Bar, Eingang und Toiletten. Freischalten kann man Blackjack, Roulette, Crash, Poker und zuletzt das Pferderennen, danach endlos.
+Aufbauspiel im Browser: Du erbst ein pleitegegangenes Hinterzimmer und Schulden. Ziel ist das ganze Casino-Hochhaus. Am Anfang wählst du zwei von sechs Spielen: Spielautomaten, Blackjack, Roulette, Crash, Poker oder Pferderennen. Das erste ist sofort offen, dazu Bar, Eingang und Toiletten, das zweite kommt als Nächstes. Für jeden weiteren Raum wählst du eines der übrigen, jede Reihenfolge ist ungefähr gleich schnell. Danach geht es endlos weiter.
 
 Nur Spielgeld: keine Zahlungen, keine echten Gewinne, keine Werbung.
 
@@ -41,7 +41,7 @@ npm test
 npm run simulation
 ```
 
-Die Simulation spielt das ganze Spiel mit zwei Spielweisen durch und zeigt, wann welches Zimmer aufgeht.
+Die Simulation spielt das ganze Spiel mit zwei Spielweisen durch und zeigt, wann welches Zimmer aufgeht. Mit `-- rennen,crash` dahinter zeigt sie eine bestimmte Wahl, mit `-- reihenfolgen` vergleicht sie alle 720 Reihenfolgen der sechs Spiele.
 
 ## So funktioniert das Geld
 

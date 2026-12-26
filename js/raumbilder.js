@@ -66,6 +66,11 @@ export const RAUMBILD = {
 
   parkplatz: bild(boden(52, 80, 44) + '<path d="M94 80V34" stroke="#c3cfdb" stroke-width="5"/><rect x="78" y="6" width="32" height="32" rx="5" fill="#f6f9fc"/><rect x="80.500" y="8.500" width="27" height="27" rx="3.500" fill="#1f5fc4"/>' + schrift('P', 94, 30.500, 24, '#ffffff')
     + '<path d="M8 72V60c0-5 3-7 9-8l10-16c2-3 4-4 8-4h22c4 0 6 1 9 4l12 15c8 1 12 4 12 10v11z" fill="#d42a35"/><path d="M8 72V60c0-5 3-7 9-8h61c8 1 12 4 12 10v1H8z" fill="#e8505a"/><path d="M31 38h12v13H23zM47 38h11c3 0 4 .500 6 3l8 10H47z" fill="#9fe0f7"/><path d="M8 66h82v7H8z" fill="#8f1a20"/><circle cx="26" cy="74" r="9" fill="#17181d"/><circle cx="72" cy="74" r="9" fill="#17181d"/><circle cx="26" cy="74" r="4" fill="#dfe4e8"/><circle cx="72" cy="74" r="4" fill="#dfe4e8"/><rect x="82" y="58" width="8" height="5" rx="2" fill="#ffe9a0"/>'),
+
+  // Der nächste Raum, solange man das Spiel dafür noch nicht gewählt hat
+  neu: bild(boden(60, 83, 46) + '<path d="M26 83V17C26 9 31 4 39 4h42c8 0 13 5 13 13v66z" fill="#cdbb98"/><path d="M26 83V17C26 9 31 4 39 4h21v79z" fill="#f4e8d0"/><path d="M33 83V19c0-5 3-8 8-8h38c5 0 8 3 8 8v64z" fill="#2c1a10"/><path d="M35.500 83V20c0-4 2.500-6.500 6.500-6.500h36c4 0 6.500 2.500 6.500 6.500v63z" fill="#8f4d24"/><path d="M35.500 83V20c0-4 2.500-6.500 6.500-6.500h18V83z" fill="#ad6433"/>'
+    + '<path d="M41 64h15.500v14H41zM63.500 64H79v14H63.500z" fill="#6d3518"/><path d="M41 64h15.500v2.500H41zM63.500 64H79v2.500H63.500z" fill="#4a2212"/><circle cx="60" cy="38.500" r="19" fill="#4a2212"/><circle cx="60" cy="37" r="19" fill="#c98412"/><circle cx="60" cy="37" r="17.500" fill="#ffcf4a"/><circle cx="60" cy="37" r="14" fill="none" stroke="#fff3c4" stroke-width="1.400"/>'
+    + schrift('?', 60, 46.500, 27, '#5a2a06') + '<circle cx="80" cy="60" r="3" fill="#ffcf4a"/><circle cx="79" cy="59" r="1" fill="#fff6cf"/><path d="M22 83h76v4H22z" fill="#7a4424"/>' + funkeln(16, 26, 5) + funkeln(105, 18, 4) + funkeln(108, 52, 3)),
 };
 
 const AUSSCHNITT = { automaten: '32 2 66 82', blackjack: '26 4 92 68', roulette: '4 8 112 78', crash: '58 0 62 56', poker: '14 10 92 78', rennen: '20 6 80 84', bar: '50 4 54 78', eingang: '6 0 108 84', toiletten: '26 0 60 88' };
