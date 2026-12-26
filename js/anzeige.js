@@ -677,7 +677,7 @@ function spielenZeichnen(s) {
     spiel = spielBauen(ZIMMER[i].spiel, {
       feld: $('spielfeld'), knoepfe: $('spielknoepfe'), ergebnis: $('ergebnis'),
       einsetzen: () => aktion.einsetzen(i, einsatzProzent), abrechnen: aktion.abrechnen, klang: aktion.klang, raum: (r) => raum.eigeneRunde(r), design: () => Number($('fenster-spielen').dataset.design),
-      zimmer: () => stand.zimmer[i], mitwetten: (tier) => aktion.mitwetten(i, tier), ausgang: () => (stand.offen.betrag ? stand.offen.ergebnis ?? null : { faktor: 0, name: '' }), lage: () => raum.rennlage?.() ?? null, // nur beim Rennen
+      zimmer: () => stand.zimmer[i] ?? {}, mitwetten: (tier) => aktion.mitwetten(i, tier), ausgang: () => (stand.offen.betrag ? stand.offen.ergebnis ?? null : { faktor: 0, name: '' }), lage: () => raum.rennlage?.() ?? null, verpasst: () => { if (offen !== 'spielen' && stand.zimmer[i]) melden(`${ZIMMER[i].name}: ${$('ergebnis').textContent}.`); }, // nur beim Rennen
     });
     setzen($('spielTitel'), `Selbst spielen: ${SPIELNAME[ZIMMER[i].spiel]}`);
     setzen($('spielHinweis'), SPIELHINWEIS[ZIMMER[i].spiel]);

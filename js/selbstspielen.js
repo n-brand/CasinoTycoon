@@ -1,6 +1,6 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
 //   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.raum(runde)    api.design() -> Ausführung des Geräts, 0 bis 5
-//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null
+//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null    api.verpasst()
 import { SYMBOLE, RENNEN } from './balance.js';
 import { runde } from './automat.js';
 import {
@@ -243,7 +243,8 @@ const BAUEN = {
     }
     zeilen.forEach((el, i) => el.addEventListener('click', () => { tier = i; zeichnen(); }));
     return Object.assign([{ text: 'Start!', start: true, warten: () => (api.zimmer().rennen?.folge ? 'Rennen läuft …' : ''), tun() {
-      if (!api.einsetzen()) return;
+      const { rennen: r } = api.zimmer();
+      if (!r || r.folge || !api.einsetzen()) return; // gerade eben von selbst gestartet: Darauf wettet niemand mehr, sonst hinge der Einsatz fest
       api.mitwetten(tier);
       api.sagen(`${RENNEN.namen[tier]} läuft für dich`);
       uhr = setInterval(() => { // läuft auch weiter, wenn man das Fenster schliesst
@@ -253,6 +254,7 @@ const BAUEN = {
         uhr = null;
         api.raum({ tier });
         api.fertig(r.faktor, r.name);
+        api.verpasst(); // das Fenster ist zu: Dann kommt das Ergebnis als Meldung
       }, 120);
     } }], { zeichnen });
   },

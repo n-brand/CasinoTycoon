@@ -313,7 +313,11 @@ export function rennbahnBauen(bahn) {
     let erster = null;
     for (const x of tiere) {
       const p = (lage?.[x.nr].p ?? 0) + auslauf, quer = lage?.[x.nr].quer ?? platz(x.nr), { g: o, gelenke } = modell.tiere[x.nr];
-      if (x.ort && (sprung || (vorher && da && vorher !== da))) x.rest = [(((x.p - p) % laenge) + laenge * 1.5) % laenge - laenge / 2, x.quer - quer]; // von dort aus weiter, wo es gerade war
+      if (x.ort && (sprung || (vorher && da && vorher !== da))) { // von dort aus weiter, wo es gerade war. Ist das zu weit weg, etwa nach langer Zeit in einem anderen Tab, steht es gleich richtig.
+        const weit = (((x.p - p) % laenge) + laenge * 1.5) % laenge - laenge / 2;
+        x.rest = Math.abs(weit) > auslauf * 1.3 ? [0, 0] : [weit, x.quer - quer];
+        if (!x.rest[0]) x.ort = null;
+      }
       const ab = Math.exp(-dt * 3.4);
       x.rest = x.rest.map((w) => w * ab);
       const seitwaerts = x.ort && dt ? (quer + x.rest[1] - x.quer) / dt : 0;
