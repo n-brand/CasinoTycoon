@@ -36,7 +36,7 @@ button:disabled { cursor: default; }
 
 /* ---- Die Halle füllt den Bildschirm, darüber liegen die Anzeigen ---- */
 .halle { position: fixed; inset: 0; background: #0b1512; }
-.halle canvas { display: block; width: 100%; height: 100%; }
+.halle canvas { display: block; width: 100%; height: 100%; } .halle.drehbar, .halle.drehbar * { touch-action: none; }
 
 .geldbox, .uhr { background: var(--glas); border-radius: 10px; }
 .geldbox { position: fixed; z-index: 40; top: var(--oben); left: var(--rand); display: flex; align-items: center; gap: 20px; min-height: 58px; padding: 6px 18px 6px 12px; }

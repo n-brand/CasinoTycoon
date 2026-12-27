@@ -378,7 +378,7 @@ function raumansichtBauen() {
   const text = {
     pendelt: () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Dein Gerät möchte weniger Bewegung, darum steht er still.' : 'Er schwenkt langsam hin und her.'),
     fest: () => 'Er steht still.',
-    drehbar: () => (amHandy() ? 'Wisch über den Raum, um ihn zu drehen.' : 'Zieh mit der Maus am Raum, um ihn zu drehen.'),
+    drehbar: () => (amHandy() ? 'Wisch über den Raum, um ihn zu drehen. Mit zwei Fingern zoomst du.' : 'Zieh mit der Maus am Raum, um ihn zu drehen. Mit dem Mausrad zoomst du.'),
   };
   const waehlen = (art) => {
     raum.ansichtWaehlen(art);

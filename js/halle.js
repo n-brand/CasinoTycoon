@@ -37,6 +37,7 @@ const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenk
 // Raumansicht „Drehbar“ (Einstellungen): Einmal quer über das Bild gewischt dreht um jeBild (Radiant), danach läuft es noch kurz nach (schwung). Von draussen geht es nur bis draussen, sonst stünde man hinter dem Haus.
 // Schräg gesehen ist ein Raum breiter, darum geht die Kamera dort zurück, höchstens um weiter: [sonst, auf dem Handy aufrecht]. folgt: so schnell ist sie dort, wo der Finger ist.
 const DREHEN = { jeBild: 2.4, schwung: 0.16, draussen: 1.05, weiter: [0.12, 0.34], folgt: 12 };
+const ZOOM = { von: 0.8, bis: 3, rad: 0.0015 }; // dort zoomen zwei Finger oder das Mausrad, so weit weg und so nah heran geht es. 1 = normal, rad: je Bildpunkt am Mausrad
 const OBEN = new THREE.Vector3(0, 1, 0);
 // Beim Selbstspielen: Von hier aus schaut die Kamera auf das Gerät, Tische sieht man eher vom Ende her, so füllen sie den schmalen Platz neben dem Fenster. Nirgends hängt dann eine Lampe davor (ein Test prüft es). fuellt: Anteil vom freien Platz
 const NAH = { automat: new THREE.Vector3(0.25, 0.57, 0.78).normalize(), tisch: new THREE.Vector3(0.75, 0.6, 0.27).normalize(), fuellt: 0.94 };
@@ -320,8 +321,10 @@ export function halleBauen(behaelter) {
   const blick = ANSICHT.ziel.clone(); // dahin schaut die Kamera
   let pendelzeit = 0;
   let ansicht = 'pendelt', winkel = 0, gedreht = 0, hand = null, gewischt = false, raumId = ''; // Raumansicht: 'pendelt', 'fest' oder 'drehbar', von wo die Kamera schaut (0 = von vorne), wohin man gedreht hat, der Finger auf dem Bild
+  let zoom = 1, gezoomt = 1; const mitte = new THREE.Vector3(), verschoben = new THREE.Vector3(); // wie nah und wie weit neben der Raummitte: jetzt und wohin es soll
   // Wo die Kamera steht, wenn sie den Raum aus diesem Winkel zeigt. Beim Pendeln bleibt der Abstand gleich.
-  const standort = (w, v) => v.copy(ANSICHT.ort).sub(ANSICHT.ziel).multiplyScalar(1 + DREHEN.weiter[Number(hochkant() && !masse[2])] * Math.max(0, Math.abs(Math.sin(2 * w)) - 0.35) / 0.65).applyAxisAngle(OBEN, w).add(ANSICHT.ziel);
+  const standort = (w, v, z = zoom, m = mitte) => v.copy(ANSICHT.ort).sub(ANSICHT.ziel).multiplyScalar((1 + DREHEN.weiter[Number(hochkant() && !masse[2])] * Math.max(0, Math.abs(Math.sin(2 * w)) - 0.35) / 0.65) / z).applyAxisAngle(OBEN, w).add(ANSICHT.ziel).add(m);
+  const normalstellen = () => { gedreht = 0; gezoomt = 1; verschoben.set(0, 0, 0); }, ankommen = () => { winkel = gedreht; zoom = gezoomt; mitte.copy(verschoben); }; // von vorne und normal weit weg, und gleich dort, wo es hin soll
   const versatz = new THREE.Vector2(), verdeckt = new THREE.Vector2(); // versatz: Pixel, um die die Mitte nach links und nach oben rückt. verdeckt: so viele Pixel verdeckt „Ausbauen“ rechts oder unten
 
   const figuren = new Map(); // Gast-ID -> Figur
@@ -380,13 +383,13 @@ export function halleBauen(behaelter) {
 
   function ansichtSetzen(W, D, aussen, x, id) { // x: Mitte des Bildes
     masse = [W, D, aussen, x];
-    if (id !== raumId) { raumId = id; gedreht = 0; } // jeder Raum beginnt von vorne, beim Vergrössern bleibt er so stehen
-    winkel = gedreht;
+    if (id !== raumId) { raumId = id; normalstellen(); } // jeder Raum beginnt von vorne und normal weit weg, beim Vergrössern bleibt er so stehen
+    ankommen();
     abstandSetzen();
     if (flug) { versatz.copy(flug.versatz); flug = null; ausschnittSetzen(); } // mitten im Flug neu gebaut: gleich am Ziel
     pendelzeit = 0;
     standort(winkel, kamera.position);
-    blick.copy(ANSICHT.ziel);
+    blick.copy(ANSICHT.ziel).add(mitte);
     kamera.lookAt(blick);
   }
 
@@ -862,35 +865,79 @@ export function halleBauen(behaelter) {
   }
   leinwand.addEventListener('click', (e) => { if (!gewischt && diaBei(e)) schnittstelle.beiKlick?.(); });
 
-  // ---- Raumansicht „Drehbar“: Der Raum folgt dem Finger oder der Maus. Erst nach ein paar Bildpunkten, sonst wäre jedes Antippen ein Wischen. ----
+  // ---- Raumansicht „Drehbar“: Ein Finger oder die Maus dreht, zwei Finger oder das Mausrad zoomen. Es zählt auch, was auf einem Besen oder einem Schild beginnt, darum hört der ganze Raum zu und nicht nur die Leinwand. ----
+  const finger = new Map(); // alle, die gerade auf dem Bild liegen: Nummer -> Ort
+  let zwei = null; // { weit, zoom, punkt }: so weit lagen zwei Finger am Anfang auseinander, so nah war es da, und dieser Punkt am Boden bleibt zwischen ihnen
   const begrenzt = (w) => (masse[2] ? Math.min(DREHEN.draussen, Math.max(-DREHEN.draussen, w)) : w);
-  leinwand.addEventListener('pointerdown', (e) => {
-    gewischt = false;
-    if (ansicht !== 'drehbar' || nah || fokus || hand || e.button) return;
-    hand = { id: e.pointerId, x: e.clientX, weit: 0, tempo: 0, seit: performance.now() };
-    leinwand.setPointerCapture?.(e.pointerId);
+  const zoomen = (z) => { gezoomt = Math.min(ZOOM.bis, Math.max(ZOOM.von, z)); };
+  function boden(x, y, z, m) { // welcher Punkt am Boden unter dieser Stelle des Bildes liegt, wenn die Kamera so nah und so verschoben ist
+    const { left, top } = leinwand.getBoundingClientRect(), weg = new THREE.Vector3((x - left) / behaelter.clientWidth * 2 - 1, 1 - (y - top) / behaelter.clientHeight * 2, 0.5).applyMatrix4(kamera.projectionMatrixInverse).normalize().applyQuaternion(kamera.quaternion);
+    const p = standort(winkel, new THREE.Vector3(), z, m);
+    return weg.y < -0.05 ? p.addScaledVector(weg, -p.y / weg.y) : null; // darüber ist kein Boden mehr
+  }
+  // Verschiebt die Mitte so, dass dieser Punkt unter dieser Stelle liegt. Je näher, desto weiter darf sie zur Seite, bei normalem Abstand ist es immer die Raummitte.
+  function festhalten(punkt, x, y) {
+    const jetzt = punkt && boden(x, y, gezoomt, new THREE.Vector3()), frei = Math.min(1, Math.max(0, 1 - 1 / gezoomt) * 1.4), [W, D] = masse, grenze = (n, weit) => Math.min(weit * frei, Math.max(-weit * frei, n));
+    if (jetzt) verschoben.set(grenze(punkt.x - jetzt.x, W / 2), 0, grenze(punkt.z - jetzt.z, D / 2));
+  }
+  const paar = () => { const [p, q] = [...finger.values()]; return { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, weit: Math.max(20, Math.hypot(p.x - q.x, p.y - q.y)) }; };
+  const greifen = (id, x, weit) => { hand = { id, x, weit, tempo: 0, seit: performance.now() }; };
+  const behalten = () => { gewischt = true; for (const id of finger.keys()) behaelter.setPointerCapture?.(id); }; // ab jetzt ist es kein Antippen mehr, und die Finger gehören dem Raum, auch wenn ihr Besen verschwindet
+  behaelter.addEventListener('click', (e) => { if (gewischt && e.detail) e.stopPropagation(); }, true); // detail 0: von der Tastatur
+  behaelter.addEventListener('pointerdown', (e) => {
+    if (e.isPrimary) finger.clear(); // der erste Finger einer neuen Berührung, falls das Ende der letzten verloren ging
+    if (!finger.size) gewischt = false;
+    if (ansicht !== 'drehbar' || nah || fokus || e.button || finger.size > 1) return;
+    finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    zwei = null;
+    if (finger.size < 2) return greifen(e.pointerId, e.clientX, 0);
+    const { x, y, weit } = paar();
+    hand = null;
+    behalten();
+    zwei = { weit, zoom: gezoomt, punkt: boden(x, y, zoom, mitte) };
   });
-  leinwand.addEventListener('pointermove', (e) => {
-    if (!hand || hand.id !== e.pointerId) { leinwand.style.cursor = diaBei(e) ? 'pointer' : ansicht === 'drehbar' ? 'grab' : ''; return; }
+  behaelter.addEventListener('pointermove', (e) => {
+    if (!finger.has(e.pointerId)) { leinwand.style.cursor = diaBei(e) ? 'pointer' : ansicht === 'drehbar' ? 'grab' : ''; return; }
+    finger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zwei) {
+      const { x, y, weit } = paar();
+      zoomen(zwei.zoom * weit / zwei.weit);
+      return festhalten(zwei.punkt, x, y);
+    }
+    if (hand?.id !== e.pointerId) return;
     const dx = e.clientX - hand.x, um = -dx / behaelter.clientWidth * DREHEN.jeBild, jetzt = performance.now();
     hand.tempo += (um / Math.max(0.004, (jetzt - hand.seit) / 1000) - hand.tempo) * 0.4;
     Object.assign(hand, { x: e.clientX, seit: jetzt, weit: hand.weit + Math.abs(dx) });
-    if (hand.weit < 6) return;
-    gewischt = true;
+    if (hand.weit < 6) return; // erst nach ein paar Bildpunkten, sonst wäre jedes Antippen ein Wischen
+    if (!gewischt) behalten();
     gedreht = begrenzt(gedreht + um);
   });
-  for (const art of ['pointerup', 'pointercancel']) leinwand.addEventListener(art, (e) => {
-    if (!hand || hand.id !== e.pointerId) return;
-    if (gewischt && !ruhig.matches && performance.now() - hand.seit < 80) gedreht = begrenzt(gedreht + hand.tempo * DREHEN.schwung);
+  for (const art of ['pointerup', 'pointercancel']) behaelter.addEventListener(art, (e) => {
+    if (!finger.delete(e.pointerId)) return;
+    if (zwei) { // der andere Finger dreht weiter
+      const [rest] = finger;
+      zwei = null;
+      return rest && greifen(rest[0], rest[1].x, 6);
+    }
+    if (gewischt && hand && !ruhig.matches && performance.now() - hand.seit < 80) gedreht = begrenzt(gedreht + hand.tempo * DREHEN.schwung);
     hand = null;
   });
+  behaelter.addEventListener('wheel', (e) => {
+    if (ansicht !== 'drehbar' || nah || fokus) return;
+    e.preventDefault(); // sonst zoomt auf dem Touchpad die ganze Seite
+    const punkt = boden(e.clientX, e.clientY, gezoomt, verschoben);
+    zoomen(gezoomt * Math.exp(-e.deltaY * (e.deltaMode ? 20 : 1) * (e.ctrlKey ? 6 : 1) * ZOOM.rad));
+    festhalten(punkt, e.clientX, e.clientY);
+  }, { passive: false });
   function ansichtWaehlen(art) {
     if (art === ansicht) return;
     ansicht = art;
-    hand = null;
-    gedreht = pendelzeit = 0; // es beginnt von vorne, und zwar auf dem kürzesten Weg dorthin
+    hand = zwei = null;
+    finger.clear();
+    normalstellen(); // zurück geht es auf dem kürzesten Weg
+    pendelzeit = 0;
     winkel = Math.atan2(Math.sin(winkel), Math.cos(winkel));
-    leinwand.style.touchAction = art === 'drehbar' ? 'none' : '';
+    behaelter.classList.toggle('drehbar', art === 'drehbar'); // in style.css: Der Browser soll dort nicht selbst scrollen oder zoomen
   }
 
   // ---- Infos über den Köpfen, nur bei Geldeintreibern und beim Diamant-VIP. Die Erklärung kommt, wenn man mit der Maus darüberfährt. ----
@@ -1167,8 +1214,8 @@ export function halleBauen(behaelter) {
     flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz.clone(), ort, ziel, versatz: new THREE.Vector2(links, hoch) };
   }
   function heimfliegen() { // zurück zum ganzen Raum, so wie man ihn gedreht hat
-    winkel = gedreht;
-    fliegen({ ort: standort(winkel, new THREE.Vector3()), ziel: ANSICHT.ziel }, verdeckt.x / 2, verdeckt.y / 2);
+    ankommen();
+    fliegen({ ort: standort(winkel, new THREE.Vector3()), ziel: ANSICHT.ziel.clone().add(mitte) }, verdeckt.x / 2, verdeckt.y / 2);
   }
   // Neben oder über einem Fenster bleibt der ganze Raum zu sehen: Die Mitte rückt zur Seite, die Kamera geht etwas weiter weg.
   function platzMachen(rechts, unten) {
@@ -1399,9 +1446,12 @@ export function halleBauen(behaelter) {
     else if (!nah) {
       const allein = ansicht === 'pendelt' && !ruhig.matches; // langsam pendeln, immer von der Mitte aus beginnend
       if (allein) pendelzeit += dt;
-      winkel += ((allein ? PENDEL.winkel * Math.sin((pendelzeit / PENDEL.sekunden) * Math.PI * 2) : gedreht) - winkel) * (ruhig.matches ? 1 : 1 - Math.exp(-dt * DREHEN.folgt));
+      const nach = ruhig.matches ? 1 : 1 - Math.exp(-dt * DREHEN.folgt);
+      winkel += ((allein ? PENDEL.winkel * Math.sin((pendelzeit / PENDEL.sekunden) * Math.PI * 2) : gedreht) - winkel) * nach;
+      zoom += (gezoomt - zoom) * nach;
+      mitte.lerp(verschoben, nach);
       standort(winkel, kamera.position);
-      blick.copy(ANSICHT.ziel);
+      blick.copy(ANSICHT.ziel).add(mitte);
       kamera.lookAt(blick);
     }
   }

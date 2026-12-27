@@ -21,7 +21,8 @@ const hingehen = (s, nr) => { s.aktuell = nr; halle.zeichnen(s); laufen(0.1); };
 // Von wo die Kamera auf die Mitte schaut: 0 = von vorne, in Grad, und wie weit weg
 const blick = () => { const richtung = new Vector3(); B.kamera.updateMatrixWorld(); B.kamera.getWorldDirection(richtung); return Math.atan2(-richtung.x, -richtung.z) / GRAD; };
 const abstand = () => Math.hypot(B.kamera.position.x, B.kamera.position.z);
-const zeiger = (art, x, mehr = {}) => leinwand.hoerer[art]?.({ pointerId: 1, clientX: x, clientY: 400, button: 0, ...mehr });
+const feld = (art) => (art === 'click' ? leinwand : behaelter).hoerer; // wischen kann man auch von einem Besen aus, darum hört der ganze Raum zu
+const zeiger = (art, x, mehr = {}) => feld(art)[art]?.({ pointerId: 1, clientX: x, clientY: 400, button: 0, ...mehr });
 function wischen(von, bis, schritte = 10) { // ruhig, ohne Schwung am Schluss
   zeiger('pointerdown', von);
   for (let k = 1; k <= schritte; k++) { zeiger('pointermove', von + (bis - von) * k / schritte); laufen(1 / 30); }
@@ -29,6 +30,18 @@ function wischen(von, bis, schritte = 10) { // ruhig, ohne Schwung am Schluss
   zeiger('pointerup', bis);
   laufen(0.6);
 }
+// Zwei Finger um eine Stelle herum, die sich von einem Abstand zum anderen bewegen, dabei darf die Stelle wandern
+const finger = (nr, art, x, y) => feld(art)[art]?.({ pointerId: nr, clientX: x, clientY: y, button: 0 });
+function spreizen([x, y], von, bis, { nach = [x, y], heben = true, schritte = 12 } = {}) {
+  const beide = (art, u) => { const d = (von + (bis - von) * u) / 2, mx = x + (nach[0] - x) * u, my = y + (nach[1] - y) * u; finger(1, art, mx - d * 0.8, my - d * 0.6); finger(2, art, mx + d * 0.8, my + d * 0.6); };
+  beide('pointerdown', 0);
+  for (let k = 1; k <= schritte; k++) { beide('pointermove', k / schritte); laufen(1 / 30); }
+  laufen(0.8);
+  if (heben) { beide('pointerup', 1); laufen(0.3); }
+}
+// Wie weit die Kamera von der Mitte weg ist, auf die sie schaut, und welcher Punkt am Boden unter einer Stelle des Bildes liegt
+const entfernung = (hoch = 0.7) => { const r = B.kamera.getWorldDirection(new Vector3()); return (B.kamera.position.y - hoch) / -r.y; };
+const boden = (x, y) => { B.kamera.updateMatrixWorld(); const p = B.kamera.position, r = new Vector3(x / 390 * 2 - 1, 1 - y / 844 * 2, 0.5).unproject(B.kamera).sub(p); return p.clone().addScaledVector(r, -p.y / r.y); };
 const nah = (ist, soll, spanne, text) => assert.ok(Math.abs(ist - soll) <= spanne, `${text}: ${ist} statt ${soll}`);
 
 test('Am Anfang schwenkt der Raum langsam hin und her, fest steht er still', () => {
@@ -122,6 +135,83 @@ test('Drehbar: Wischen ist kein Klick, dem Diamant-VIP folgt man nur beim Antipp
   assert.equal(klicks, 1, 'angetippt');
   treffen(30);
   assert.equal(klicks, 1, 'gewischt');
+});
+
+test('Drehbar: Zwei Finger zoomen, und zwar dorthin, wo sie liegen, höchstens dreimal so nah', () => {
+  const s = haus();
+  hingehen(s, 0); halle.ansichtWaehlen('drehbar'); laufen(1);
+  const normal = entfernung(), stelle = [120, 470], vorher = boden(...stelle);
+  spreizen(stelle, 80, 200);
+  nah(normal / entfernung(), 2.5, 0.06, 'so viel näher, wie die Finger auseinandergehen');
+  assert.ok(boden(...stelle).distanceTo(vorher) < 0.3, `dieselbe Stelle bleibt unter den Fingern: ${boden(...stelle).distanceTo(vorher)} m daneben`);
+  nah(blick(), 0, 0.5, 'dabei dreht sich nichts');
+  spreizen(stelle, 60, 300);
+  nah(normal / entfernung(), 3, 0.05, 'näher geht es nicht');
+  spreizen(stelle, 200, 100);
+  nah(normal / entfernung(), 1.5, 0.06, 'halb so weit auseinander, halb so nah');
+  spreizen(stelle, 300, 40);
+  nah(normal / entfernung(), 0.8, 0.02, 'etwas weiter weg als sonst geht auch');
+  nah(B.kamera.position.x, 0, 0.05, 'und dann ist der Raum wieder in der Mitte');
+  spreizen([200, 420], 60, 180); const links = boden(200, 420);
+  spreizen([200, 420], 100, 100, { nach: [260, 420] });
+  assert.ok(boden(260, 420).distanceTo(links) < 0.3, 'mit zwei Fingern lässt sich der Raum auch verschieben');
+});
+
+test('Drehbar: Nach jedem Raumwechsel und beim Umstellen gilt wieder der normale Abstand, Menüs ändern ihn nicht', () => {
+  const s = haus(), normal = {};
+  halle.ansichtWaehlen('drehbar');
+  for (const nr of [5, EINGANG, 0]) { hingehen(s, nr); laufen(0.5); normal[nr] = [B.kamera.position.clone(), entfernung()]; }
+  for (const nr of [5, EINGANG, 0]) {
+    spreizen([250, 500], 70, 170);
+    assert.ok(entfernung() < normal[s.aktuell][1] * 0.6);
+    hingehen(s, nr); laufen(0.5);
+    assert.ok(B.kamera.position.distanceTo(normal[nr][0]) < 0.05, `Raum ${nr} steht wieder wie am Anfang`);
+  }
+  spreizen([250, 500], 70, 170);
+  const [ort, weit] = [B.kamera.position.clone(), entfernung()];
+  halle.platzMachen(0, 300); laufen(1.5); halle.platzMachen(0, 0); laufen(1.5);
+  assert.ok(B.kamera.position.distanceTo(ort) < 0.1 && Math.abs(entfernung() - weit) < 0.1, 'nach einem Menü noch gleich');
+  halle.nahansicht([0, 0, 390, 844]); laufen(1.5); halle.nahansicht(null); laufen(1.5);
+  assert.ok(B.kamera.position.distanceTo(ort) < 0.1, 'nach dem Spielen noch gleich');
+  halle.ansichtWaehlen('fest'); laufen(2);
+  assert.ok(B.kamera.position.distanceTo(normal[0][0]) < 0.05, 'fest heisst normaler Abstand');
+  spreizen([250, 500], 70, 170);
+  assert.ok(B.kamera.position.distanceTo(normal[0][0]) < 0.05, 'und dort zoomt man nicht');
+});
+
+test('Drehbar: Hebt man einen von zwei Fingern, dreht der andere ohne Sprung weiter, und ein Klick ist das nie', () => {
+  const s = haus();
+  hingehen(s, 0); halle.ansichtWaehlen('drehbar'); laufen(1);
+  spreizen([200, 420], 80, 160, { heben: false });
+  const vor = blick(), nahe = entfernung();
+  finger(2, 'pointerup', 264, 468); laufen(0.4);
+  nah(blick(), vor, 0.3, 'kein Sprung'); nah(entfernung(), nahe, 0.05, 'Zoom bleibt');
+  for (let k = 1; k <= 8; k++) { finger(1, 'pointermove', 136 + k * 12, 372); laufen(1 / 30); }
+  laufen(0.4); assert.ok(blick() < vor - 15, `dreht weiter: ${blick()}`);
+  finger(1, 'pointerup', 232, 372); laufen(0.6);
+  const danach = blick();
+  wischen(200, 100); assert.ok(blick() > danach + 15, 'danach geht alles wie vorher'); nah(entfernung() / nahe, 1, 0.2, 'mit einem Finger zoomt man nicht');
+});
+
+test('Drehbar: Beginnt man auf einem Besen, zählt Wischen und Zoomen nicht als Antippen, die Tastatur geht immer', () => {
+  const s = haus(), geschluckt = (detail = 1) => { let n = 0; behaelter.hoerer.click({ detail, stopPropagation() { n++; } }); return n; };
+  hingehen(s, 0); halle.ansichtWaehlen('drehbar'); laufen(1);
+  zeiger('pointerdown', 200); zeiger('pointermove', 202); zeiger('pointerup', 202);
+  assert.equal(geschluckt(), 0, 'angetippt: der Besen putzt');
+  wischen(200, 260); assert.equal(geschluckt(), 1, 'gewischt'); assert.equal(geschluckt(0), 0, 'Eingabetaste');
+  spreizen([200, 420], 80, 120); assert.equal(geschluckt(), 1, 'gezoomt');
+  halle.ansichtWaehlen('fest'); wischen(200, 260); assert.equal(geschluckt(), 0, 'fest: Dort gibt es kein Wischen');
+});
+
+test('Drehbar am PC: Das Mausrad zoomt zum Zeiger', () => {
+  const s = haus(), rad = (deltaY, n = 1) => { let verhindert = 0; for (let k = 0; k < n; k++) { behaelter.hoerer.wheel({ deltaY, deltaMode: 0, clientX: 120, clientY: 470, preventDefault() { verhindert++; } }); laufen(1 / 30); } laufen(0.8); return verhindert; };
+  hingehen(s, 5); hingehen(s, 0); halle.ansichtWaehlen('drehbar'); laufen(1); // über einen anderen Raum, dann beginnt es normal
+  const normal = entfernung(), stelle = boden(120, 470);
+  assert.equal(rad(-100, 4), 4, 'die Seite selbst zoomt oder scrollt nicht mit');
+  assert.ok(entfernung() < normal * 0.7 && boden(120, 470).distanceTo(stelle) < 0.3);
+  rad(100, 12); nah(normal / entfernung(), 0.8, 0.02, 'zurück und etwas weiter weg');
+  halle.ansichtWaehlen('fest'); laufen(2);
+  assert.equal(rad(-100, 3), 0); nah(entfernung(), normal, 0.05, 'fest: nichts');
 });
 
 test('Weniger Bewegung: Auf Wunsch des Geräts schwenkt nichts von allein, drehen kann man trotzdem', () => {
