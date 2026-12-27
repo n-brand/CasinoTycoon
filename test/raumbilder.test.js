@@ -8,7 +8,7 @@ import { MERKMAL, umschalten } from '../js/spielwahl.js';
 import * as sp from '../js/spiel.js';
 
 test('Raumbilder: Jeder Raum hat sein eigenes Bild und seine Farbe im Stylesheet', () => {
-  const stil = readFileSync(new URL('../style.css', import.meta.url), 'utf8'), ids = [...ZIMMER.map((z) => z.id), 'parkplatz', 'neu']; // der Parkplatz ist nur abgeschaltet, neu ist der nächste Raum, solange man das Spiel noch nicht gewählt hat
+  const stil = readFileSync(new URL('../style.css', import.meta.url), 'utf8'), ids = [...ZIMMER.map((z) => z.id), 'parkplatz', 'neu', 'geldeintreiber']; // der Parkplatz ist nur abgeschaltet, neu ist der nächste Raum, solange man das Spiel noch nicht gewählt hat
   for (const id of ids) {
     assert.match(RAUMBILD[id] ?? '', /^<svg viewBox="0 0 120 90" aria-hidden="true">.*<\/svg>$/s, id);
     assert.ok(!/undefined|NaN/.test(RAUMBILD[id]), `${id}: sauber gezeichnet`);

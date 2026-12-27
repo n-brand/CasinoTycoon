@@ -21,7 +21,7 @@ Beenden mit Strg+C. Node 22.2 oder neuer reicht, es gibt nichts zu installieren.
 ## Bedienung
 
 - Die Halle füllt den Bildschirm, die Kamera pendelt langsam. Mit dem Ausbau kommt Deko dazu, und die Automaten und Tische werden immer prächtiger, von der verbeulten Blechkiste bis zum Diamanten.
-- „Aufgaben“ unten links zeigt, was gerade zu tun ist: Geldeintreiber vor dem Eingang, dreckige Räume, der nächste Raum. Im „Büro“ sind alle Räume im Überblick, mit dem besten und dem schlechtesten Spielraum, dazu Aktionen und Statistik. Ein Klick auf einen Raum bringt dich hin, die Pfeile links und rechts wechseln zum nächsten.
+- „Aufgaben“ unten links zeigt, was zu tun ist und wie viel davon offen ist: Geldeintreiber vor dem Eingang (einer nach dem anderen), dreckige Räume, der nächste Raum. Im „Büro“ sind alle Räume im Überblick, mit dem besten und dem schlechtesten Spielraum, dazu Aktionen und Statistik. Ein Klick auf einen Raum bringt dich hin, die Pfeile links und rechts wechseln zum nächsten.
 - „Selbst spielen“ öffnet ein grosses Fenster im Stil des Geräts. Beim Crash stürzt nichts unter 1.2× ab, aussteigen kann man ab 1.3×. Das Tempo verrät nichts.
 - Unten in der Mitte stehen immer die Werte des gezeigten Zimmers: Einnahmen pro Minute, Preis und Dauer einer Runde, Anzahl Automaten oder Tische und Gäste. Rechts daneben sind Hausvorteil, Selbst spielen und Ausbauen. Das Fenster „Ausbauen“ ist von Anfang an offen und zeigt immer das gezeigte Zimmer. Der Raum bleibt daneben zu sehen, so siehst du sofort, was dazukommt.
 - Oben stehen Kasse, Uhr und Datum im Spiel. Ein Spieltag dauert 10 gespielte Minuten. Unter der Glocke stehen die Meldungen, unter dem Pokal die Erfolge.

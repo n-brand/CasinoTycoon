@@ -454,10 +454,10 @@ function zielZeichnen(s) {
 
 function leisteZeichnen(s) {
   const i = s.aktuell, art = ZIMMER[i].id;
-  const liste = sp.aufgaben(s), offene = liste.filter((a) => a.art !== 'endlos').length, bereit = liste.filter((a) => a.bereit).length;
-  setzen($('aufgabenOffen'), offene ? `${offene} offen` : 'Alles erledigt');
-  $('aufgabenZahl').hidden = !bereit;
-  setzen($('aufgabenZahl'), String(bereit));
+  const liste = sp.aufgaben(s), anzahl = String(liste.length); // so viele Karten stehen im Fenster, auch die gesperrten
+  setzen($('aufgabenOffen'), `${anzahl} offen`);
+  setzen($('aufgabenZahl'), anzahl);
+  $('aufgabenZahl').classList.toggle('bereit', liste.some((a) => a.bereit));
   for (const [id, um, wie] of [['raumZurueck', -1, 'Voriger'], ['raumWeiter', 1, 'Nächster']]) { const n = s.zimmer.length, text = `${wie} Raum: ${ZIMMER[(i + um + n) % n].name}`; if ($(id).title !== text) { $(id).title = text; $(id).setAttribute('aria-label', text); } }
   setzen($('infoKnopf'), sp.istSpiel(i) ? `Hausvorteil ${Math.round(s.zimmer[i].hausvorteil * 100)} %`
     : art === 'eingang' ? `VIP-Gäste ${pz(sp.vipAnteil(s))}` : art === 'bar' ? `Trinkgeld ${pz(sp.trinkgeld(s))}` : `Zufriedenheit ${pz(sp.zufriedenheit(s))}`);
@@ -533,12 +533,11 @@ function folgenZeichnen(s) {
 
 // ---- Fenster „Aufgaben“: was gerade zu tun ist (aufgaben in spiel.js), je Aufgabe eine Karte mit Bild, Fortschritt und Knopf ----
 const aufgabenkarten = new Map(); // Art und Zimmer -> Karte
-const ANZAHL = ['', 'ein', 'zwei', 'drei'];
+const WIEVIELTEN = ['', 'Ersten', 'Zweiten', 'Dritten'];
 function aufgabeBauen({ art, zimmer }) {
   const el = document.createElement('article');
   el.className = `aufgabe ${art}`;
   const hin = knopfBauen(el, () => { aktion.zimmer(zimmer); fensterSchliessen(false); }, 'buehne'), text = document.createElement('div');
-  hin.disabled = art === 'raum' || art === 'endlos';
   text.innerHTML = '<b></b><p></p><div class="balken"><i></i></div>';
   el.append(text);
   const knopf = knopfBauen(el, async () => {
@@ -553,8 +552,8 @@ function aufgabeBauen({ art, zimmer }) {
 }
 // [Bild, Titel, Text, Knopf, kleine Zeile im Knopf]
 function aufgabeText(s, a) {
-  const i = a.zimmer, z = ZIMMER[i], fest = sp.naechstesSpiel(s), einer = a.leute === 1;
-  if (a.art === 'schulden') return ['eingang', `Vor dem Eingang ${einer ? 'steht' : 'stehen'} noch ${ANZAHL[a.leute] ?? a.leute} Geldeintreiber`, `Du schuldest ${einer ? 'ihm' : 'ihnen'} ${geld(a.summe)}. Zahlst du ${geld(a.betrag)}, geht ${einer ? 'er' : 'einer'}, und ${a.belohnung.split(', und ')[1]}.`, 'Zahlen', geld(a.betrag)];
+  const i = a.zimmer, z = ZIMMER[i], fest = sp.naechstesSpiel(s);
+  if (a.art === 'schulden') return ['geldeintreiber', `${WIEVIELTEN[a.nummer] ?? `${a.nummer}.`} Geldeintreiber bezahlen`, `${a.gesperrt ? 'Zuerst den oberen. Dann geht auch er' : 'Er steht vor dem Eingang. Zahlst du, geht er'}, und ${a.belohnung.split(', und ')[1]}.`, a.gesperrt ? geld(a.betrag) : 'Zahlen', a.gesperrt ? '' : geld(a.betrag)];
   if (a.art === 'raum') return [fest ? z.id : NEU.id, fest ? `${z.name} freischalten` : NEU.name, fest ? `${raumMit(z)} ${raumNutzen(s)}` : `${NEU.wahl}. Der Raum verdient sofort Geld.`, 'Freischalten', geld(a.betrag)];
   if (a.art === 'dreck') return [z.id, `${z.name}: ${DRECK.namen[a.stufe]}`, `${dreckText(s, i)}.`, 'Putzkraft', lohnText(s, i)];
   if (a.art === 'rivale') return ['eingang', `Die Spielhalle gegenüber hat noch ${Math.floor(s.rivale.anteil)} % der Kunden`, `${rivalenLage(s)} Deine Stärke ${zahl(sp.staerke(s))}, ihre ${zahl(sp.staerkeRivale(s))}.`, 'Freispiele', s.freispiele > 0 ? `noch ${Math.ceil(s.freispiele)} s` : geld(sp.freispielePreis(s))];
@@ -562,15 +561,17 @@ function aufgabeText(s, a) {
 }
 function aufgabenZeichnen(s) {
   $('aufgabenHinweis').hidden = !s.zimmer.some((z, i) => sp.dreckstufe(s, i) && !z.putzkraft);
-  const liste = sp.aufgaben(s), schluessel = liste.map((a) => `${a.art}${a.zimmer ?? ''}`), feld = $('aufgaben');
+  const liste = sp.aufgaben(s), schluessel = liste.map((a) => `${a.art}${a.nummer ?? a.zimmer ?? ''}`), feld = $('aufgaben');
   for (const [k, { el }] of aufgabenkarten) if (!schluessel.includes(k)) { el.remove(); aufgabenkarten.delete(k); }
   liste.forEach((a, n) => {
     const k = schluessel[n];
     if (!aufgabenkarten.has(k)) aufgabenkarten.set(k, aufgabeBauen(a));
-    const karte = aufgabenkarten.get(k), [bild, titel, text, knopf, klein] = aufgabeText(s, a), fehlt = a.betrag && !a.bereit;
+    const karte = aufgabenkarten.get(k), [bild, titel, text, knopf, klein] = aufgabeText(s, a), fehlt = a.betrag && !a.bereit && !a.gesperrt;
     if (feld.children[n] !== karte.el) feld.insertBefore(karte.el, feld.children[n] ?? null);
+    karte.el.classList.toggle('gesperrt', !!a.gesperrt);
     bildSetzen(karte.hin, bild, RAUMBILD);
     karte.hin.dataset.raum = bild; // Farbe in style.css
+    karte.hin.disabled = !!a.gesperrt || a.art === 'raum' || a.art === 'endlos';
     if (!karte.hin.disabled) { karte.hin.title = `Hingehen: ${ZIMMER[a.zimmer].name}`; karte.hin.setAttribute('aria-label', karte.hin.title); }
     setzen(karte.titel, titel);
     setzen(karte.text, text);
@@ -578,7 +579,7 @@ function aufgabenZeichnen(s) {
     if (a.fortschritt !== undefined) balken(karte.fortschritt, a.fortschritt);
     setzen(karte.knopf.firstElementChild, fehlt ? `Noch ${kosten(a.betrag - s.kasse)}` : knopf);
     setzen(karte.knopf.lastElementChild, fehlt ? '' : klein);
-    karte.knopf.disabled = a.art === 'rivale' ? s.freispiele > 0 || s.kasse < sp.freispielePreis(s) : !!fehlt;
+    karte.knopf.disabled = a.art === 'rivale' ? s.freispiele > 0 || s.kasse < sp.freispielePreis(s) : !!(fehlt || a.gesperrt);
   });
 }
 

@@ -293,11 +293,11 @@ export function naechstesZiel(s) {
   return { art: 'endlos', betrag: 10 ** (3 * (stufe + 1)), fortschritt: Math.log10(v) / 3 - stufe };
 }
 
-// Was gerade zu tun ist, das Dringendste zuerst (Fenster „Aufgaben“, die Texte dazu stehen in anzeige.js). bereit: Es geht jetzt gleich, das Geld reicht.
+// Was zu tun ist, das Dringendste zuerst (Fenster „Aufgaben“, die Texte dazu stehen in anzeige.js). bereit: Es geht jetzt gleich, das Geld reicht. gesperrt: erst, wenn die Aufgabe darüber erledigt ist, das gilt für jeden Geldeintreiber nach dem ersten.
 export function aufgaben(s) {
-  const offen = RATEN.slice(s.raten), raum = ZIMMER[s.zimmer.length], ziel = naechstesZiel(s), anteil = (betrag) => Math.min(1, s.kasse / betrag);
+  const raum = ZIMMER[s.zimmer.length], ziel = naechstesZiel(s), anteil = (betrag) => Math.min(1, s.kasse / betrag);
   const liste = [
-    ...(offen.length ? [{ art: 'schulden', zimmer: EINGANG, leute: offen.length, summe: offen.reduce((n, r) => n + r.betrag, 0), betrag: offen[0].betrag, nummer: s.raten + 1, belohnung: offen[0].belohnung, fortschritt: anteil(offen[0].betrag), bereit: s.kasse >= offen[0].betrag }] : []),
+    ...RATEN.slice(s.raten).map(({ betrag, belohnung }, n) => ({ art: 'schulden', nummer: s.raten + 1 + n, zimmer: EINGANG, betrag, belohnung, gesperrt: n > 0, fortschritt: n ? undefined : anteil(betrag), bereit: !n && s.kasse >= betrag })),
     ...(raum ? [{ art: 'raum', zimmer: s.zimmer.length, betrag: raum.preis, fortschritt: anteil(raum.preis), bereit: s.kasse >= raum.preis }] : []),
     ...(ziel.art === 'rivale' ? [{ art: 'rivale', zimmer: EINGANG, fortschritt: ziel.fortschritt, bereit: false }] : []),
     ...s.zimmer.map((z, i) => ({ art: 'dreck', zimmer: i, stufe: dreckstufe(s, i), bereit: true })).filter(({ zimmer, stufe }) => stufe && !s.zimmer[zimmer].putzkraft),
