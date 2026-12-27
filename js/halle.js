@@ -892,6 +892,7 @@ export function halleBauen(behaelter) {
       const halb = (e.breit ||= el.offsetWidth || 0) / 2 + 5, x = Math.min(b - halb, Math.max(halb, (oben.x + 1) / 2 * b)), // am Rand bleibt es ganz lesbar
         fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
       el.style.transform = `translate(${x.toFixed(1)}px, ${(y - hoeher).toFixed(1)}px) translate(-50%, -100%)`;
+      el.style.setProperty('--schub', `${Math.min(Math.max(0, 152 - x), Math.max(0, b - 304)) - Math.max(0, x + 152 - b)}px`); // die Erklärung ist breiter als das Schild und soll am Rand auch ganz zu sehen sein
       el.style.setProperty('--figur', `${Math.max(20, fuss - y + hoeher).toFixed(0)}px`);
       el.classList.toggle('unten', y < 260);
     }

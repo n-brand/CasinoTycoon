@@ -567,10 +567,10 @@ test('Erfolge: jeder ist erreichbar und eindeutig benannt', () => {
 });
 
 test('Zahlen bleiben lesbar und werden nie aufgerundet', () => {
-  assert.deepEqual([12.39, 1.0799, 1.14, 5, 0.999].map(geld), ['12.3 $', '1.07 $', '1.14 $', '5 $', '0.99 $']);
-  assert.equal(geld(1999999), '1.99 Mio. $');
-  assert.equal(geld(123.4e9), '123 Mrd. $');
-  assert.equal(geld(2.66e44), '266 Septi. $');
+  assert.deepEqual([12.39, 1.0799, 1.14, 5, 0.999].map((n) => geld(n).replace('\u00a0', ' ')), ['12.3 $', '1.07 $', '1.14 $', '5 $', '0.99 $']);
+  assert.equal(geld(1999999), '1.99\u00a0Mio.\u00a0$', 'mit festen Leerzeichen, damit nie nur das $ in die nächste Zeile rutscht');
+  assert.equal(geld(123.4e9), '123\u00a0Mrd.\u00a0$');
+  assert.equal(geld(2.66e44), '266\u00a0Septi.\u00a0$');
   assert.equal(zahl(5e80), '5.00e80');
 });
 

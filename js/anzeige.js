@@ -117,6 +117,8 @@ function fensterSchliessen(zurueck = true) {
   wegnehmen(zurueck);
   ausbauenZeigen();
 }
+const handy = matchMedia('(max-width: 820px), (max-height: 500px)'), amHandy = () => handy.matches; // aufrecht und quer, wie in style.css
+const quer = () => innerHeight <= 500 && innerWidth > innerHeight; // Handy quer: Dort steht „Ausbauen“ rechts neben dem Raum, wie am PC
 const niedrig = () => innerHeight < (innerWidth > 820 ? 520 : 540); // etwa ein Handy quer: Dort verdeckte „Ausbauen“ fast den ganzen Raum und geht nur auf, wenn man es will
 function ausbauenZeigen() {
   if (ausbauenZu || offen || niedrig() || szene || faehrt) return;
@@ -127,15 +129,15 @@ let gehalten = -99;
 function platzHalten() {
   if (offen === 'spielen') return raum.nahansicht(freierPlatz());
   if (!daneben(offen)) return;
-  const el = $('fenster-ausbauen'), breit = innerWidth > 820, unten = innerHeight - el.offsetTop;
-  if (breit) raum.platzMachen(el.offsetWidth + 14, 0);
+  const el = $('fenster-ausbauen'), unten = innerHeight - el.offsetTop;
+  if (!amHandy() || quer()) { gehalten = -99; raum.platzMachen(el.offsetWidth + 14, 0); }
   else if (Math.abs(unten - gehalten) > 24) raum.platzMachen(0, (gehalten = unten) - 96); // der Raum steht in der Mitte zwischen Kasse und Menü
   document.body.style.setProperty('--ueber', `${unten}px`); // so weit oben beginnt das Menü, für alles, was darüber steht
 }
 // Dieser Teil des Bildes bleibt neben „Selbst spielen“ frei, darin zeigt der Raum das Gerät: unter dem Ziel und über den Knöpfen links. Auf dem Handy liegt das Fenster über fast allem, dort steht es einfach dahinter.
 function freierPlatz() {
   const ort = (q) => document.querySelector(q).getBoundingClientRect();
-  return innerWidth > 820 ? [0, ort('.links').bottom, ort('#fenster-spielen').left, ort('.untenLinks').top].map(Math.round) : [0, 0, innerWidth, innerHeight];
+  return !amHandy() ? [0, ort('.links').bottom, ort('#fenster-spielen').left, ort('.untenLinks').top].map(Math.round) : [0, 0, innerWidth, innerHeight];
 }
 function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fenster, nicht wenn es von selbst aufgeht
   if (offen === id && oeffner === knopf) return fensterSchliessen();
@@ -145,6 +147,7 @@ function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fens
   if (daneben(id)) ausbauenZu = false;
   const el = $(`fenster-${id}`);
   el.hidden = false;
+  el.scrollTop = 0; // sonst beginnt es dort, wo man letztes Mal hingescrollt hat
   $('abdunkeln').hidden = !verdunkelt();
   document.body.dataset.fenster = id;
   knopf.setAttribute('aria-expanded', 'true');
@@ -197,7 +200,7 @@ function karteBauen(eltern) {
     setzen(vorteil.querySelector('output'), `${wert} %`);
     const e = sp.einsatz(s, i), runden = sp.rundenJeGast(s, i), jetzt = ruhigerWert('vorteil', `${i}/${ausbauStand(s)}`, () => sp.erwarteteEinnahmen(s, i));
     setzen(jeRunde, `${geld(e * z.hausvorteil)} von ${geld(e)}`);
-    setzen(bleibt, `${zahl(runden)} Runden (${dauer(runden * sp.rundenDauer(s, i))})`);
+    setzen(bleibt, `${zahl(runden)} ${zahl(runden) === '1' ? 'Runde' : 'Runden'} (${dauer(runden * sp.rundenDauer(s, i))})`);
     setzen(zusammen, `etwa ${proMinute(jetzt)}`);
     // Vergleicht mit einem Prozent mehr und weniger
     const h = Number(wert);
@@ -276,6 +279,7 @@ export function aufbauen(aktionen, raumBauen) {
     $(id).innerHTML = linie(bild);
     $(id).addEventListener('click', () => { const n = stand.zimmer.length; aktionen.zimmer((stand.aktuell + um + n) % n); });
   }
+  addEventListener('touchstart', () => {}, { passive: true }); // erst damit zeigt das iPhone, dass ein Knopf gedrückt ist (:active)
   let vorherNiedrig = niedrig();
   addEventListener('resize', () => {
     if (niedrig() && !vorherNiedrig && daneben(offen)) wegnehmen(false); // Handy gedreht, zurückgedreht kommt es wieder
@@ -347,7 +351,7 @@ export function aufbauen(aktionen, raumBauen) {
   $('tonSchalter').addEventListener('change', aktionen.ton);
   for (const name of REGLER) $(`laut-${name}`).addEventListener('input', (e) => aktionen.lautstaerke(name, Number(e.target.value) / 100));
   $('laut-effekte').addEventListener('change', aktionen.tonprobe);
-  $('einstellungenKnopf').addEventListener('click', () => { aktionen.einstellungenOeffnen(); $('einstellungen').showModal(); });
+  $('einstellungenKnopf').addEventListener('click', () => { aktionen.einstellungenOeffnen(); $('einstellungen').showModal(); $('einstellungen').scrollTop = 0; });
   $('einstellungenZu').addEventListener('click', () => $('einstellungen').close());
 }
 
@@ -400,7 +404,6 @@ function kopfZeichnen(s) {
   if ($('datum').dataset.tag !== tag) { $('datum').dataset.tag = tag; $('datum').innerHTML = `<span class="lang">${datum(Number(tag))} · </span>Tag ${tag}`; }
 }
 
-const amHandy = () => innerWidth <= 820; // wie in style.css
 export const zielOrt = () => (amHandy() ? 'unter „Aufgaben“' : 'oben links');
 const raumNutzen = (s) => `${VORTEIL[ZIMMER[s.zimmer.length].id] ?? ''}Bringt sofort etwa +${proMinute(ruhigerWert('ziel', ausbauStand(s), () => sp.bringtZimmer(s)))}.`;
 function raumMit({ artikel, einheit, mehrzahl, start }) { // womit ein neuer Raum beginnt
@@ -699,7 +702,7 @@ function ausbauZeichnen(s, i) {
     const [zweck, wirkung] = ausbauText(s, i, id, a?.anzahl ?? 0);
     setzen(zeile.text, zweck);
     setzen(zeile.wirkung, wirkung);
-    let genau = '', stufe = id === 'einheit' && !d.kauf ? `${z.einheiten} von ${sp.plaetze(s, i)}${innerWidth > 820 ? ' Plätzen' : ''}` : `Stufe ${{ einheit: z.einheiten, vergroessern: z.groesse + 1 }[id] ?? z.stufen[id]}`;
+    let genau = '', stufe = id === 'einheit' && !d.kauf ? `${z.einheiten} von ${sp.plaetze(s, i)}${amHandy() ? '' : ' Plätzen'}` : `Stufe ${{ einheit: z.einheiten, vergroessern: z.groesse + 1 }[id] ?? z.stufen[id]}`;
     if (a && id !== 'vergroessern') {
       const plus = ruhigerWert(id, `${i}/${a.anzahl}/${ausbau}`, () => sp.bringtAusbau(s, i, id, a.anzahl));
       zeile.geld.classList.toggle('nichts', !(plus > 0));

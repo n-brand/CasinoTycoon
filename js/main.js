@@ -75,7 +75,7 @@ const aufgaben = {
       anzeige.notieren(`Schuldenfrei. ${belohnung}.`);
       anzeige.fragen({
         titel: 'Schuldenfrei',
-        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. Sobald dein zweiter Spielraum offen ist, beginnt der Kampf um sie.`,
+        text: `Das Haus gehört wieder dir. Die ${RIVALE.name} hat aber noch ${100 - RIVALE.startAnteil} % der Kunden im Viertel. ${sp.rivaleAktiv(stand) ? 'Ab jetzt kämpft ihr um sie.' : 'Sobald dein zweiter Spielraum offen ist, beginnt der Kampf um sie.'}`,
         ja: 'Los geht’s',
       });
     }
