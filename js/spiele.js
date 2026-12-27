@@ -2,8 +2,10 @@
 // Beim Automaten ändert der Hausvorteil die Chancen, sonst bleiben Karten und Rad unverändert und nur die Auszahlung passt sich an.
 //   tabelle(h)      -> [{ name, chance, faktor }], das ist auch die Anzeige im Spiel
 //   ziehen(h, rng)  -> { faktor, name, kurz, walzen? }, eine Runde eines Gastes
+//   selbst(h)       -> wie tabelle, wenn man selbst anders spielt als die Gäste (Poker mit Tauschen)
 import * as automat from './automat.js';
 import { RENNEN, CRASH } from './balance.js';
+import { tauschTabelle } from './poker.js';
 
 const waehlen = (liste, rng) => liste[Math.floor(rng() * liste.length)];
 const merken = (f) => { const m = new Map(); return (h) => { if (!m.has(h)) m.set(h, f(h)); return m.get(h); }; };
@@ -243,15 +245,16 @@ export function pokerBlatt(karten) {
   if (gruppen[0] === 2) return gruppen[1] === 2 ? 'Zwei Paare' : 'Ein Paar';
   return null;
 }
-export function blattZiehen(rng = Math.random) {
+export function blattZiehen(rng = Math.random, anzahl = 5) {
   const stapel = Array.from({ length: 52 }, (_, i) => i);
-  return Array.from({ length: 5 }, (_, i) => {
+  return Array.from({ length: anzahl }, (_, i) => {
     const j = i + Math.floor(rng() * (52 - i));
     [stapel[i], stapel[j]] = [stapel[j], stapel[i]];
     return { wert: 1 + (stapel[i] % 13), farbe: Math.floor(stapel[i] / 13) };
   });
 }
 const poker = {
+  selbst: merken(tauschTabelle),
   tabelle: merken((h) => BLAETTER.map(([name, n, f]) => ({ name, chance: n / ALLE, faktor: (f * (1 - h)) / POKER_GRUND }))),
   auswerten(karten, h) {
     const name = pokerBlatt(karten);

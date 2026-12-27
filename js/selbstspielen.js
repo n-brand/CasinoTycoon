@@ -5,8 +5,9 @@ import { SYMBOLE, RENNEN, CRASH } from './balance.js';
 import { runde } from './automat.js';
 import {
   karteZiehen, karteText, karteRot, handWert, blackjackTipp, blackjackErgebnis, dealerSpielen,
-  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, crashRunde, blattZiehen, rennQuote, SPIELE,
+  WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, crashRunde, blattZiehen, rennQuote,
 } from './spiele.js';
+import { tauschErgebnis, tauschTipp } from './poker.js';
 import { WALZENBILD } from './symbole.js';
 import { flugMalen, FLUGSTILE } from './teile/flieger.js';
 import { geld, faktorText, dauer } from './zahlen.js';
@@ -21,7 +22,8 @@ const bewegen = (el, bilder, ms, easing) => {
   return Promise.race([a.finished.catch(() => {}), warten(ms + 60)]);
 };
 // Wert und Farbe stehen in der Ecke, so erkennt man eine Karte auch, wenn die nächste darüberliegt. \uFE0E: als Schriftzeichen in der Farbe der Karte, nicht als Emoji
-const kartenHtml = (karten, verdeckt = 0) => karten.map((k) => { const text = karteText(k), farbe = `${text.at(-1)}\uFE0E`; return `<span><span class="spielkarte${karteRot(k) ? ' rot' : ''}"><b>${text.slice(0, -1)}</b><i>${farbe}</i><em aria-hidden="true">${farbe}</em></span></span>`; }).join('') + '<span><span class="spielkarte zu"></span></span>'.repeat(verdeckt);
+const karteHtml = (k) => { const text = karteText(k), farbe = `${text.at(-1)}\uFE0E`; return `<span class="spielkarte${karteRot(k) ? ' rot' : ''}"><b>${text.slice(0, -1)}</b><i>${farbe}</i><em aria-hidden="true">${farbe}</em></span>`; }, ZU = '<span class="spielkarte zu"></span>';
+const kartenHtml = (karten, verdeckt = 0) => karten.map((k) => `<span>${karteHtml(k)}</span>`).join('') + `<span>${ZU}</span>`.repeat(verdeckt);
 
 // Farbe der Kurve beim Crash je Ausführung: im Flug, gewonnen, abgestürzt
 const KURVE = [['#8ff09a', '#c8ffb0', '#ff8a6a'], ['#a81c12', '#1c7a34', '#5a0c08'], ['#ffd84a', '#8dffb0', '#ff5a5a'], ['#ff3cc0', '#5dffa0', '#ff5a5a'], ['#ffd24a', '#a8f0a0', '#ff7a5a'], ['#a8ecff', '#a4ffc4', '#ff8a9a']];
@@ -250,24 +252,68 @@ const BAUEN = {
     ];
   },
 
+  // Fünf Karten, einmal tauschen: Antippen heisst behalten. Der Tipp sagt, was im Schnitt am meisten bringt (poker.js).
   poker(feld, api) {
-    feld.innerHTML = '<div class="filz"><div class="hand"><div></div></div></div>';
-    const hand = feld.querySelector('.hand div');
-    hand.innerHTML = kartenHtml([], 5);
-    return [{ text: 'Fünf Karten geben', start: true, async tun() {
-      const e = api.einsetzen();
-      if (!e) return;
-      const karten = blattZiehen(), r = SPIELE.poker.auswerten(karten, e.vorteil);
-      hand.innerHTML = kartenHtml([], 5);
-      api.sagen('Karten werden aufgedeckt');
-      for (let k = 1; k <= 5; k++) {
-        await warten(330);
-        hand.innerHTML = kartenHtml(karten.slice(0, k), 5 - k);
+    feld.innerHTML = '<div class="filz"><div class="fuenf"></div></div>';
+    let karten = [], neu = [], vorteil = 0, dran = false; // neu: was beim Tauschen kommt, es steht schon beim Geben fest
+    const offen = new Set(), behalten = new Set(); // Plätze von links
+    const plaetze = Array.from({ length: 5 }, (_, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.addEventListener('click', () => {
+        if (!behalten.delete(i)) behalten.add(i);
         api.klang('karte');
+        zeigen();
+        api.sperren(false); // auf dem Knopf steht, wie viele man tauscht
+      });
+      return el;
+    });
+    feld.querySelector('.fuenf').replaceChildren(...plaetze);
+    function zeigen() {
+      plaetze.forEach((el, i) => {
+        el.innerHTML = `${offen.has(i) ? karteHtml(karten[i]) : ZU}<small>Bleibt</small>`;
+        el.disabled = !dran;
+        el.setAttribute('aria-pressed', behalten.has(i));
+      });
+    }
+    async function aufdecken(welche, ms) {
+      for (const i of welche) {
+        await warten(ms);
+        offen.add(i);
+        api.klang('karte');
+        zeigen();
       }
-      await warten(200);
-      api.fertig(r.faktor, r.name ?? 'Kein Paar');
-    } }];
+    }
+    zeigen();
+    return [
+      { text: 'Geben', start: true, async tun() {
+        const e = api.einsetzen();
+        if (!e) return;
+        const zehn = blattZiehen(Math.random, 10);
+        [karten, neu, vorteil] = [zehn.slice(0, 5), zehn.slice(5), e.vorteil];
+        offen.clear();
+        behalten.clear();
+        zeigen();
+        api.sagen('Karten werden ausgeteilt');
+        await aufdecken([0, 1, 2, 3, 4], 170);
+        const tipp = tauschTipp(karten), gut = karten.filter((_, i) => tipp[i]).map((k) => `${karteText(k)}\uFE0E`);
+        dran = true;
+        zeigen();
+        api.sagen(`Tipp: ${gut.length === 5 ? 'alle behalten' : gut.length ? `${gut.join(' ')} behalten` : 'alle tauschen'}`);
+        api.sperren(false);
+      } },
+      { text: () => (!dran ? 'Tauschen' : behalten.size === 5 ? 'Alle behalten' : `${5 - behalten.size} tauschen`), async tun() {
+        const weg = [0, 1, 2, 3, 4].filter((i) => !behalten.has(i));
+        dran = false;
+        api.sperren(true);
+        for (const i of weg) { offen.delete(i); karten[i] = neu[i]; }
+        zeigen();
+        await aufdecken(weg, 240);
+        await warten(200);
+        const { faktor, name } = tauschErgebnis(karten, vorteil);
+        api.fertig(faktor, name ?? 'Kein Paar ab Buben');
+      } },
+    ];
   },
 
   // Das eigene Rennen ist dasselbe, auf das alle im Raum wetten. Der Klick beendet nur die Pause, wer gewinnt, meldet die Spiellogik.
@@ -305,7 +351,8 @@ const BAUEN = {
   },
 };
 
-// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde.
+// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde. text darf eine Funktion sein, wenn er sich während der Runde ändert.
+const beschriftung = ({ text }) => (typeof text === 'function' ? text() : text);
 export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, design, ...mehr }) {
   let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
   const api = {
@@ -326,7 +373,7 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'haupt gross';
-    el.textContent = k.text;
+    el.textContent = beschriftung(k);
     el.addEventListener('click', () => { if (zustand === (k.start ? 'bereit' : 'dran')) { k.tun(); aktualisieren(); } });
     return { ...k, el };
   });
@@ -338,7 +385,7 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
     for (const k of liste) {
       const wartet = k.warten?.();
       k.el.disabled = !!wartet || (k.start ? zustand !== 'bereit' || !genug : zustand !== 'dran');
-      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : k.text);
+      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : beschriftung(k));
       if (k.el.textContent !== text) k.el.textContent = text;
     }
   }

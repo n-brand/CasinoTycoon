@@ -196,7 +196,11 @@ table { width: 100%; border-collapse: collapse; } th, td { padding: 5px 0; text-
 .spielkarte { position: relative; display: block; width: var(--k); height: calc(var(--k) * 1.4); border-radius: calc(var(--k) * .09); background: var(--papier); color: #1c1c1c; font-size: calc(var(--k) * .3); font-weight: 700; line-height: 1; box-shadow: 0 0 0 1px #0003, 0 .1em .3em #0006; }
 .spielkarte.rot { color: #b8202c; } .spielkarte b { position: absolute; left: .22em; top: .2em; letter-spacing: -.06em; } .spielkarte i { position: absolute; left: .2em; top: 1.15em; font-size: .85em; font-style: normal; } .spielkarte em { position: absolute; right: .12em; bottom: .1em; font-size: 1.9em; font-style: normal; }
 .spielkarte.zu { background: repeating-linear-gradient(45deg, #8c2a22 0 5px, #a8382e 5px 10px); border: calc(var(--k) * .06) solid var(--papier); }
-@container spielfeld (min-aspect-ratio: 3/2) { .filz { --k: min(22cqw, 52cqh); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-content: center; gap: 1em; } } /* breit: Dealer und du nebeneinander, die Karten so hoch wie der Tisch */
+/* Poker: fünf Karten nebeneinander, angetippte rücken hoch und bleiben */
+.filz:has(> .fuenf) { --k: min(16cqw, 48cqh); padding-inline: .4em; } .fuenf { display: flex; justify-content: center; gap: min(1.2cqw, .5em); }
+.fuenf button { display: grid; grid-template-columns: var(--k); justify-items: center; gap: .35em; padding: .6em 0 0; border: 0; border-radius: .4em; background: none; color: inherit; font-size: 1em; opacity: 1; transition: transform .15s; } .fuenf small { padding: .1em .45em; border-radius: .4em; background: var(--messing); color: #2a1a04; font-size: clamp(9.5px, .72em, 14px); font-weight: 700; line-height: 1.3; visibility: hidden; }
+.fuenf [aria-pressed=true] { transform: translateY(-.55em); } .fuenf [aria-pressed=true] small { visibility: visible; } .fuenf [aria-pressed=true] .spielkarte { box-shadow: 0 0 0 .1em var(--messing), 0 .15em .5em #0008; }
+@container spielfeld (min-aspect-ratio: 3/2) { .filz:not(:has(> .fuenf)) { --k: min(22cqw, 52cqh); grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-content: center; gap: 1em; } } /* breit: Dealer und du nebeneinander, die Karten so hoch wie der Tisch */
 /* Roulette: genau 7 Zahlen nebeneinander, auf dem Handy 5, die mittlere gilt. --z: Breite einer Zahl */
 .kessel { --z: calc(100cqw / 7); position: relative; container-type: size; overflow: hidden; min-height: 3em; border-radius: .6em; border: .2em solid var(--messing); background: #111; }
 .kessel::after { content: ""; position: absolute; inset: 0 auto 0 50%; width: var(--z); translate: -50% 0; border: .25em solid var(--messing); border-radius: .3em; }
@@ -249,10 +253,11 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .putzknopf.wischt { pointer-events: none; } .putzknopf.wischt i { animation: fegen .42s ease-in forwards; }
 @keyframes schweben { to { translate: 0 -5px; } }
 @keyframes fegen { 25% { rotate: -30deg; translate: -9px 5px; } 65% { rotate: 30deg; translate: 9px 5px; opacity: 1; } 100% { rotate: 0deg; scale: .5; opacity: 0; } }
-.schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:hover, .schildchen:focus { z-index: 4; } .schildchen:focus::after { pointer-events: none; } /* sonst läge es angetippt über den Besen, die davor schweben */ .schildchen:hover p, .schildchen:focus p { display: block; }
+.schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:focus { z-index: 4; } .schildchen:focus::after { pointer-events: none; } /* sonst läge es angetippt über den Besen, die davor schweben */ .schildchen:focus p { display: block; }
 
 /* Unter der Maus. Auf dem Handy bliebe das nach dem Tippen stehen, darum nur mit Maus. */
 @media (hover: hover) {
+  .schildchen:hover { z-index: 4; } .schildchen:hover p { display: block; }
   .kachel:hover, .untenRechts .klein:hover, .kopfknoepfe button:hover, .raumkachel:not(:disabled):hover { border-color: var(--messing); } .raumpfeil:hover { border-color: var(--messing); color: var(--messing); } .spielknopf:hover { filter: brightness(1.12); } .diauhr:hover .knopf { background: #c9f1ff; }
   .raumkachel:not(:disabled):hover { transform: translateY(-2px); } .raumkachel:not(:disabled):hover svg, .aufgabe .buehne:not(:disabled):hover svg { transform: scale(1.06); } .putzknopf:hover i { background: #fff; scale: 1.12; } .putzknopf:hover i::after { background: #fff; }
 }

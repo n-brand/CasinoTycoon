@@ -8,7 +8,7 @@ export const MERKMAL = {
   blackjack: 'Karten gegen den Dealer',
   roulette: 'Rot oder Schwarz am grossen Rad',
   crash: 'Aussteigen vor dem Absturz',
-  poker: 'Lange Runden, nur für Gäste', // selbst spielen kann man es noch nicht
+  poker: 'Karten behalten oder tauschen',
   rennen: 'Alle wetten auf dasselbe Rennen',
 };
 

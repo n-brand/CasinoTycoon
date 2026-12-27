@@ -895,6 +895,7 @@ export function halleBauen(behaelter) {
 
   // ---- Infos über den Köpfen, nur bei Geldeintreibern und beim Diamant-VIP. Die Erklärung kommt, wenn man mit der Maus darüberfährt. ----
   const schildEbene = document.createElement('div'), schilder = new Map(), punkt = new THREE.Vector3();
+  document.addEventListener?.('pointerdown', ({ target }) => { const offen = document.activeElement; if (offen?.classList.contains('schildchen') && !offen.contains(target)) offen.blur(); }); // daneben getippt: Das iPhone nimmt den Fokus nicht von selbst weg
   schildEbene.className = 'schilder';
   behaelter.append(schildEbene);
   function schildZeigen(id, g, art, titel, zeile, text, hoeher = 0) { // hoeher: Pixel, damit sich Nachbarn nicht verdecken
@@ -904,7 +905,9 @@ export function halleBauen(behaelter) {
       el.className = `schildchen ${art}`;
       el.tabIndex = 0;
       el.innerHTML = '<b></b><span></span><p></p>';
-      if (art === 'dia') el.addEventListener('click', () => schnittstelle.beiKlick?.());
+      let warOffen = false; // Antippen öffnet die Erklärung (:focus in style.css), nochmals antippen schliesst sie, sonst läge sie auf dem Handy über den Besen
+      el.addEventListener('pointerdown', () => { warOffen = document.activeElement === el; });
+      el.addEventListener('click', () => { if (art === 'dia') schnittstelle.beiKlick?.(); else if (warOffen) el.blur(); });
       schildEbene.append(el);
       schilder.set(id, e = { el });
     }

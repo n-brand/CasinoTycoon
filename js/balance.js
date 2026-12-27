@@ -32,7 +32,7 @@ export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 // Welches Spiel in welchem Spielraum steht, wählt man selbst (spieleOrdnen weiter unten). Die Zahlen hier gelten, wenn es an seiner üblichen Stelle steht.
 // art: spiel (Gäste spielen), verkauf (Bar und Parkplatz: Gäste zahlen für etwas), service (Eingang und Toiletten: keine Einnahmen, Nutzen fürs ganze Haus).
 // einsatz: Einsatz oder Getränkepreis am Anfang. dauer: Sekunden je Runde. sitze: Gäste je Automat, Tisch, Theke oder Kabine.
-// selbst: false = hier kann man vorerst nicht selbst spielen (Spielfeld ist fertig, zum Einschalten Zeile löschen).
+// selbst: false = hier kann man nicht selbst spielen, im Moment gilt das für kein Spiel.
 // aus: true = das Zimmer gibt es vorerst nicht, samt seiner Wirkung. Zum Einschalten Zeile löschen und Preise neu einpassen.
 // plaetze: so viele davon passen je Zimmergrösse hinein, bei nur einer Zahl lässt sich das Zimmer nicht vergrössern. stufen: welche Verbesserungen es gibt und wie sie heissen.
 // kauf: so heisst der Kauf, wenn nichts dazugestellt wird. Den Eingang gibt es nur einmal, einheiten ist seine Grösse.
@@ -57,7 +57,7 @@ const ALLE_ZIMMER = [
   { id: 'parkplatz', aus: true, name: 'Parkplatz', art: 'verkauf', spiel: 'parkplatz', einheit: 'Parkreihe', mehrzahl: 'Parkreihen', artikel: 'eine',
     preis: 5e9, lohn: 15e6, einsatz: 250e6, dauer: 20, runden: 1, sitze: 3, plaetze: [2, 4, 6], angebot: ['Kleinwagen', 'Limousine', 'Geländewagen', 'Taxi'],
     stufen: { einsatz: 'Parkgebühr', werbung: 'Wegweiser', personal: 'Schranke' } },
-  { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', selbst: false, einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
+  { id: 'poker', name: 'Poker', art: 'spiel', spiel: 'poker', einheit: 'Pokertisch', mehrzahl: 'Pokertische', artikel: 'einen',
     preis: 200e12, lohn: 30e9, einsatz: 150e9, dauer: 6, sitze: 5, plaetze: [2, 4, 6], stufen: SPIELSTUFEN },
   // Alle Gäste wetten auf dasselbe Rennen (RENNEN). dauer: von einem Rennen zum nächsten, samt Pause. bleiben: nur so viele Runden wie an den Tischen, sonst sässe jemand eine Stunde da
   { id: 'rennen', name: 'Pferderennen', art: 'spiel', spiel: 'rennen', einheit: 'Tribüne', mehrzahl: 'Tribünen', artikel: 'eine',

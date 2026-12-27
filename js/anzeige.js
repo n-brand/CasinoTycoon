@@ -48,7 +48,7 @@ const SPIELHINWEIS = {
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   roulette: 'Das Rad hat 37 gleich wahrscheinliche Zahlen. Der Hausvorteil ändert nur den Gewinn, nie das Rad.',
   crash: `Wann der Flieger abstürzt, wird in Sekunden ausgelost, egal wie hoch er ist. Mal steigt er langsam, mal schiesst er plötzlich hoch, höchstens ${CRASH.schub.gross.at(-1)[2]}-fach in einer Sekunde, und nur dabei kann er nicht abstürzen. Aussteigen kannst du jederzeit, kein Moment ist im Schnitt besser als ein anderer. Der Hausvorteil ist die Chance, dass er gar nicht erst abhebt. Wechselst du den Tab oder schliesst das Fenster, steigst du aus.`,
-  poker: 'Fünf Karten aus einem frischen Deck, bezahlt wird nach Blatt. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
+  poker: 'Tipp an, welche Karten du behältst, die anderen werden einmal getauscht. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Ausgelost wird nach den Chancen, egal worauf jemand setzt.',
 };
 
@@ -834,7 +834,7 @@ function spielenZeichnen(s) {
   const h = s.zimmer[i].hausvorteil, fuer = `${ZIMMER[i].id}/${h}`;
   if (tabelleFuer === fuer) return;
   tabelleFuer = fuer;
-  const zeilen = SPIELE[ZIMMER[i].spiel].tabelle(h);
+  const { tabelle, selbst = tabelle } = SPIELE[ZIMMER[i].spiel], zeilen = selbst(h);
   $('gewinntabelle').tBodies[0].innerHTML = zeilen.map((z) => `<tr><td>${z.name}</td><td>${z.schnitt ? 'Ø ' : ''}${faktorText(z.faktor)}</td><td>1 zu ${zahl(1 / z.chance, z.chance > 0.05 ? 1 : 0)}</td></tr>`).join('')
     + `<tr><td>Auszahlung im Schnitt</td><td></td><td>${prozent(1 - h, 0)}</td></tr>`;
 }
