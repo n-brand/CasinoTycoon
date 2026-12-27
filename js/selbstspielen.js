@@ -9,7 +9,7 @@ import {
 } from './spiele.js';
 import { WALZENBILD } from './symbole.js';
 import { flugMalen, FLUGSTILE } from './teile/flieger.js';
-import { geld, faktorText } from './zahlen.js';
+import { geld, faktorText, dauer } from './zahlen.js';
 
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const warten = (ms) => new Promise((r) => setTimeout(r, ruhig.matches ? 0 : ms));
@@ -145,13 +145,13 @@ const BAUEN = {
 
   crash(feld, api) {
     feld.innerHTML = `<div class="kurve"><canvas></canvas><b>1.00×</b></div>
-      <label class="auto">Automatisch aussteigen bei <select><option value="">nie</option>${[1.5, 2, 3, 5, 10].map((x) => `<option value="${x}">${x}×</option>`).join('')}</select></label>`;
+      <label class="auto">Automatisch aussteigen ab <select><option value="">nie</option>${CRASH.ab.map(([x]) => `<option value="${x}">${x}×</option>`).join('')}</select></label>`;
     const flaeche = feld.querySelector('canvas'), c = flaeche.getContext('2d'), anzeige = feld.querySelector('b'), auto = feld.querySelector('select');
     let breit = 0, hoch = 0; // Leinwand in CSS-Pixeln
     let bild = { flug: null, t: 0, zustand: 0 }; // was zu sehen ist. zustand: 0 im Flug, 1 ausgestiegen, 2 abgestürzt
-    let lauf = null; // laufende Runde: { runde, seit, steht, wecker, naechstes, weg }. seit und steht: wann sie losging und wann sie angehalten wurde, 0 = sie läuft
+    let lauf = null; // laufende Runde: { runde, seit, steht, wecker, naechstes, weg, schub }. seit und steht: wann sie losging und wann sie angehalten wurde, 0 = sie läuft. schub: Beginn des Schubs, der gerade zu sehen ist
 
-    // Nach oben zählt der Logarithmus des Faktors, so ist die Bahn überall so steil, wie der Flug dort schnell war. Rechts oben kommt das Gerät allmählich zum Stehen, dafür rückt die Bahn zusammen.
+    // Nach oben zählt der Logarithmus des Faktors, so ist die Bahn überall so steil, wie der Flug dort schnell war. Rechts oben kommt das Gerät allmählich zum Stehen, dafür rückt die Bahn zusammen. Nach rechts geht es schnell, denn oben links steht die Zahl. Was es gerade hochschiesst, leuchtet dick.
     function malen() {
       if (!breit) return;
       const { flug, t, zustand } = bild, design = api.design?.() ?? 1, farbe = KURVE[design][zustand], punkte = Math.min(2, devicePixelRatio || 1);
@@ -159,13 +159,13 @@ const BAUEN = {
       if (flaeche.width !== b || flaeche.height !== h) Object.assign(flaeche, { width: b, height: h });
       c.setTransform(punkte, 0, 0, punkte, 0, 0);
       c.clearRect(0, 0, breit, hoch);
-      const jeSekunde = (breit - s * 1.4) / Math.hypot(t, 4), jeHoehe = (hoch - s) / Math.hypot(flug?.hoehe(t) ?? 0, 0.6);
+      const jeSekunde = (breit - s * 1.4) / Math.hypot(t, 1.2), jeHoehe = (hoch - s) / Math.hypot(flug?.hoehe(t) ?? 0, 0.6);
       const ort = (u) => [s * 0.8 + u * jeSekunde, hoch - s * 0.5 - (flug?.hoehe(u) ?? 0) * jeHoehe];
-      Object.assign(c, { lineWidth: s * 0.06, lineCap: 'round', lineJoin: 'round', strokeStyle: farbe });
-      c.beginPath();
-      for (let k = 0; k <= 80; k++) c[k ? 'lineTo' : 'moveTo'](...ort((k / 80) * t));
+      const bahn = (von, dick, n) => { c.lineWidth = s * dick; c.beginPath(); for (let k = 0; k <= n; k++) c[k ? 'lineTo' : 'moveTo'](...ort(von + (k / n) * (t - von))); c.stroke(); }, schub = zustand ? null : flug?.schub(t);
+      Object.assign(c, { lineCap: 'round', lineJoin: 'round', strokeStyle: farbe });
       if (design > 1) Object.assign(c, { shadowColor: farbe, shadowBlur: s * 0.14 * punkte });
-      c.stroke();
+      bahn(0, 0.06, 160);
+      if (schub) bahn(schub.ab, 0.15, 12);
       c.shadowBlur = 0;
       const steil = flug ? Math.atan2(flug.tempo(t) * jeHoehe, jeSekunde) : 0, hebtAb = Math.min(1, t / 0.4);
       flugMalen(c, FLUGSTILE[design], ...ort(t), s, zustand === 2 ? 1.1 : -0.12 * (1 - hebtAb) - steil * hebtAb); // Nase in Flugrichtung, beim Absturz kopfüber
@@ -185,13 +185,14 @@ const BAUEN = {
       }
       const t = uhr(), { runde } = lauf;
       if (t < runde.ende.t) return t;
-      const { faktor } = runde.ende, text = faktorText(faktor || runde.absturz);
+      const { faktor, t: ende } = runde.ende, text = faktorText(faktor || runde.absturz);
       aufhoeren();
-      bild = { flug: runde.flug, t: Math.max(bild.t, runde.ende.t), zustand: faktor ? 1 : 2 };
+      bild = { flug: runde.flug, t: Math.max(bild.t, ende), zustand: faktor ? 1 : 2 };
       malen();
       anzeige.textContent = text;
+      anzeige.classList.toggle('schub', false);
       if (!faktor) api.klang('walze');
-      api.fertig(faktor, `${faktor ? 'Ausgestiegen' : 'Abgestürzt'} bei ${text}`);
+      api.fertig(faktor, faktor || ende > CRASH.anlauf ? `${faktor ? 'Ausgestiegen' : 'Abgestürzt'} nach ${dauer(ende)} bei ${text}` : 'Gar nicht erst abgehoben');
     }
     function aufhoeren() {
       clearTimeout(lauf.wecker);
@@ -213,19 +214,19 @@ const BAUEN = {
     function zeigen() {
       const t = pruefen();
       if (t === undefined) return;
-      const { runde } = lauf, faktor = runde.faktor(t);
-      if (faktor >= CRASH.ausstieg) api.sperren(false);
-      anzeige.textContent = faktorText(faktor);
+      const { runde } = lauf, schub = runde.flug.schub(t)?.ab;
+      if (schub !== undefined && schub !== lauf.schub) api.klang('schub');
+      lauf.schub = schub;
+      anzeige.textContent = faktorText(runde.faktor(t));
+      anzeige.classList.toggle('schub', schub !== undefined);
       bild = { flug: runde.flug, t, zustand: 0 };
       malen();
       lauf.naechstes = requestAnimationFrame(zeigen);
     }
-    function aussteigen() { // auch wer den Tab wechselt oder das Fenster schliesst, steigt aus. Vor dem ersten möglichen Ausstieg gilt es erst dort
+    function aussteigen() { // geht jederzeit, auch wer den Tab wechselt oder das Fenster schliesst, steigt aus
       if (!lauf) return;
       lauf.runde.aussteigen(uhr());
-      if (pruefen() === undefined) return;
-      wecken();
-      api.sagen(`Du steigst bei ${CRASH.ausstieg}× aus, falls er so weit kommt`);
+      pruefen();
     }
     new ResizeObserver(([{ contentRect: r }]) => { // ohne Breite ist das Fenster zu. Abgerechnet wird erst nach der Meldung, denn dabei ändern andere Fenster ihre Grösse
       breit = r.width;
@@ -243,8 +244,9 @@ const BAUEN = {
         api.klang('hebel');
         api.sagen('Steig aus, bevor er abstürzt');
         los();
+        api.sperren(false);
       } },
-      { text: 'Aussteigen', gesperrt: `Aussteigen ab\u00a0${CRASH.ausstieg}×`, tun: aussteigen }, // geschütztes Leerzeichen, damit „ab 1.3×“ auf schmalen Knöpfen zusammenbleibt
+      { text: 'Aussteigen', tun: aussteigen },
     ];
   },
 
@@ -303,7 +305,7 @@ const BAUEN = {
   },
 };
 
-// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde. gesperrt: So heisst einer, solange man ihn nicht drücken kann.
+// Baut Spielfeld und Knöpfe. Knöpfe mit "start" gehen nur zwischen den Runden, die anderen nur während einer Runde.
 export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen, klang, design, ...mehr }) {
   let zustand = 'bereit'; // bereit, laeuft (keine Eingabe), dran (Spieler entscheidet)
   const api = {
@@ -336,10 +338,8 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
     for (const k of liste) {
       const wartet = k.warten?.();
       k.el.disabled = !!wartet || (k.start ? zustand !== 'bereit' || !genug : zustand !== 'dran');
-      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : (k.el.disabled && k.gesperrt) || k.text);
-      if (k.el.textContent === text) continue;
-      if (k.gesperrt) k.el.style.minHeight = k.el.disabled ? '' : `${k.el.offsetHeight}px`; // bleibt so hoch wie mit dem längeren Text, sonst rutscht er unter dem Finger weg
-      k.el.textContent = text;
+      const text = wartet || (k.start && zustand === 'bereit' && !genug ? 'Zu wenig in der Kasse' : k.text);
+      if (k.el.textContent !== text) k.el.textContent = text;
     }
   }
   return { art, aktualisieren };

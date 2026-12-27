@@ -11,12 +11,19 @@ export const SYMBOLE = [
 ];
 export const ZWEI_KIRSCHEN_FAKTOR = 2;
 
-// Crash: Unter absturz stürzt nie einer ab, aussteigen kann man ab ausstieg. Wer es nicht bis dorthin schafft, stürzt dazwischen ab: Könnte man vor dem ersten möglichen Absturz aussteigen, gewänne man immer.
-// tempo: So viel wächst der Faktor pro Sekunde (0.2 = rund 20 %), immer zwischen min und max. Jeder Flug hebt mit seinem eigenen Tempo ab (start) und wird dann abwechselnd schneller und langsamer, nach je so vielen Sekunden (wechsel):
-// mindestens schnell-mal und höchstens langsam-mal so schnell wie beim Abheben. uebergang: So viele Sekunden dauert es, bis das neue Tempo da ist.
+// Crash: Wann der Flieger abstürzt, wird in Sekunden ausgelost, egal wie hoch er gerade ist. Aussteigen kann man jederzeit. Alle Zeiten in Sekunden.
+// anlauf: So lange rollt er an, der Faktor steht bei 1. Hier steckt der Hausvorteil: So oft hebt er gar nicht erst ab.
+// risiko: Chance pro Sekunde, dass er abstürzt. Vom Abheben an sinkt sie in bis Sekunden von anfang auf danach.
+// tempo: Er steigt ruhig, pro Sekunde um min bis max (0.1 = rund 10 %), und nimmt nach je so vielen Sekunden (wechsel) ein anderes Tempo an, weich im Übergang.
+// schub: Dazwischen schiesst er plötzlich hoch, ohne dass etwas darauf hinweist. klein: von, bis. gross: Anteil, von, bis. dauer: vom kleinsten bis zum grössten Schub, währenddessen stürzt er nie ab.
+// Wie oft Schübe kommen, rechnet spiele.js aus: Tempo und Schübe bringen zusammen im Schnitt genau so viel, wie das Risiko kostet. Am Anfang sind es mehr grosse, dafür ist dort auch das Risiko höher. immer: Dieser Teil des Risikos geht auch später in grosse.
+// ab: So oft kommt er ohne Hausvorteil mindestens so hoch. Das ist ausgezählt, nach jeder Änderung hier oben nennt test/crash.test.js die neuen Zahlen.
 export const CRASH = {
-  absturz: 1.2, ausstieg: 1.3,
-  tempo: { min: 0.06, max: 0.4, start: [0.115, 0.2], schnell: 1.6, langsam: 0.7, wechsel: [1.2, 3], uebergang: 0.7 },
+  anlauf: 0.4,
+  risiko: { anfang: 0.56, danach: 0.2, bis: 1.4 },
+  tempo: { min: 0.03, max: 0.16, wechsel: [0.4, 2], uebergang: 0.3 },
+  schub: { klein: [1.12, 1.6], gross: [[0.765, 1.9, 3.2], [0.19, 3.8, 6.5], [0.045, 10, 32]], immer: 0.04, dauer: [0.2, 1] },
+  ab: [[1.2, 0.5995], [1.5, 0.477], [2, 0.3595], [3, 0.2436], [5, 0.1475], [10, 0.0742]],
 };
 
 export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };

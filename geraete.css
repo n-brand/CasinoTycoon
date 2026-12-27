@@ -103,7 +103,7 @@
 [data-design="5"] .spielkasten :is(select, input) { background: #ffffffc4; color: #0a2a52; } .spielkasten .band { color: #f7ecd4; }
  .spielkasten .kurve canvas { border-radius: inherit; }
 .kurve { overflow: hidden; }
-[data-design="1"] .kurve { border: 5px solid #0000; background: linear-gradient(#6fb6dc, #d6eef6) padding-box, linear-gradient(#fff, #9aa3aa 45%, #596168 54%, #dfe4e8) border-box; } [data-design="1"] .kurve b { color: #7a120c; }
+[data-design="1"] .kurve { border: 5px solid #0000; background: linear-gradient(#6fb6dc, #d6eef6) padding-box, linear-gradient(#fff, #9aa3aa 45%, #596168 54%, #dfe4e8) border-box; } [data-design="1"] .kurve b { color: #7a120c; text-shadow: 0 0 6px #e4f3f9; }
 [data-design="2"] .kurve { border: 3px solid #ffcf6a; background: linear-gradient(#2a0a5a, #8a1f7a 70%, #ff8a34); box-shadow: 0 0 16px #ffb02e77; } [data-design="2"] .kurve b { color: #fff3c0; }
 [data-design="3"] .kurve { border: 2px solid #c8faff; background: linear-gradient(#ff3cc022 1px, #0000 1px) 0 0 / 100% 26px, linear-gradient(90deg, #ff3cc022 1px, #0000 1px) 0 0 / 26px 100%, #07040f; box-shadow: 0 0 9px #3df0ff, 0 0 26px #3df0ff66; } [data-design="3"] .kurve b { color: #ffe45e; text-shadow: 0 0 12px #ffb02e; }
 [data-design="4"] .kurve { border: 6px solid #0000; background: radial-gradient(circle at 80% 0, #6a1426, #21070d) padding-box, linear-gradient(160deg, #fff2b0, #c98a1e 30%, #ffe27a 50%, #8a5a0e 72%, #ffd84a) border-box; } [data-design="4"] .kurve b { color: #ffe08a; }

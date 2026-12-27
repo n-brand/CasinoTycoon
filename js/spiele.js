@@ -135,67 +135,91 @@ const roulette = {
 };
 
 // ---- Crash ----
-// Der Faktor steigt ab 1. Die Chance, ihn bis x zu erleben, ist für jeden möglichen Ausstieg (1 - h) / x. Darum ist jeder Ausstieg gleich gut.
-// Wer es nicht bis zum ersten Ausstieg schafft, stürzt kurz davor ab, gleichmässig verteilt.
-export function absturzZiehen(h, rng = Math.random) {
-  const { absturz, ausstieg } = CRASH, u = 1 - rng(), weiter = (1 - h) / ausstieg; // weiter: Anteil, der bis zum ersten Ausstieg kommt
-  return u <= weiter ? (1 - h) / u : ausstieg - (ausstieg - absturz) * (u - weiter) / (1 - weiter);
-}
-const hundertstel = (x) => Math.floor(x * 100 + 1e-9) / 100; // so steht der Faktor da, und so wird er ausgezahlt
-const AUSSTIEGE = [CRASH.ausstieg, 1.5, 2, 3, 5, 10];
-const crash = {
-  tabelle: merken((h) => AUSSTIEGE.map((x) => ({ name: `Ausstieg bei ${x}`, chance: (1 - h) / x, faktor: x }))),
-  ziehen(h, rng) {
-    const ziel = waehlen(AUSSTIEGE, rng), absturz = absturzZiehen(h, rng), da = absturz >= ziel;
-    return { faktor: da ? ziel : 0, name: `Ausstieg bei ${ziel}`, kurz: da ? `${ziel}×` : `Crash ${hundertstel(Math.min(99, absturz)).toFixed(2)}` };
-  },
-};
+// Wann der Flieger abstürzt, wird in Sekunden ausgelost, unabhängig davon, wie er fliegt. Gezählt wird auf der Uhr des Flugs: Sie steht, solange ein Schub läuft, denn währenddessen stürzt er nie ab.
+// Der Hausvorteil ist die Chance, dass er gar nicht erst abhebt. Danach bringt jede Sekunde im Schnitt genau so viel, wie sie riskiert. Darum ist kein Ausstieg besser als ein anderer: Im Schnitt zahlt jeder 1 - h, nur mitten in einem Schub verschenkt man den Rest davon.
+const { anlauf: ANLAUF, risiko: RISIKO, tempo: TEMPO, schub: SCHUB } = CRASH, MEHR = RISIKO.anfang - RISIKO.danach;
+const hundertstel = (x) => Math.round(x * 100) / 100; // so steht der Faktor da, und so wird er ausgezahlt
 
-// Ein Flug zum Selbstspielen, t in Sekunden. Er hebt mit seinem eigenen Tempo ab, danach geht es im Wechsel schneller und langsamer, weich im Übergang. Tempo ist das Wachstum pro Sekunde, der Faktor steigt also immer.
-// Der Flug kennt den Absturz nicht und bekommt eigene Zufallszahlen: Das Tempo verrät nichts.
+export function absturzZiehen(h, rng = Math.random) { // in Sekunden seit dem Start
+  const u = rng();
+  if (u < h) return (u / h) * ANLAUF;
+  const { anfang, danach, bis } = RISIKO, viel = Math.log((1 - h) / (1 - u)), ersteZeit = ((anfang + danach) / 2) * bis; // viel: so viel Risiko hält er aus, in der ersten Zeit kommt so viel zusammen
+  return ANLAUF + (viel > ersteZeit ? bis + (viel - ersteZeit) / danach : ((anfang - Math.sqrt(anfang ** 2 - (2 * MEHR * viel) / bis)) * bis) / MEHR);
+}
+
+const zwischen = ([von, bis], rng) => von * (bis / von) ** rng(); // jede Verdoppelung gleich wahrscheinlich
+const bringt = ([von, bis]) => (bis - von) / Math.log(bis / von) - 1; // so viel kommt damit im Schnitt dazu
+const KLEIN = bringt(SCHUB.klein), GROSS = SCHUB.gross.reduce((summe, [anteil, ...spanne]) => summe + anteil * bringt(spanne), 0);
+// Schübe pro Sekunde. Sie bringen, was das ruhige Steigen vom Risiko übrig lässt: Je langsamer er gerade ist, desto eher kommt einer. t: Sekunden seit dem Abheben
+const oftGross = (t) => (MEHR * Math.max(0, 1 - t / RISIKO.bis) + SCHUB.immer) / GROSS, oftKlein = (tempo) => (RISIKO.danach - SCHUB.immer - tempo) / KLEIN;
+const HOECHSTENS = oftGross(0) + oftKlein(TEMPO.min);
+
+// Ein Flug, t in Sekunden seit dem Start. Er kennt den Absturz nicht. Ausgelost wird erst, wenn er so weit ist, und immer in derselben Reihenfolge.
 export function flugZiehen(rng = Math.random) {
-  const { min, max, start, schnell, langsam, wechsel, uebergang } = CRASH.tempo, zwischen = (a, b) => a * (b / a) ** rng();
-  const grund = zwischen(...start), teile = [{ ab: 0, hoehe: 0, von: grund, auf: grund, dauer: zwischen(...wechsel) }]; // hoehe: Logarithmus des Faktors am Anfang des Abschnitts
-  let hoch = rng() < 0.5;
-  const tempo = ({ von, auf }, s) => { const x = Math.min(1, s / uebergang); return von + (auf - von) * x * x * (3 - 2 * x); };
-  const gestiegen = ({ von, auf }, s) => { const x = Math.min(1, s / uebergang); return von * s + (auf - von) * (s - uebergang * (x - x ** 3 + x ** 4 / 2)); }; // Summe des Tempos bis dahin
-  function teil(t) { // gewürfelt wird erst, wenn der Flug so weit ist
-    let a = teile.at(-1);
-    while (a.ab + a.dauer < t) {
-      a = { ab: a.ab + a.dauer, hoehe: a.hoehe + gestiegen(a, a.dauer), von: a.auf, auf: hoch ? zwischen(grund * schnell, max) : zwischen(min, grund * langsam), dauer: zwischen(...wechsel) };
-      teile.push(a);
-      hoch = !hoch;
+  const { min, max, wechsel, uebergang } = TEMPO, naechster = () => -Math.log(1 - rng()) / HOECHSTENS;
+  // Stücke: ab wann, was dann die Uhr des Flugs zeigt, wie hoch er dort ist (Logarithmus des Faktors) und wie lange es dauert. Dazu schub (um so viel steigt er) oder tempo und seit (ruhig, so lange hat er dieses Tempo schon)
+  const stuecke = [{ ab: 0, uhr: 0, hoehe: 0, dauer: ANLAUF, tempo: { von: 0, auf: 0 }, seit: 0 }];
+  let vorher = min;
+  const weich = (s) => Math.min(1, s / uebergang), schnell = ({ von, auf }, s) => { const x = weich(s); return von + (auf - von) * x * x * (3 - 2 * x); };
+  const gestiegen = ({ von, auf }, s) => { const x = weich(s); return von * s + (auf - von) * (s - uebergang * (x - x ** 3 + x ** 4 / 2)); }; // Summe des Tempos bis dahin
+  const hoch = (a, s) => { const x = s / a.dauer; return a.hoehe + (a.schub ? a.schub * x * x * (3 - 2 * x) : gestiegen(a.tempo, a.seit + s) - gestiegen(a.tempo, a.seit)); };
+  const dazu = (a) => { const v = stuecke.at(-1); stuecke.push({ ab: v.ab + v.dauer, uhr: v.uhr + (v.schub ? 0 : v.dauer), hoehe: hoch(v, v.dauer), ...a }); };
+  function weiter() { // noch ein Abschnitt mit eigenem Tempo und den Schüben darin, am Schluss ist es immer ruhig
+    const v = stuecke.at(-1), beginn = v.uhr + v.dauer - ANLAUF, tempo = { von: vorher, auf: zwischen([min, max], rng) }, dauer = wechsel[0] + (wechsel[1] - wechsel[0]) * rng();
+    let seit = 0;
+    vorher = tempo.auf;
+    for (let s = naechster(); s < dauer; s += naechster()) {
+      const x = rng() * HOECHSTENS, gross = oftGross(beginn + s);
+      if (x >= gross + oftKlein(schnell(tempo, s))) continue;
+      const spanne = x < gross ? SCHUB.gross[nachGewicht(SCHUB.gross.map(([anteil]) => anteil), rng)].slice(1) : SCHUB.klein, schub = Math.log(zwischen(spanne, rng));
+      dazu({ tempo, seit, dauer: s - seit });
+      dazu({ schub, dauer: SCHUB.dauer[0] + ((SCHUB.dauer[1] - SCHUB.dauer[0]) * schub) / Math.log(SCHUB.gross.at(-1)[2]) });
+      seit = s;
     }
-    return teile.findLast((x) => x.ab <= t);
+    dazu({ tempo, seit, dauer: dauer - seit });
   }
-  const hoehe = (t) => { const a = teil(t); return a.hoehe + gestiegen(a, t - a.ab); };
+  const bei = (t) => { while (stuecke.at(-1).ab + stuecke.at(-1).dauer <= t) weiter(); const a = stuecke.findLast((x) => x.ab <= t); return [a, t - a.ab]; }, hoehe = (t) => hoch(...bei(t));
   return {
     hoehe,
     faktor: (t) => Math.exp(hoehe(t)),
-    tempo: (t) => { const a = teil(t); return tempo(a, t - a.ab); },
-    zeit(faktor) { // wann er so hoch ist
+    tempo(t) { const [a, s] = bei(t), x = s / a.dauer; return a.schub ? (a.schub * 6 * x * (1 - x)) / a.dauer : schnell(a.tempo, a.seit + s); }, // Wachstum pro Sekunde
+    schub(t) { const [a] = bei(t); return a.schub ? { ab: a.ab, ende: a.ab + a.dauer } : undefined; }, // der Schub, der gerade läuft
+    uhr(t) { const [a, s] = bei(t); return a.uhr + (a.schub ? 0 : s); },
+    wand(uhr) { while (stuecke.at(-1).uhr + stuecke.at(-1).dauer <= uhr) weiter(); const a = stuecke.findLast((x) => !x.schub && x.uhr <= uhr); return a.ab + uhr - a.uhr; }, // umgekehrt: wann die Uhr des Flugs so viel zeigt
+    ab(faktor, spaetestens = Infinity) { // wann er so hoch ist, mitten in einem Schub erst an seinem Ende
       const ziel = Math.log(faktor);
-      let t = ziel / max, bis = ziel / min;
-      while (bis - t > 1e-9) { const m = (t + bis) / 2; if (hoehe(m) < ziel) t = m; else bis = m; }
-      return bis;
+      for (let n = 0; ; n++) {
+        if (n === stuecke.length) weiter();
+        const a = stuecke[n];
+        if (a.ab >= spaetestens) return Infinity;
+        if (hoch(a, a.dauer) < ziel) continue;
+        if (a.schub) return a.ab + a.dauer;
+        let vor = 0, nach = a.dauer;
+        while (nach - vor > 1e-9) { const m = (vor + nach) / 2; if (hoch(a, m) < ziel) vor = m; else nach = m; }
+        return a.ab + nach;
+      }
     },
   };
 }
 
-// Eine eigene Runde, ohne Uhr und Anzeige. ziel: automatischer Ausstieg. ende: wann und mit welchem Faktor sie ausgeht, 0 = abgestürzt.
+// Eine Runde ohne Uhr und Anzeige. ziel: Ab diesem Faktor steigt die Automatik aus. ende: wann und mit welchem Faktor die Runde ausgeht, 0 = abgestürzt.
 export function crashRunde(h, ziel = Infinity, rng = Math.random) {
-  const absturz = hundertstel(absturzZiehen(h, rng)), flug = flugZiehen(rng);
-  const enden = () => (ziel <= absturz ? { t: flug.zeit(ziel), faktor: ziel } : { t: flug.zeit(absturz + 0.01), faktor: 0 }); // stürzt ab, sobald mehr dastünde als sein Absturz
+  const uhr = absturzZiehen(h, rng), flug = flugZiehen(rng), sturz = flug.wand(uhr), faktor = (t) => hundertstel(flug.faktor(t)), raus = ziel < Infinity ? flug.ab(ziel, sturz) : Infinity;
   const runde = {
-    absturz, flug, ende: enden(),
-    faktor: (t) => hundertstel(flug.faktor(t)),
-    aussteigen(t) { // vor dem ersten möglichen Ausstieg gilt es erst dort, etwa wenn man mittendrin weggeht
-      ziel = Math.min(ziel, Math.max(CRASH.ausstieg, runde.faktor(t)));
-      runde.ende = enden();
-    },
+    flug, uhr, faktor, absturz: faktor(sturz), // absturz: So hoch wäre er dann
+    ende: raus < sturz ? { t: raus, faktor: faktor(raus) } : { t: sturz, faktor: 0 },
+    aussteigen(t) { if (t < runde.ende.t) runde.ende = { t, faktor: faktor(t) }; },
   };
   return runde;
 }
+
+const crash = {
+  tabelle: merken((h) => CRASH.ab.map(([x, oft]) => ({ name: `Ausstieg ab ${x}×`, chance: (1 - h) * oft, faktor: 1 / oft, schnitt: true }))), // schnitt: Schiesst er darüber hinaus, zahlt es mehr
+  ziehen(h, rng) {
+    const [ziel] = waehlen(CRASH.ab, rng), { ende: { faktor }, absturz } = crashRunde(h, ziel, rng);
+    return { faktor, name: `Ausstieg ab ${ziel}×`, kurz: faktor ? `${faktor}×` : `Crash ${absturz.toFixed(2)}` };
+  },
+};
 
 // ---- Poker: fünf Karten, bezahlt wird nach Blatt ----
 const ALLE = 2598960; // mögliche Blätter aus 52 Karten

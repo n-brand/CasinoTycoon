@@ -47,7 +47,7 @@ const SPIELHINWEIS = {
   automat: 'Der Hausvorteil ändert die Chancen, die Gewinne bleiben gleich.',
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   roulette: 'Das Rad hat 37 gleich wahrscheinliche Zahlen. Der Hausvorteil ändert nur den Gewinn, nie das Rad.',
-  crash: `Der Faktor steigt, bis der Flieger abstürzt, frühestens bei ${CRASH.absturz}×. Aussteigen kannst du ab ${CRASH.ausstieg}×. Jeder Ausstieg ist im Schnitt gleich gut. Das Tempo verrät nichts über den Absturz. Wechselst du den Tab oder schliesst das Fenster, steigst du aus.`,
+  crash: `Wann der Flieger abstürzt, wird in Sekunden ausgelost, egal wie hoch er ist. Mal steigt er langsam, mal schiesst er plötzlich hoch, höchstens ${CRASH.schub.gross.at(-1)[2]}-fach in einer Sekunde, und nur dabei kann er nicht abstürzen. Aussteigen kannst du jederzeit, kein Moment ist im Schnitt besser als ein anderer. Der Hausvorteil ist die Chance, dass er gar nicht erst abhebt. Wechselst du den Tab oder schliesst das Fenster, steigst du aus.`,
   poker: 'Fünf Karten aus einem frischen Deck, bezahlt wird nach Blatt. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Ausgelost wird nach den Chancen, egal worauf jemand setzt.',
 };
@@ -79,7 +79,7 @@ const linie = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${LINIE[nam
 let raum, aktion, stand = null; // stand: zuletzt gezeichnet, wird hier nur gelesen
 const aktionszeilen = {}, kaufzeilen = {}, kacheln = [], einsatzKnoepfe = [], mengenKnoepfe = [];
 let offen = null, oeffner = null; // offenes Fenster und der Knopf dazu
-let ausbauenZu = false; // „Ausbauen“ ist von Anfang an offen und kommt nach jedem anderen Fenster wieder, ausser man hat es selbst geschlossen
+let ausbauenZu = false; // „Ausbauen“ ist am PC von Anfang an offen und kommt nach jedem anderen Fenster wieder, ausser man hat es selbst geschlossen
 let reiter = 'raeume'; // das Büro merkt sich seinen Reiter
 let einsatzProzent = 5, menge = 1, spiel = null, spielZimmer = -1, tabelleFuer = '';
 let karteInfo;
@@ -119,9 +119,9 @@ function fensterSchliessen(zurueck = true) {
 }
 const handy = matchMedia('(max-width: 820px), (max-height: 500px)'), amHandy = () => handy.matches; // aufrecht und quer, wie in style.css
 const quer = () => innerHeight <= 500 && innerWidth > innerHeight; // Handy quer: Dort steht „Ausbauen“ rechts neben dem Raum, wie am PC
-const niedrig = () => innerHeight < (innerWidth > 820 ? 520 : 540); // etwa ein Handy quer: Dort verdeckte „Ausbauen“ fast den ganzen Raum und geht nur auf, wenn man es will
+const knapp = () => amHandy() || innerHeight < 520; // Hier geht „Ausbauen“ nur auf, wenn man es will: auf dem Handy auf Wunsch von Nicolas, in einem niedrigen Fenster am PC verdeckte es fast den ganzen Raum
 function ausbauenZeigen() {
-  if (ausbauenZu || offen || niedrig() || szene || faehrt) return;
+  if (ausbauenZu || offen || knapp() || szene || faehrt) return;
   fensterOeffnen('ausbauen', $('ausbauenKnopf'), false);
 }
 // Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein. Auf dem Handy ist das Menü je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
@@ -280,10 +280,10 @@ export function aufbauen(aktionen, raumBauen) {
     $(id).addEventListener('click', () => { const n = stand.zimmer.length; aktionen.zimmer((stand.aktuell + um + n) % n); });
   }
   addEventListener('touchstart', () => {}, { passive: true }); // erst damit zeigt das iPhone, dass ein Knopf gedrückt ist (:active)
-  let vorherNiedrig = niedrig();
+  let vorherKnapp = knapp();
   addEventListener('resize', () => {
-    if (niedrig() && !vorherNiedrig && daneben(offen)) wegnehmen(false); // Handy gedreht, zurückgedreht kommt es wieder
-    vorherNiedrig = niedrig();
+    if (knapp() && !vorherKnapp && daneben(offen)) wegnehmen(false); // Fenster verkleinert oder Tablet gedreht, umgekehrt kommt es wieder
+    vorherKnapp = knapp();
     platzHalten();
   });
   const waechter = new ResizeObserver(platzHalten);
@@ -787,7 +787,7 @@ function spielenZeichnen(s) {
   if (tabelleFuer === fuer) return;
   tabelleFuer = fuer;
   const zeilen = SPIELE[ZIMMER[i].spiel].tabelle(h);
-  $('gewinntabelle').tBodies[0].innerHTML = zeilen.map((z) => `<tr><td>${z.name}</td><td>${faktorText(z.faktor)}</td><td>1 zu ${zahl(1 / z.chance, z.chance > 0.05 ? 1 : 0)}</td></tr>`).join('')
+  $('gewinntabelle').tBodies[0].innerHTML = zeilen.map((z) => `<tr><td>${z.name}</td><td>${z.schnitt ? 'Ø ' : ''}${faktorText(z.faktor)}</td><td>1 zu ${zahl(1 / z.chance, z.chance > 0.05 ? 1 : 0)}</td></tr>`).join('')
     + `<tr><td>Auszahlung im Schnitt</td><td></td><td>${prozent(1 - h, 0)}</td></tr>`;
 }
 
@@ -890,7 +890,7 @@ export function zeichnen(s) {
   else if (offen === 'spielen') spielenZeichnen(s);
   else if (offen === 'info') karteInfo(s, s.aktuell);
   else if (offen === 'erfolge') erfolgeZeichnen(s);
-  else ausbauenZeigen(); // beim ersten Mal, und wenn das Handy wieder aufrecht steht
+  else ausbauenZeigen(); // beim ersten Mal, und wenn das Fenster wieder gross genug ist
 }
 
 export const ereignisZeigen = (e) => raum.ereignis(e);

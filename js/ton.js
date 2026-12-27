@@ -143,6 +143,10 @@ const KLAENGE = {
     for (const h of [587, 740, 880, 1175]) note(h, 1.6, 1.5, { pegel: 0.09 });
     for (let i = 0; i < 26; i++) glocke(1900 + (i % 4) * 230, 0.5 + i * 0.075, 0.16, 0.045);
   },
+  schub() { // beim Crash schiesst der Flieger hoch: ein Rauschen, das hochzieht. Wie weit es geht, hört man nicht
+    for (let i = 0; i < 4; i++) geraeusch(i * 0.07, 0.17, { pegel: 0.1 + i * 0.03, hoehe: 700 * 1.6 ** i, guete: 0.9 });
+    note(160, 0, 0.38, { bis: 640, pegel: 0.08, form: 'sawtooth' });
+  },
   wischen() { geraeusch(0, 0.13, { pegel: 0.2, hoehe: 1500, guete: 0.7 }); geraeusch(0.12, 0.17, { pegel: 0.24, hoehe: 2400, guete: 0.7 }); }, // zwei Züge mit dem Besen
   sauber() { KLAENGE.wischen(); folge([1175, 1568], 0.1, (h, t) => glocke(h, 0.3 + t, 0.4, 0.09)); },
   rennglocke() { // die Boxen gehen auf, dazu schellt es
