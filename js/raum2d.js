@@ -50,6 +50,7 @@ export function raum2dBauen(behaelter) {
     rennwahl() {},
     anhalten() {},
     platzMachen() {}, // macht hier das Stylesheet
+    ansichtWaehlen() {}, // hier bewegt sich nichts
     diaImBild: () => false, // hier läuft niemand hinaus
     diaNah: () => false,
     zeichnen(s) {

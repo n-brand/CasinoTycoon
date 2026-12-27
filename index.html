@@ -74,6 +74,8 @@
     <!-- Immer da: die Werte des gezeigten Zimmers -->
     <div class="mitte">
       <div id="raumleiste" role="group" aria-label="Werte dieses Zimmers"></div>
+      <!-- Handy: Tippt man auf die Leiste, gehen die Details auf -->
+      <button id="detailsKnopf" type="button" aria-label="Details zu diesem Raum" aria-expanded="false"></button>
       <footer><span class="lang">Nur Spielgeld, keine echten Gewinne.</span> <a href="https://n-brand.github.io/portfolio/" target="_blank" rel="noopener">Erstellt von Nicolas Brand</a></footer>
     </div>
     <div class="untenRechts" role="group" aria-label="Dieses Zimmer">
@@ -98,6 +100,12 @@
       <div class="ausbauKopf"><div class="kauf putzen" id="putzen"><span class="bild"></span><div><b>Putzkraft</b> <small></small><p class="wirkung"></p><p class="bringt"></p></div><button type="button"></button></div><div class="menge" id="menge" role="group" aria-label="Kaufmenge"></div></div>
       <div id="verbesserungen"></div>
     </div>
+  </section>
+
+  <!-- Nur Handy: die Werte der Leiste mit Namen und Erklärung -->
+  <section class="fenster" id="fenster-details" role="dialog" aria-labelledby="detailsTitel" tabindex="-1" hidden>
+    <header><h2 id="detailsTitel"></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
+    <div class="details" id="details"></div>
   </section>
 
   <section class="fenster" id="fenster-buero" role="dialog" aria-labelledby="bueroTitel" tabindex="-1" hidden>
@@ -161,7 +169,10 @@
     </div>
   </section>
 
-  <section class="klappe" id="fenster-info" role="dialog" aria-label="Dieses Zimmer" tabindex="-1" hidden></section>
+  <!-- Am PC eine kleine Karte ohne Kopf, auf dem Handy ein Menü wie „Ausbauen“ -->
+  <section class="klappe" id="fenster-info" role="dialog" aria-labelledby="infoTitel" tabindex="-1" hidden>
+    <header><h2 id="infoTitel"></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
+  </section>
 
   <section class="fenster" id="fenster-meldungen" role="dialog" aria-labelledby="meldungenTitel" tabindex="-1" hidden>
     <header><h2 id="meldungenTitel">Meldungen</h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
@@ -176,6 +187,7 @@
     <div class="laut"><label for="laut-gesamt">Gesamt</label><input id="laut-gesamt" type="range" min="0" max="100" step="5"><output for="laut-gesamt"></output></div>
     <div class="laut"><label for="laut-musik">Musik</label><input id="laut-musik" type="range" min="0" max="100" step="5"><output for="laut-musik"></output></div>
     <div class="laut"><label for="laut-effekte">Soundeffekte</label><input id="laut-effekte" type="range" min="0" max="100" step="5"><output for="laut-effekte"></output></div>
+    <div class="raumansicht" id="raumansicht"><b id="raumansichtName">Raum</b><div class="wahl" role="group" aria-labelledby="raumansichtName"><button type="button" data-ansicht="pendelt">Bewegt sich</button><button type="button" data-ansicht="fest">Fest</button><button type="button" data-ansicht="drehbar">Drehbar</button></div><p class="hinweis"></p></div>
     <h3>Spielstand</h3>
     <p id="speicherInfo"></p>
     <button id="zuruecksetzen" class="klein" type="button">Spiel zurücksetzen</button>

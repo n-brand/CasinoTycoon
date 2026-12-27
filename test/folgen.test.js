@@ -1,7 +1,7 @@
 // Dem Diamant-VIP folgen: wo er gerade ist, wann die Ansicht mitgeht, und was man dabei von ihm sieht.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { B, behaelter, laufen } from './buehne.js';
+import { B, behaelter, bewegung, laufen } from './buehne.js';
 import * as sp from '../js/spiel.js';
 import { DIA, ZIMMER } from '../js/balance.js';
 import { lesen, schreiben } from '../js/speicher.js';
@@ -80,6 +80,20 @@ test('Handy: Die Kamera steht weiter weg als sonst, kommt der Diamant-VIP, geht 
     for (let t = 0; t < DIA.anfahrt + DIA.hinein; t += 0.1) { sp.schritt(s, 0.1, rng); halle.zeichnen(s); laufen(0.1); if (halle.diaNah()) nah.push(s.dia.zeit); if (Math.abs(t - 3) < 0.05) assert.ok(weit() < handy * 0.9, 'schon vor dem Vorfahren näher'); }
     assert.ok(nah[0] > DIA.anfahrt - 0.7 && nah.at(-1) < DIA.anfahrt + 6.2 && nah.length > 50, `von ${nah[0]} bis ${nah.at(-1)}`);
   } finally { Object.assign(behaelter, { clientWidth, clientHeight }); B.anpassen(); }
+});
+
+test('Weniger Bewegung: Verlässt der Diamant-VIP den Raum, gehen seine Leibwächter mit, und das Bild läuft weiter', () => {
+  const halle = halleBauen(behaelter), s = haus(), rng = zufall(9), begleitet = () => { let n = 0; B.szene.traverseVisible((o) => { if (o.userData.merkmale?.umhang) n++; }); return n; };
+  bewegung.matches = true;
+  try {
+    sp.diaRufen(s);
+    while (sp.diaOrt(s).was !== 'spielt') sp.schritt(s, 0.1, rng);
+    s.aktuell = sp.diaOrt(s).zimmer; halle.zeichnen(s); laufen(0.3);
+    assert.equal(begleitet(), 1, 'er ist im Raum');
+    while (sp.diaOrt(s)?.was === 'spielt') { sp.schritt(s, 0.1, rng); halle.zeichnen(s); laufen(1 / 30); }
+    laufen(1);
+    assert.equal(begleitet(), 0, 'er ist gegangen');
+  } finally { bewegung.matches = false; }
 });
 
 test('Limousine: Sie fährt beim Kommen und Wegfahren an keinem Auto an, auch nicht am Taxi', () => {

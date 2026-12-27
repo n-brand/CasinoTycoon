@@ -69,7 +69,7 @@ button:disabled { cursor: default; }
 #folgenHin { grid-row: 3; grid-column: 1 / -1; justify-self: end; min-height: 34px; padding: 3px 12px; font-size: .9rem; } #folgenZu { align-self: start; width: 36px; height: 36px; min-height: 0; padding: 7px; }
 
 /* Dreckiges Zimmer ohne Putzkraft. In „Ausbauen“ steht dasselbe schon oben, beim Selbstspielen braucht das Gerät den Platz. */
-:is([data-fenster=ausbauen], [data-fenster=spielen]) .schmutz { display: none; }
+:is(.menue, [data-fenster=spielen]) .schmutz { display: none; }
 .schmutz { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 7px 8px 7px 11px; border: 1px solid #a9793b; border-radius: 10px; background: var(--glas); } .schmutz .bild { height: 30px; } .schmutz b, .schmutz small { display: block; line-height: 1.25; } .schmutz small { font-size: .82rem; color: var(--leise); white-space: pre-line; } .schmutz button { min-height: 38px; padding: 4px 12px; font-size: .92rem; white-space: nowrap; }
 
 /* Unterste Zeile: Räume und Büro, die Werte des Zimmers, die Knöpfe für dieses Zimmer. Ein Raster, damit sich nie etwas überlappt. */
@@ -94,7 +94,7 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 .abdunkeln { position: fixed; z-index: 20; inset: 0; background: #050d0bbf; }
 .fenster { position: fixed; z-index: 30; top: calc(var(--oben) + 70px); left: 50%; transform: translateX(-50%); width: min(1240px, calc(100vw - 2 * var(--rand))); max-height: calc(100dvh - var(--oben) - 70px - 10px); overflow: auto; overscroll-behavior: contain; padding: 12px 20px 14px; border: 1px solid var(--linie); border-radius: 12px; background: var(--wand); box-shadow: 0 18px 60px #000a; }
 .fenster:focus, .klappe:focus { outline: none; }
-.fenster > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+:is(.fenster, .klappe) > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .schliesser { width: 42px; height: 42px; padding: 8px; }
 .klappe { position: fixed; z-index: 45; padding: 15px 17px; border: 1px solid var(--linie); border-radius: 12px; background: var(--wand); box-shadow: 0 14px 44px #000a; }
 .klappe .karte { padding: 0; border: 0; background: none; }
@@ -162,7 +162,7 @@ dt { color: var(--leise); } dd { text-align: right; font-weight: 700; }
 .meldungsliste { columns: 330px; column-gap: 34px; padding: 0; list-style: none; } .meldungsliste li { break-inside: avoid; padding: 9px 0; border-bottom: 1px solid var(--linie); font-size: .93rem; line-height: 1.35; } .meldungsliste small { display: block; color: var(--leise); }
 .zeitung { margin: 6px 0 4px; padding: 9px 13px 11px; background: #f3ead6; color: #2b2418; font-family: Georgia, "Times New Roman", serif; box-shadow: 0 2px 10px #0006; transform: rotate(-.6deg); } .zeitung header { padding-bottom: 3px; border-bottom: 3px double #2b2418; font-size: .8rem; letter-spacing: .14em; text-align: center; text-transform: uppercase; } .zeitung h3 { margin: 8px 0 6px; font: 700 1.2rem/1.2 Georgia, serif; }
 .zeitung .danach { margin-top: 6px; font-weight: 700; }
-#fenster-info { right: var(--rand); bottom: calc(var(--unten) + 62px); width: min(370px, calc(100vw - 2 * var(--rand))); }
+#fenster-info { right: var(--rand); bottom: calc(var(--unten) + 62px); width: min(370px, calc(100vw - 2 * var(--rand))); } #fenster-info > header, #detailsKnopf { display: none; } /* gibt es nur auf dem Handy */
 
 /* ---- Selbst spielen: Das Fenster nimmt den grössten Teil des Bildschirms ein, links daneben sieht man das Gerät im Raum ----
    Es ist ein Container, das Gerät darin misst in em und wächst mit ihm mit (geraete.css). Die Erklärung steht schmal daneben, in schmalen oder niedrigen Fenstern darunter. */
@@ -226,6 +226,8 @@ dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
 dialog > header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; } dialog > header h2 { margin: 0; } dialog::backdrop { background: #06120fcc; } dialog h2 { font-size: 1.5rem; margin-bottom: 8px; } dialog h3 { margin-top: 18px; }
 dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 18px; } dialog .klein { border-color: #9c8a63; } dialog .hinweis { color: #6b5a3a; } dialog :focus-visible { outline-color: #2b2418; }
 #pause { width: min(380px, calc(100vw - 32px)); text-align: center; } #pause button { width: 100%; margin-top: 12px; } #pause .hinweis { margin-top: 14px; }
+.raumansicht { display: grid; grid-template-columns: 7rem minmax(0, 1fr); align-items: center; gap: 3px 10px; margin-top: 10px; } .raumansicht[hidden] { display: none; } .raumansicht p { grid-column: 2; }
+.wahl { display: flex; } .wahl button { flex: auto; min-height: 40px; padding: 4px 6px; white-space: nowrap; border: 1px solid #a9793b; background: none; color: inherit; font-weight: 700; } .wahl button + button { border-left: 0; } .wahl button:first-child { border-radius: 8px 0 0 8px; } .wahl button:last-child { border-radius: 0 8px 8px 0; } .wahl [aria-pressed=true] { background: #9a6410; color: #fff; }
 .schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; } .schalter input { width: 22px; height: 22px; accent-color: #9a6410; }
 .laut { display: grid; grid-template-columns: 7rem 1fr 3.4rem; align-items: center; gap: 10px; } .laut input { accent-color: #9a6410; } .laut output { text-align: right; }
 #speicherInfo { margin-bottom: 10px; font-size: .92rem; }
@@ -239,7 +241,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .schildchen.dia { border-color: #9fe3ff; background: #0f2434f0; color: #e4f7ff; box-shadow: 0 0 16px #7fd4ff66; } .schildchen.dia b { color: #a9e8ff; }
 .schildchen p { display: none; position: absolute; left: calc(50% + var(--schub, 0px)); bottom: calc(100% + 8px); z-index: 1; width: 290px; padding: 10px 13px; transform: translateX(-50%); border-radius: 9px; background: var(--papier); color: #2b2418; font-size: .88rem; line-height: 1.4; text-align: left; white-space: normal; box-shadow: 0 8px 26px #000b; }
 /* Selbst putzen: Knöpfe über dem Dreck, die Spitze zeigt auf die Stelle. Nach dem Klick fegt der Besen kurz und verschwindet. */
-.putzknopf { position: absolute; left: 0; top: 0; width: 46px; height: 54px; padding: 0; border: 0; background: none; pointer-events: auto; }
+.putzknopf { position: absolute; z-index: 3; left: 0; top: 0; width: 46px; height: 54px; padding: 0; border: 0; background: none; pointer-events: auto; }
 .putzknopf i { position: relative; display: block; width: 42px; height: 42px; margin: 0 auto; padding: 7px; border: 2px solid #a9793b; border-radius: 50%; background: var(--papier); box-shadow: 0 3px 10px #000a; animation: schweben 1.3s ease-in-out infinite alternate; }
 .putzknopf i::after { content: ""; position: absolute; left: 50%; top: calc(100% - 5px); width: 11px; height: 11px; border: solid #a9793b; border-width: 0 2px 2px 0; background: var(--papier); transform: translateX(-50%) rotate(45deg); }
 .putzknopf svg { position: relative; z-index: 1; display: block; width: 100%; height: 100%; }
@@ -247,7 +249,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 .putzknopf.wischt { pointer-events: none; } .putzknopf.wischt i { animation: fegen .42s ease-in forwards; }
 @keyframes schweben { to { translate: 0 -5px; } }
 @keyframes fegen { 25% { rotate: -30deg; translate: -9px 5px; } 65% { rotate: 30deg; translate: 9px 5px; opacity: 1; } 100% { rotate: 0deg; scale: .5; opacity: 0; } }
-.schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:hover, .schildchen:focus { z-index: 2; } .schildchen:hover p, .schildchen:focus p { display: block; }
+.schildchen.unten p { bottom: auto; top: calc(100% + 8px); } .schildchen:hover, .schildchen:focus { z-index: 4; } .schildchen:focus::after { pointer-events: none; } /* sonst läge es angetippt über den Besen, die davor schweben */ .schildchen:hover p, .schildchen:focus p { display: block; }
 
 /* Unter der Maus. Auf dem Handy bliebe das nach dem Tippen stehen, darum nur mit Maus. */
 @media (hover: hover) {
@@ -330,29 +332,34 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .folgen { position: fixed; top: calc(var(--oben) + 56px); right: var(--rand); max-width: calc(100vw - 2 * var(--rand) - 196px); min-height: 38px; grid-template-columns: minmax(0, 1fr) 32px; gap: 0 4px; padding: 2px 3px 2px 10px; } .folgen > :is(.bild, small), .folgen :is(.amPc, .wo) { display: none; }
   .folgen .amHandy { display: block; font-size: .68rem; font-weight: 400; color: var(--leise); } .folgen :is(.amHandy, #folgenWo) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .folgen #folgenWo { font-size: .84rem; font-weight: 700; } .folgen #folgenWo span { font-size: inherit; } #folgenZu { align-self: center; width: 32px; height: 32px; padding: 6px; }
   #folgenHin { grid-area: 1 / 1; justify-self: stretch; min-height: 32px; } .folgen:has(#folgenHin:not([hidden])) > div { display: none; }
-  [data-fenster=ausbauen] .folgen { max-width: calc(100vw - 2 * var(--rand)); } [data-fenster=ausbauen] .folgen .amPc { display: block; font-size: .8rem; } [data-fenster=ausbauen] .folgen .amHandy { display: none; } [data-fenster=ausbauen] .folgen .wo { display: inline; } /* dann ist die Uhr daneben ausgeblendet */
+  .menue .folgen { max-width: calc(100vw - 2 * var(--rand)); } .menue .folgen .amPc { display: block; font-size: .8rem; } .menue .folgen .amHandy { display: none; } .menue .folgen .wo { display: inline; } /* dann ist die Uhr daneben ausgeblendet */
   /* Während er vorfährt oder abgeholt wird (szeneZeichnen) und wenn die Kamera an ein Gerät heranfährt (spielenOeffnen), ist der Blick frei */
   :is(.szene, .faehrt) :is(.schmutz, .raumpfeil, .fusszeile, .putzknopf, .schildchen:not(.dia)) { display: none; }
   .ziel { display: none; } /* steht hier in „Aufgaben“ */
   .fusszeile { grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 7px; } .mitte { order: -2; justify-self: stretch; } .untenRechts { order: -1; justify-self: stretch; gap: 7px; } .untenRechts > * { flex: 1; padding-inline: 8px !important; font-size: .93rem !important; white-space: nowrap; }
+  #detailsKnopf { display: block; position: absolute; inset: 0; border: 0; border-radius: 12px; background: none; } #detailsKnopf::after { content: ""; position: absolute; left: 50%; top: -2px; width: 30px; height: 3px; border-radius: 2px; background: var(--leise); transform: translateX(-50%); } #detailsKnopf:active { background: #ffffff1f; } /* der kleine Griff zeigt, dass man die Leiste aufziehen kann */
+  .detail { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 0; } .detail + .detail { border-top: 1px solid var(--linie); } .detail .bild { width: 28px; height: 28px; } .detail b { font-size: .92rem; line-height: 1.2; } .detail p { font-size: .75rem; line-height: 1.25; color: var(--leise); } .detail strong { font-size: .98rem; color: var(--messing); white-space: nowrap; } .detail[hidden] { display: none; }
+  #fenster-info label small { display: none; } /* der Name steht hier schon oben */
+  .raumansicht { grid-template-columns: minmax(0, 1fr); } .raumansicht p { grid-column: auto; } .wahl button { min-height: 44px; }
+  #aufgabenKnopf { order: 1; } /* auf Wunsch von Nicolas hier rechts, das Büro links */
   .untenLinks { gap: 7px; } .kachel { flex: 1; padding: 5px 12px 5px 8px; } .kachel .bild { width: 34px; height: 34px; } .kachel > span:last-child { min-width: 0; } .kachel b { font-size: 1rem; } .kachel b + span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
   #raumleiste { padding: 5px 0; } #raumleiste > div { flex: 1; grid-template-columns: 1fr; justify-items: center; gap: 2px; min-height: 0; padding: 0 2px; } #raumleiste .bild { width: 20px; height: 20px; } #raumleiste b { font-size: .72rem; }
   footer { display: none; } /* auf Wunsch von Nicolas nur am PC */
   /* Grosse Fenster füllen den ganzen Bildschirm. Oben stehen nur die Kasse und das Kreuz, darunter der Name des Fensters. */
-  .fenster:not(#fenster-ausbauen) { inset: 0; transform: none; width: auto; height: auto; max-height: none; padding: 0 var(--rechts) calc(14px + env(safe-area-inset-bottom)) var(--links); border: 0; border-radius: 0; animation: aufgehen .22s ease-out; }
-  .fenster:not(#fenster-ausbauen) > header { position: sticky; z-index: 3; top: 0; display: grid; grid-template: 54px auto / minmax(0, 1fr) auto; align-items: start; margin: 0 calc(-1 * var(--rechts)) 8px calc(-1 * var(--links)); padding: var(--oben) var(--rand) 6px var(--links); background: var(--wand); } .fenster:not(#fenster-ausbauen) > header h2 { grid-area: 2 / 1 / auto / span 2; }
-  .fenster:not(#fenster-ausbauen) > header .schliesser { grid-area: 1 / 2; width: 46px; height: 46px; } :is([data-fenster=aufgaben], [data-fenster=buero], [data-fenster=meldungen], [data-fenster=erfolge], [data-fenster=spielen]) :is(.uhr, .kopfknoepfe) { display: none; }
+  .fenster:not(#fenster-ausbauen, #fenster-details) { inset: 0; transform: none; width: auto; height: auto; max-height: none; padding: 0 var(--rechts) calc(14px + env(safe-area-inset-bottom)) var(--links); border: 0; border-radius: 0; animation: aufgehen .22s ease-out; }
+  .fenster:not(#fenster-ausbauen, #fenster-details) > header { position: sticky; z-index: 3; top: 0; display: grid; grid-template: 54px auto / minmax(0, 1fr) auto; align-items: start; margin: 0 calc(-1 * var(--rechts)) 8px calc(-1 * var(--links)); padding: var(--oben) var(--rand) 6px var(--links); background: var(--wand); } .fenster:not(#fenster-ausbauen, #fenster-details) > header h2 { grid-area: 2 / 1 / auto / span 2; }
+  .fenster:not(#fenster-ausbauen, #fenster-details) > header .schliesser { grid-area: 1 / 2; width: 46px; height: 46px; } :is([data-fenster=aufgaben], [data-fenster=buero], [data-fenster=meldungen], [data-fenster=erfolge], [data-fenster=spielen]) :is(.uhr, .kopfknoepfe) { display: none; }
   .aufgaben { columns: auto; } .aufgabe { --hoch: 70px; grid-template-columns: 66px minmax(0, 1fr) auto; gap: 10px; padding-right: 10px; } .aufgabe .buehne { grid-area: auto; } .aufgabe b { font-size: .95rem; } .aufgabe p { font-size: .78rem; } .aufgabe .haupt { min-width: 92px; padding: 6px 8px; font-size: .92rem; } .aufgabe .buehne { padding: 4px; }
-  /* „Ausbauen“ liegt hier unter dem Raum. Solange es offen ist, sieht man nur Kasse, Raum und Menü, alles andere kommt mit dem Schliessen zurück. */
-  #fenster-ausbauen { z-index: 11; top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 60dvh; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 14px 14px 0 0; display: flex; flex-direction: column; overflow: hidden; } #fenster-ausbauen .ausbau { min-height: 0; overflow-y: auto; }
-  [data-fenster=ausbauen] :is(.uhr, .fusszeile) { display: none; } [data-fenster=ausbauen] #meldungen { top: calc(var(--oben) + 58px); }
-  #fenster-ausbauen > header { min-height: 38px; margin-bottom: 2px; } #fenster-ausbauen h2 { font-size: 1.12rem; } #fenster-ausbauen > header .schliesser { width: 40px; height: 36px; min-height: 0; padding: 6px; } #fenster-ausbauen .menge { top: 7px; right: 58px; }
+  /* „Ausbauen“, der Hausvorteil und die Details liegen hier unter dem Raum. Solange eines offen ist, sieht man nur Kasse, Raum und Menü, alles andere kommt mit dem Schliessen zurück. */
+  :is(#fenster-ausbauen, #fenster-details, #fenster-info) { z-index: 11; top: auto; left: 0; right: 0; bottom: 0; transform: none; width: auto; max-height: 60dvh; padding: 6px 12px calc(6px + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 14px 14px 0 0; display: flex; flex-direction: column; overflow: hidden; } :is(.ausbau, .details) { min-height: 0; overflow-y: auto; }
+  .menue :is(.uhr, .fusszeile) { display: none; } .menue #meldungen { top: calc(var(--oben) + 58px); }
+  :is(#fenster-ausbauen, #fenster-details, #fenster-info) > header { display: flex; min-height: 38px; margin-bottom: 2px; } :is(#fenster-ausbauen, #fenster-details, #fenster-info) h2 { font-size: 1.12rem; } :is(#fenster-ausbauen, #fenster-details, #fenster-info) > header .schliesser { width: 40px; height: 36px; min-height: 0; padding: 6px; } #fenster-ausbauen .menge { top: 7px; right: 58px; }
   /* Verbesserungen als flache Balken: Bild, Name mit Wirkung, Knopf */
   #fenster-ausbauen :is(.kauf, .putzen) { grid-template-columns: 28px minmax(0, 1fr) minmax(86px, auto); gap: 9px; padding: 5px 0; }
   #fenster-ausbauen .kauf .bild { height: 28px; } #fenster-ausbauen .kauf b { font-size: .92rem; line-height: 1.2; } #fenster-ausbauen .kauf small { font-size: .72rem; } #fenster-ausbauen .kauf p { display: none; font-size: .75rem; line-height: 1.25; } #fenster-ausbauen .kauf .wirkung, #fenster-ausbauen .kauf .bringt:not(:empty) { display: block; }
   #fenster-ausbauen .kauf button { min-height: 40px; padding: 4px 9px; font-size: .95rem; } #fenster-ausbauen .putzen button small { font-size: .72rem; } .menge button { min-width: 42px; min-height: 34px; padding: 2px 8px; }
-  [data-fenster=ausbauen] .halle.flach { top: calc(var(--oben) + 58px); bottom: calc(var(--ueber, 470px) + 7px); } /* --ueber: so weit oben beginnt das Menü (platzHalten) */
-  .raumpfeil { width: 40px; height: 58px; margin-top: -29px; padding: 6px; } [data-fenster=ausbauen] .raumpfeil { top: calc((58px + 100dvh - var(--ueber, 470px)) / 2); }
+  .menue .halle.flach { top: calc(var(--oben) + 58px); bottom: calc(var(--ueber, 470px) + 7px); } /* --ueber: so weit oben beginnt das Menü (platzHalten) */
+  .raumpfeil { width: 40px; height: 58px; margin-top: -29px; padding: 6px; } .menue .raumpfeil { top: calc((58px + 100dvh - var(--ueber, 470px)) / 2); }
   .reiter { margin-bottom: 9px; } .statistik :is(th, td) { padding: 4px 0; font-size: .9rem; white-space: nowrap; } .statistik :is(th, td) + :is(th, td) { padding-left: 14px; } .statistik .quoten td:first-child { white-space: normal; }
   /* Übersicht der Räume: je Raum ein flacher Balken, links das Bild, in der Mitte der Name und darunter das Schild, rechts die Einnahmen */
   .spielraeume, .weitereRaeume { grid-template-columns: minmax(0, 1fr); gap: 6px; } .raumkacheln h3 { margin-bottom: 4px; font-size: .88rem; } .raumkacheln > div + h3 { margin-top: 9px; }
@@ -369,7 +376,6 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #einstellungen { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: calc(16px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); border-radius: 0; }
   #einstellungen > header { position: sticky; z-index: 1; top: calc(-16px - env(safe-area-inset-top)); margin: calc(-16px - env(safe-area-inset-top)) -16px 6px; padding: calc(12px + env(safe-area-inset-top)) 16px 8px; background: var(--papier); }
   #einstellungen .knoepfe { position: sticky; bottom: 0; margin: 14px -16px 0; padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #d8c9a3; background: var(--papier); } #einstellungen .knoepfe > * { flex: 1; min-height: 46px; } /* bleibt beim Scrollen unten stehen */
-  #fenster-info { left: var(--rand); width: auto; bottom: calc(var(--unten) + 116px); }
   #meldungen { top: calc(var(--oben) + 96px); }
   .halle.flach { inset: calc(var(--oben) + 158px) var(--rand) calc(var(--unten) + 146px); }
 }
@@ -379,7 +385,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
 /* Sehr schmale Handys und iPhones mit vergrösserter Anzeige */
 @media (max-width: 350px) {
   .geldbox .kasse b { font-size: 1.05rem; } .kopfknoepfe { gap: 4px; } .kopfknoepfe button { width: 38px; height: 38px; } .untenRechts > * { padding-inline: 4px !important; font-size: .82rem !important; } #raumleiste > div:nth-child(3), #raumleiste > div:nth-child(5) { display: none; } /* sechs Werte haben hier keinen Platz */
-  #fenster-ausbauen h2 { font-size: .95rem; } .menge button { min-width: 36px; padding: 2px 4px; } #folgenHin { padding-inline: 4px; font-size: .8rem; }
+  :is(#fenster-ausbauen, #fenster-details, #fenster-info) h2 { font-size: .95rem; } .menge button { min-width: 36px; padding: 2px 4px; } #folgenHin { padding-inline: 4px; font-size: .8rem; }
 }
 /* Handy quer: wenig Höhe. Oben und unten je eine Zeile, „Ausbauen“ steht rechts neben dem Raum statt darunter. */
 @media (max-height: 500px) and (orientation: landscape) {
@@ -387,12 +393,11 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   .uhr { top: var(--oben); left: calc(var(--rand) + 200px); min-height: 50px; } .folgen { top: calc(var(--oben) + 6px); right: calc(var(--rand) + 146px); max-width: calc(100vw - 2 * var(--rand) - 546px); } .links { top: calc(var(--oben) + 57px); right: auto; width: max-content; max-width: 60vw; } /* neben der Kasse hat auch „1.16 Quadrio. $“ Platz */
   .fusszeile { grid-template-columns: auto minmax(0, 1fr) auto; align-items: stretch; } .untenLinks, .mitte, .untenRechts { order: 0; } .mitte { grid-column: auto; } .kachel { flex: none; gap: 7px; min-height: 44px; padding: 4px 11px 4px 7px; } .kachel .bild { width: 28px; height: 28px; } .kachel b { font-size: .93rem; } .kachel b + span { display: none; }
   .untenRechts > * { flex: none; min-height: 44px !important; padding-inline: 11px !important; } #raumleiste { flex-wrap: wrap; height: 44px; padding: 3px 0; overflow: hidden; } #raumleiste > div { flex: 1 0 62px; height: 38px; } /* nur so viele Werte, wie daneben Platz haben */
-  #fenster-ausbauen { top: 0; left: auto; width: var(--panel); max-height: none; padding: 5px calc(10px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) 12px; border-width: 0 0 0 1px; border-radius: 0; } #fenster-ausbauen .menge { right: calc(56px + env(safe-area-inset-right)); } [data-fenster=ausbauen] .kopfknoepfe { display: none; }
-  [data-fenster=ausbauen] .raumpfeil { top: 50%; } [data-fenster=ausbauen] #raumWeiter { right: calc(var(--panel) + 8px); } [data-fenster=ausbauen] .folgen { top: calc(var(--oben) + 57px); right: auto; left: var(--rand); max-width: 300px; }
-  .fenster:not(#fenster-ausbauen) > header { grid-template: 50px / minmax(0, 1fr) auto; padding-bottom: 4px; } .fenster:not(#fenster-ausbauen) > header h2 { grid-area: 1 / 1; align-self: center; padding-left: calc(var(--rand) + 218px - var(--links)); } #fenster-spielen.fenster { --kopf: calc(var(--oben) + 54px); }
-  #fenster-info { left: auto; right: var(--rand); width: 340px; max-height: calc(100dvh - var(--oben) - var(--unten) - 58px); overflow: auto; bottom: calc(var(--unten) + 52px); padding: 9px 14px; }
-  #meldungen { top: calc(var(--oben) + 56px); } [data-fenster=ausbauen] #meldungen { top: calc(var(--oben) + 6px); left: calc((100vw - var(--panel)) / 2 + 80px); width: calc(100vw - var(--panel) - 210px); }
-  .halle.flach { inset: calc(var(--oben) + 57px) var(--rand) calc(var(--unten) + 51px); } [data-fenster=ausbauen] .halle.flach { inset: calc(var(--oben) + 57px) calc(var(--panel) + 7px) 7px var(--rand); }
+  :is(#fenster-ausbauen, #fenster-details, #fenster-info) { top: 0; left: auto; width: var(--panel); max-height: none; padding: 5px calc(10px + env(safe-area-inset-right)) calc(5px + env(safe-area-inset-bottom)) 12px; border-width: 0 0 0 1px; border-radius: 0; } #fenster-ausbauen .menge { right: calc(56px + env(safe-area-inset-right)); } .menue .kopfknoepfe { display: none; }
+  .menue .raumpfeil { top: 50%; } .menue #raumWeiter { right: calc(var(--panel) + 8px); } .menue .folgen { top: calc(var(--oben) + 57px); right: auto; left: var(--rand); max-width: 300px; }
+  .fenster:not(#fenster-ausbauen, #fenster-details) > header { grid-template: 50px / minmax(0, 1fr) auto; padding-bottom: 4px; } .fenster:not(#fenster-ausbauen, #fenster-details) > header h2 { grid-area: 1 / 1; align-self: center; padding-left: calc(var(--rand) + 218px - var(--links)); } #fenster-spielen.fenster { --kopf: calc(var(--oben) + 54px); }
+  #meldungen { top: calc(var(--oben) + 56px); } .menue #meldungen { top: calc(var(--oben) + 6px); left: calc((100vw - var(--panel)) / 2 + 80px); width: calc(100vw - var(--panel) - 210px); }
+  .halle.flach { inset: calc(var(--oben) + 57px) var(--rand) calc(var(--unten) + 51px); } .menue .halle.flach { inset: calc(var(--oben) + 57px) calc(var(--panel) + 7px) 7px var(--rand); }
 }
 @media (max-height: 500px) and (max-width: 880px) and (orientation: landscape) { /* mit der Notch bleibt wenig Breite: Platz für die Werte neben den Knöpfen und oben für den Hinweis zum Folgen */
   .kachel { padding-left: 11px; } .kachel .bild, .spielknopf .linie { display: none; }

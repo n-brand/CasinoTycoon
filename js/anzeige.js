@@ -97,13 +97,14 @@ const knopfBauen = (eltern, klick, klasse = '') => {
 
 // ---- Fenster ----
 const UEBER_ALLEM = ['aufgaben', 'buero', 'meldungen', 'erfolge']; // verdunkeln die Halle, die anderen stehen daneben
-const daneben = (id) => id === 'ausbauen'; // „Ausbauen“ steht neben dem Raum, damit man sieht, was sich verändert
+const daneben = (id) => id === 'ausbauen' || (amHandy() && (id === 'info' || id === 'details')); // „Ausbauen“ steht neben dem Raum, damit man sieht, was sich verändert. Auf dem Handy liegen alle drei darunter, und der Raum rückt nach oben (.menue in style.css)
 const verdunkelt = () => UEBER_ALLEM.includes(offen) && !daneben(offen);
 export const raumZuSehen = (i) => stand?.aktuell === i && !verdunkelt();
 function wegnehmen(zurueck) { // schliesst, was offen ist, ohne dass „Ausbauen“ wiederkommt
   if (!offen) return;
   $(`fenster-${offen}`).hidden = $('abdunkeln').hidden = true;
   delete document.body.dataset.fenster;
+  document.body.classList.remove('menue');
   oeffner?.setAttribute('aria-expanded', 'false');
   if (offen === 'spielen') raum.nahansicht(null);
   raum.platzMachen(0, 0);
@@ -113,7 +114,7 @@ function wegnehmen(zurueck) { // schliesst, was offen ist, ohne dass „Ausbauen
 }
 function fensterSchliessen(zurueck = true) {
   if (!offen) return;
-  if (daneben(offen)) ausbauenZu = true;
+  if (offen === 'ausbauen') ausbauenZu = true;
   wegnehmen(zurueck);
   ausbauenZeigen();
 }
@@ -124,12 +125,12 @@ function ausbauenZeigen() {
   if (ausbauenZu || offen || knapp() || szene || faehrt) return;
   fensterOeffnen('ausbauen', $('ausbauenKnopf'), false);
 }
-// Neben „Ausbauen“ oder darüber soll der ganze Raum zu sehen sein. Auf dem Handy ist das Menü je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
+// Neben einem Menü oder darüber soll der ganze Raum zu sehen sein. Auf dem Handy ist das Menü je nach Text etwas verschieden hoch, davon soll die Kamera nicht wackeln.
 let gehalten = -99;
 function platzHalten() {
   if (offen === 'spielen') return raum.nahansicht(freierPlatz());
   if (!daneben(offen)) return;
-  const el = $('fenster-ausbauen'), unten = innerHeight - el.offsetTop;
+  const el = $(`fenster-${offen}`), unten = innerHeight - el.offsetTop;
   if (!amHandy() || quer()) { gehalten = -99; raum.platzMachen(el.offsetWidth + 14, 0); }
   else if (Math.abs(unten - gehalten) > 24) raum.platzMachen(0, (gehalten = unten) - 96); // der Raum steht in der Mitte zwischen Kasse und Menü
   document.body.style.setProperty('--ueber', `${unten}px`); // so weit oben beginnt das Menü, für alles, was darüber steht
@@ -144,12 +145,13 @@ function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fens
   wegnehmen(false);
   offen = id;
   oeffner = knopf;
-  if (daneben(id)) ausbauenZu = false;
+  if (id === 'ausbauen') ausbauenZu = false;
   const el = $(`fenster-${id}`);
   el.hidden = false;
   el.scrollTop = 0; // sonst beginnt es dort, wo man letztes Mal hingescrollt hat
   $('abdunkeln').hidden = !verdunkelt();
   document.body.dataset.fenster = id;
+  document.body.classList.toggle('menue', daneben(id));
   knopf.setAttribute('aria-expanded', 'true');
   aktion.neuZeichnen();
   platzHalten();
@@ -257,7 +259,7 @@ export function aufbauen(aktionen, raumBauen) {
   for (const id of ['folgenHin', 'diaUhr']) $(id).addEventListener('click', () => aktionen.folgen(true));
   raum.beiKlick = () => aktionen.folgen(true);
   raum.beiPutzen = () => aktionen.selbstPutzen(stand.aktuell);
-  for (const name of ['aufgaben', 'buero', 'erfolge', 'meldungen', 'info', 'ausbauen']) $(`${name}Knopf`).addEventListener('click', () => fensterOeffnen(name, $(`${name}Knopf`)));
+  for (const name of ['aufgaben', 'buero', 'erfolge', 'meldungen', 'info', 'ausbauen', 'details']) $(`${name}Knopf`).addEventListener('click', () => fensterOeffnen(name, $(`${name}Knopf`)));
   $('spielenKnopf').addEventListener('click', spielenOeffnen);
   document.querySelectorAll('.schliesser').forEach((k) => { k.innerHTML = linie('kreuz'); k.addEventListener('click', () => { const dialog = k.closest('dialog'); if (dialog) dialog.close(); else fensterSchliessen(); }); });
   $('abdunkeln').addEventListener('click', () => fensterSchliessen());
@@ -265,7 +267,7 @@ export function aufbauen(aktionen, raumBauen) {
     if (e.key === 'Escape' && document.fullscreenElement) return document.exitFullscreen(); // meist macht das der Browser selbst
     if (e.key !== 'Escape' || e.repeat || performance.now() - vollbildEnde < 400 || document.querySelector('dialog[open]')) return;
     e.preventDefault(); // sonst schlösse derselbe Tastendruck die Pause gleich wieder
-    if (offen && !daneben(offen)) fensterSchliessen(); else pauseOeffnen();
+    if (offen && offen !== 'ausbauen') fensterSchliessen(); else pauseOeffnen();
   });
   $('pause').addEventListener('close', () => { aktionen.pause(false); ausbauenZeigen(); });
   // Vollbild, nur am PC (style.css). Escape beendet es, erst das nächste Escape öffnet wieder die Pause.
@@ -282,21 +284,23 @@ export function aufbauen(aktionen, raumBauen) {
   addEventListener('touchstart', () => {}, { passive: true }); // erst damit zeigt das iPhone, dass ein Knopf gedrückt ist (:active)
   let vorherKnapp = knapp();
   addEventListener('resize', () => {
-    if (knapp() && !vorherKnapp && daneben(offen)) wegnehmen(false); // Fenster verkleinert oder Tablet gedreht, umgekehrt kommt es wieder
+    if ((knapp() && !vorherKnapp && daneben(offen)) || (offen === 'details' && !amHandy())) wegnehmen(false); // Fenster verkleinert oder Tablet gedreht, „Ausbauen“ kommt umgekehrt wieder. Die Details gibt es nur auf dem Handy
     vorherKnapp = knapp();
+    document.body.classList.toggle('menue', daneben(offen));
     platzHalten();
   });
   const waechter = new ResizeObserver(platzHalten);
-  for (const el of [$('fenster-ausbauen'), $('fenster-spielen'), document.querySelector('.links')]) waechter.observe(el);
+  for (const el of [...['ausbauen', 'info', 'details', 'spielen'].map((id) => $(`fenster-${id}`)), document.querySelector('.links')]) waechter.observe(el);
   $('pauseWeiter').addEventListener('click', () => $('pause').close());
   $('pauseEinstellungen').addEventListener('click', () => $('einstellungenKnopf').click());
   $('pauseKnopf').addEventListener('click', () => { $('einstellungen').close(); if (!$('pause').open) pauseOeffnen(); });
   addEventListener('click', (e) => { // kleine Fenster gehen zu, wenn man daneben klickt. Erst beim Klick und nicht schon beim Drücken, sonst läge „Ausbauen“ mit seinen Knöpfen bereits unter dem Finger.
-    if (offen === 'info' && !e.target.closest('#fenster-info, #ausbauenKnopf') && !oeffner.contains(e.target)) fensterSchliessen(false); // der Knopf „Ausbauen“ wechselt selbst
+    if (offen === 'info' && !daneben('info') && !e.target.closest('#fenster-info, #ausbauenKnopf') && !oeffner.contains(e.target)) fensterSchliessen(false); // der Knopf „Ausbauen“ wechselt selbst
   }, true);
 
   $('zielKlappe').insertAdjacentHTML('beforeend', linie('pfeil'));
   klappeBauen('ziel', $('zielKlappe'), $('zielMehr'), false);
+  raumansichtBauen();
 
   $('feld-raeume').innerHTML = '<h3>Spielräume</h3><div class="spielraeume"></div><h3>Weitere Räume</h3><div class="weitereRaeume"></div>';
   ZIMMER.forEach((d, i) => {
@@ -355,16 +359,35 @@ export function aufbauen(aktionen, raumBauen) {
   $('einstellungenZu').addEventListener('click', () => $('einstellungen').close());
 }
 
-// Klappt etwas auf und zu und merkt es sich im Browser. anfangs: so steht es, solange man nie geklickt hat.
+// Was sich die Anzeige im Browser merkt. Es gilt für dieses Gerät und gehört nicht zum Spielstand.
+const ausSpeicher = (name) => { try { return localStorage.getItem(`casinotycoon-${name}`); } catch { return null; } }; // ohne Speicher wie am Anfang
+const inSpeicher = (name, wert) => { try { localStorage.setItem(`casinotycoon-${name}`, wert); } catch { /* dann gilt es nur bis zum Neuladen */ } };
+// Klappt etwas auf und zu. anfangs: so steht es, solange man nie geklickt hat.
 function klappeBauen(name, knopf, inhalt, anfangs) {
-  const klappen = (auf) => { inhalt.hidden = !auf; knopf.setAttribute('aria-expanded', auf); };
-  let gemerktes = null;
-  try { gemerktes = localStorage.getItem(`casinotycoon-${name}`); } catch { /* ohne Speicher wie am Anfang */ }
+  const klappen = (auf) => { inhalt.hidden = !auf; knopf.setAttribute('aria-expanded', auf); }, gemerktes = ausSpeicher(name);
   klappen(gemerktes ? gemerktes === 'auf' : anfangs);
   knopf.addEventListener('click', () => {
     klappen(inhalt.hidden);
-    try { localStorage.setItem(`casinotycoon-${name}`, inhalt.hidden ? 'zu' : 'auf'); } catch { /* dann gilt es nur bis zum Neuladen */ }
+    inSpeicher(name, inhalt.hidden ? 'zu' : 'auf');
   });
+}
+
+// Einstellung „Raum“: Er bewegt sich von allein, steht fest oder lässt sich drehen (ansichtWaehlen in halle.js). Nur in 3D.
+function raumansichtBauen() {
+  const feld = $('raumansicht'), knoepfe = [...feld.querySelectorAll('button')];
+  const text = {
+    pendelt: () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'Dein Gerät möchte weniger Bewegung, darum steht er still.' : 'Er schwenkt langsam hin und her.'),
+    fest: () => 'Er steht still.',
+    drehbar: () => (amHandy() ? 'Wisch über den Raum, um ihn zu drehen.' : 'Zieh mit der Maus am Raum, um ihn zu drehen.'),
+  };
+  const waehlen = (art) => {
+    raum.ansichtWaehlen(art);
+    for (const k of knoepfe) k.setAttribute('aria-pressed', k.dataset.ansicht === art);
+    setzen(feld.querySelector('p'), text[art]());
+  };
+  feld.hidden = !raum.atmosphaere;
+  for (const k of knoepfe) k.addEventListener('click', () => { waehlen(k.dataset.ansicht); inSpeicher('raum', k.dataset.ansicht); });
+  waehlen(ausSpeicher('raum') in text ? ausSpeicher('raum') : 'pendelt');
 }
 
 export function tonZeigen(an, laut) {
@@ -465,22 +488,47 @@ function leisteZeichnen(s) {
   raumwerteZeichnen(s, i);
 }
 
-// Leiste unten in der Mitte: [Bild, Wert, Name, Erklärung] je Wert des gezeigten Zimmers
+// Leiste unten in der Mitte: [Bild, Wert, Name, Erklärung, Name im Menü mit den Details] je Wert des gezeigten Zimmers
 const wertfelder = [];
 function raumwerte(s, i) {
   const z = s.zimmer[i], d = ZIMMER[i], sitzend = z.gaeste.filter((g) => g.platz >= 0).length, wartend = z.gaeste.length - sitzend, runde = dauer(sp.rundenDauer(s, i)), je = d.spiel === 'rennen' ? 'Rennen' : 'Runde';
-  const gaeste = (name) => ['gaeste', `${sitzend} von ${sp.sitze(s, i)}`, wartend ? `${wartend} ${wartend === 1 ? 'wartet' : 'warten'}` : name, 'Besetzte Plätze'];
-  const anzahl = [zimmerbild(i), `${z.einheiten} von ${d.plaetze[z.groesse]}`, z.einheiten === 1 && d.id !== 'eingang' ? d.einheit : d.mehrzahl, 'So viele stehen hier, und so viele haben Platz'];
-  if (d.id === 'eingang') return [['vip', pz(sp.vipAnteil(s)), 'VIP-Gäste', 'So viele Gäste in den Spielzimmern sind VIPs'], ['einsatz', `${sp.vipFaktor(s)}-mal`, 'setzt ein VIP', 'So viel mehr als andere setzt ein VIP'], ['tuer', `Stufe ${z.einheiten}`, 'Eingang', 'Grösse des Eingangs'], ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'kommen an', 'Neue Gäste im Haus'], ['gaeste', zahl(z.gaeste.length), 'vor der Tür', 'Gäste, die gerade ankommen']];
+  const von = (a, b) => (amHandy() ? `${a}/${b}` : `${a} von ${b}`), warten = `${wartend} ${wartend === 1 ? 'wartet' : 'warten'}`;
+  const gaeste = (name) => ['gaeste', von(sitzend, sp.sitze(s, i)), wartend ? warten : name, `Besetzte Plätze${wartend ? `, ${warten}` : ''}`, 'Gäste'];
+  const anzahl = [zimmerbild(i), von(z.einheiten, d.plaetze[z.groesse]), z.einheiten === 1 && d.id !== 'eingang' ? d.einheit : d.mehrzahl, 'So viele stehen hier, und so viele haben Platz'];
+  if (d.id === 'eingang') return [['vip', pz(sp.vipAnteil(s)), 'VIP-Gäste', 'So viele Gäste in den Spielzimmern sind VIPs'], ['einsatz', `${sp.vipFaktor(s)}-mal`, 'setzt ein VIP', 'So viel mehr als andere setzt ein VIP', 'Einsatz eines VIPs'], ['tuer', `Stufe ${z.einheiten}`, 'Eingang', 'Grösse des Eingangs'], ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'kommen an', 'Neue Gäste im Haus', 'Neue Gäste'], ['gaeste', zahl(z.gaeste.length), 'vor der Tür', 'Gäste, die gerade ankommen']];
   if (d.id === 'toiletten') return [['seife', pz(sp.zufriedenheit(s)), 'Zufriedenheit', 'So viel mehr setzen Gäste in den Spielzimmern'], ['einsatz', pz(sp.trinkgeld(s)), 'Trinkgeld', 'Trinkgeld an der Bar'], anzahl, ['runde', runde, 'Dauer je Besuch', 'So lange ist eine Kabine besetzt'], gaeste('besetzt')];
   return [
-    ['geld', `${einnahmen(s, i)}/min`, 'Einnahmen', 'So viel bringt dieses Zimmer gerade in der Minute'],
+    ['geld', `${einnahmen(s, i)}/min`, 'Einnahmen', 'So viel bringt der Raum pro Minute'],
     ['einsatz', geld(sp.einsatz(s, i)), d.art === 'spiel' ? `Preis je ${je}` : 'Preis je Getränk', d.art === 'spiel' ? `So viel setzt ein Gast pro ${je}` : 'So viel kostet ein Getränk'],
     ['runde', runde, d.art === 'spiel' ? `Dauer je ${je}` : 'Dauer je Getränk', d.spiel === 'rennen' ? 'So lange dauert es von einem Rennen zum nächsten' : d.art === 'spiel' ? 'So lange dauert eine Runde' : 'So lange sitzt jemand an einem Getränk'],
     anzahl,
     ['werbung', `${zahl(sp.gaesteProSekunde(s, i) * 60)}/min`, 'neue Gäste', 'So viele Gäste wollen hier in der Minute herein'],
     gaeste(d.art === 'spiel' ? 'spielen' : 'trinken'),
   ];
+}
+// Auf dem Handy öffnet die Leiste ein Menü mit denselben Werten, dort mit Namen und Erklärung. Dazu kommen Hausvorteil und Sauberkeit.
+const detailfelder = [];
+function detailsZeichnen(s, i) {
+  const { hausvorteil, putzkraft } = s.zimmer[i], dreck = sp.dreckstufe(s, i);
+  const werte = [...raumwerte(s, i), ...(sp.istSpiel(i) ? [['prozent', `${Math.round(hausvorteil * 100)}\u00a0%`, 'Hausvorteil', 'So viel bleibt dir im Schnitt von jedem Einsatz']] : []),
+    ['besen', DRECK.namen[dreck], 'Sauberkeit', putzkraft ? `Die Putzkraft ${dreck ? 'räumt gerade auf' : 'hält alles sauber'}, ${lohnText(s, i)}` : dreck ? dreckText(s, i) : 'Ohne Putzkraft wird es mit der Zeit dreckig']];
+  setzen($('detailsTitel'), `${ZIMMER[i].name}: Details`);
+  while (detailfelder.length < werte.length) {
+    const el = document.createElement('div');
+    el.className = 'detail';
+    el.innerHTML = '<span class="bild"></span><div><b></b><p></p></div><strong></strong>';
+    $('details').append(el);
+    detailfelder.push(el);
+  }
+  detailfelder.forEach((el, k) => {
+    el.hidden = !werte[k];
+    if (el.hidden) return;
+    const [bild, wert, name, erklaerung, titel = name[0].toUpperCase() + name.slice(1)] = werte[k];
+    bildSetzen(el.children[0], bild);
+    setzen(el.querySelector('b'), titel);
+    setzen(el.querySelector('p'), erklaerung);
+    setzen(el.children[2], wert);
+  });
 }
 function raumwerteZeichnen(s, i) {
   const werte = raumwerte(s, i);
@@ -888,7 +936,8 @@ export function zeichnen(s) {
   else if (offen === 'buero') bueroZeichnen(s);
   else if (offen === 'ausbauen') ausbauZeichnen(s, s.aktuell);
   else if (offen === 'spielen') spielenZeichnen(s);
-  else if (offen === 'info') karteInfo(s, s.aktuell);
+  else if (offen === 'details') detailsZeichnen(s, s.aktuell);
+  else if (offen === 'info') { setzen($('infoTitel'), ZIMMER[s.aktuell].name); karteInfo(s, s.aktuell); }
   else if (offen === 'erfolge') erfolgeZeichnen(s);
   else ausbauenZeigen(); // beim ersten Mal, und wenn das Fenster wieder gross genug ist
 }

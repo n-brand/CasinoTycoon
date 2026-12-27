@@ -34,6 +34,9 @@ const WECHSEL = { abstand: 0.07, zusammen: 1.05, tausch: 0.15, dauer: 0.45, wart
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const HANDY = { sonst: 1.2, schulden: 1.55 }; // so viel weiter weg steht die Kamera auf einem Handy. Vor dem Haus noch weiter, solange links davon Geldeintreiber stehen
 const PENDEL = { winkel: 0.16, sekunden: 22 }; // so weit und so langsam schwenkt die Kamera nach links und rechts
+// Raumansicht „Drehbar“ (Einstellungen): Einmal quer über das Bild gewischt dreht um jeBild (Radiant), danach läuft es noch kurz nach (schwung). Von draussen geht es nur bis draussen, sonst stünde man hinter dem Haus.
+// Schräg gesehen ist ein Raum breiter, darum geht die Kamera dort zurück, höchstens um weiter: [sonst, auf dem Handy aufrecht]. folgt: so schnell ist sie dort, wo der Finger ist.
+const DREHEN = { jeBild: 2.4, schwung: 0.16, draussen: 1.05, weiter: [0.12, 0.34], folgt: 12 };
 const OBEN = new THREE.Vector3(0, 1, 0);
 // Beim Selbstspielen: Von hier aus schaut die Kamera auf das Gerät, Tische sieht man eher vom Ende her, so füllen sie den schmalen Platz neben dem Fenster. Nirgends hängt dann eine Lampe davor (ein Test prüft es). fuellt: Anteil vom freien Platz
 const NAH = { automat: new THREE.Vector3(0.25, 0.57, 0.78).normalize(), tisch: new THREE.Vector3(0.75, 0.6, 0.27).normalize(), fuellt: 0.94 };
@@ -316,6 +319,9 @@ export function halleBauen(behaelter) {
   const ANSICHT = { ort: new THREE.Vector3(0, 7.6, 12.2), ziel: new THREE.Vector3(0, 0.7, -0.4) };
   const blick = ANSICHT.ziel.clone(); // dahin schaut die Kamera
   let pendelzeit = 0;
+  let ansicht = 'pendelt', winkel = 0, gedreht = 0, hand = null, gewischt = false, raumId = ''; // Raumansicht: 'pendelt', 'fest' oder 'drehbar', von wo die Kamera schaut (0 = von vorne), wohin man gedreht hat, der Finger auf dem Bild
+  // Wo die Kamera steht, wenn sie den Raum aus diesem Winkel zeigt. Beim Pendeln bleibt der Abstand gleich.
+  const standort = (w, v) => v.copy(ANSICHT.ort).sub(ANSICHT.ziel).multiplyScalar(1 + DREHEN.weiter[Number(hochkant() && !masse[2])] * Math.max(0, Math.abs(Math.sin(2 * w)) - 0.35) / 0.65).applyAxisAngle(OBEN, w).add(ANSICHT.ziel);
   const versatz = new THREE.Vector2(), verdeckt = new THREE.Vector2(); // versatz: Pixel, um die die Mitte nach links und nach oben rückt. verdeckt: so viele Pixel verdeckt „Ausbauen“ rechts oder unten
 
   const figuren = new Map(); // Gast-ID -> Figur
@@ -372,12 +378,14 @@ export function halleBauen(behaelter) {
     ANSICHT.ziel.set(x - (links ? 1.7 : 0), hoch ?? 0.7, -0.4);
   }
 
-  function ansichtSetzen(W, D, aussen, x) { // x: Mitte des Bildes
+  function ansichtSetzen(W, D, aussen, x, id) { // x: Mitte des Bildes
     masse = [W, D, aussen, x];
+    if (id !== raumId) { raumId = id; gedreht = 0; } // jeder Raum beginnt von vorne, beim Vergrössern bleibt er so stehen
+    winkel = gedreht;
     abstandSetzen();
     if (flug) { versatz.copy(flug.versatz); flug = null; ausschnittSetzen(); } // mitten im Flug neu gebaut: gleich am Ziel
     pendelzeit = 0;
-    kamera.position.copy(ANSICHT.ort);
+    standort(winkel, kamera.position);
     blick.copy(ANSICHT.ziel);
     kamera.lookAt(blick);
   }
@@ -470,7 +478,7 @@ export function halleBauen(behaelter) {
     const neu = aussehenVon(s), alt = gesehen[s.aktuell];
     aussehen = alt?.generation < neu?.generation ? alt : neu;
     if (spiel === 'rennen') bahnAufstellen(plan);
-    ansichtSetzen(W, D, aussen ? plan.tor.n : 0, vip ? 1.9 : 0);
+    ansichtSetzen(W, D, aussen ? plan.tor.n : 0, vip ? 1.9 : 0, plan.id);
     return plan;
   }
   let plan = null;
@@ -671,7 +679,8 @@ export function halleBauen(behaelter) {
     for (const b of putzknoepfe.filter(({ k, ort, amRand }) => !putzbar || !schmutz.da[k] || !(amRand || imBlick(ort)))) knopfWeg(b);
     while (putzbar && putzknoepfe.length < PUTZKNOEPFE.hoechstens) { // der nächste kommt möglichst weit weg von den anderen, der erste in die Mitte
       const suchen = (gut) => { let k = -1, weit = PUTZKNOEPFE.abstand; schmutz.orte.forEach(([x, z], n) => { const d = schmutz.da[n] ? Math.min(99 - Math.hypot(x, z), ...putzknoepfe.map(({ ort }) => Math.hypot(ort[0] - x, ort[1] - z))) : 0; if (d > weit && gut([x, z])) { weit = d; k = n; } }); return k; };
-      let k = suchen(imBlick);
+      let k = suchen((ort) => ganzFrei(ort) && !unterSchild(ort));
+      if (k < 0) k = suchen(ganzFrei);
       const amRand = k < 0 && !putzknoepfe.length; // was noch da ist, liegt neben dem Bild oder unter einer Anzeige
       if (amRand) k = suchen(() => true);
       if (k < 0) break;
@@ -692,11 +701,13 @@ export function halleBauen(behaelter) {
     const b = behaelter.clientWidth, hoch = behaelter.clientHeight, p = punkt.set(x, 0.05, z).project(kamera), genau = [(p.x + 1) / 2 * b, (1 - p.y) / 2 * hoch];
     return { genau, x: Math.min(b - 26, Math.max(26, genau[0])), y: Math.min(hoch - 4, Math.max(60, genau[1])) };
   }
-  // Sieht man die Stelle, und liegt keine Anzeige darüber?
-  function imBlick(ort) {
-    const { genau, x, y } = knopfort(ort), { left, top } = leinwand.getBoundingClientRect(), oben = document.elementFromPoint?.(left + x, top + y - 27);
-    return genau[0] === x && genau[1] === y && (!oben || behaelter.contains(oben));
+  // Sieht man die Stelle, und liegt keine Anzeige darüber? Ein neuer Knopf soll ganz frei liegen, ein vorhandener bleibt, solange seine Mitte frei ist, sonst käme und ginge er mit jedem Schwenk der Kamera.
+  function imBlick(ort, stellen = [[0, 27]]) {
+    const { genau, x, y } = knopfort(ort), { left, top } = leinwand.getBoundingClientRect();
+    return genau[0] === x && genau[1] === y && stellen.every(([dx, dy]) => { const oben = document.elementFromPoint?.(left + x + dx, top + y - dy); return !oben || behaelter.contains(oben); });
   }
+  const ganzFrei = (ort) => imBlick(ort, [[0, 27], [-21, 27], [21, 27], [0, 50], [0, 6]]);
+  const unterSchild = (ort) => { const { x, y } = knopfort(ort); return [...schilder.values()].some(({ kasten: k }) => k && k[0] < x + 25 && k[2] > x - 25 && k[1] < y + 4 && k[3] > y - 58); }; // die Geldeintreiber stehen mitten im Dreck
   function knopfWeg(b, gewischt = false) {
     putzknoepfe.splice(putzknoepfe.indexOf(b), 1);
     if (!gewischt) return b.el.remove();
@@ -761,7 +772,7 @@ export function halleBauen(behaelter) {
       f.blick = folgt.blick;
       if (folgt.geht) { // er geht, sie gehen mit
         f.geht = true;
-        figurSchicken(f, ...folgt.weg);
+        if (folgt.weg.length) figurSchicken(f, ...folgt.weg); else f.g.position.copy(folgt.g.position); // mit weniger Bewegung ist er schon draussen
       } else if (folgt.weg.length || !f.angemeldet) {
         const ziel = platzDahinter(folgt.weg.at(-1) ?? folgt.g.position, folgt.blick ?? 0, f.nr) ?? folgt.g.position;
         if (folgt.weg.length) figurSchicken(f, ...folgt.weg.slice(0, -1), ziel); else f.g.position.copy(ziel);
@@ -790,7 +801,7 @@ export function halleBauen(behaelter) {
     auftritt = { ab, t, soll: t, wagen, tuer, x: haltX(plan), rand: -plan.tiefe / 2 + GEHWEG + 1.25, raus: t > (ab ? ABHOLEN.raus + 1 : ZEIT.losgehen), leute: [] };
     naeher();
   }
-  function naeher() { if (hochkant() && !nah) { abstandSetzen(); fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2); } }
+  function naeher() { if (hochkant() && !nah) { abstandSetzen(); heimfliegen(); } }
   function aussteigen(a) {
     for (const [nr, [n, dx, spaet]] of [[0, -1.25, 0], [1, 1.65, 0], ['dia', 0.2, 0.55], [2, -0.65, 1.05], [3, 1.05, 1.05]].entries()) {
       const dia = n === 'dia', g = dia ? diaBauen() : leibwaechterBauen(n), f = { g, dia, gelenke: gelenkeVon(g), weg: [], platz: null, automat: null, geht: true, tuergang: 'bereit', tempo: GRUPPE, blick: Math.PI * (dia ? 0 : 1), sitz: { tuer: a.tuer } };
@@ -837,7 +848,7 @@ export function halleBauen(behaelter) {
     for (const l of a.leute) if (!l.los && t >= (a.ab ? 0 : ZEIT.losgehen) + l.spaet) { l.los = true; if (a.ab) l.raus(); else hineingehen(a, l); }
     // Solange er vorfährt und aussteigt, schaut die Kamera genau dorthin.
     if (!a.ab && t > ZEIT.vor - 0.4 && t < ZEIT.losgehen + 0.9 && !ruhig.matches) fokus = { ort: new THREE.Vector3(a.x - 5, 4.7, a.rand + 4.7), ziel: new THREE.Vector3(a.x + Math.min(6, a.wagen.visible ? a.wagen.position.x - a.x : 6), 0.9, a.rand - 1.3) }; // schräg von vorne oben, damit der Wagen niemanden verdeckt
-    else if (fokus) { fokus = null; fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2); }
+    else if (fokus) { fokus = null; heimfliegen(); }
     if (t > Z.leer + 3) { bau.remove(a.wagen); auftritt = null; naeher(); }
   }
 
@@ -849,8 +860,38 @@ export function halleBauen(behaelter) {
     const { left, top } = leinwand.getBoundingClientRect(), { x, z } = f.g.position, [[fx, fuss], [, kopf]] = [0, 2].map((y) => { const p = punkt.set(x, y, z).project(kamera); return [(p.x + 1) / 2 * behaelter.clientWidth, (1 - p.y) / 2 * behaelter.clientHeight]; });
     return Math.abs(e.clientX - left - fx) < Math.max(16, (fuss - kopf) * 0.3) && e.clientY - top > kopf - 8 && e.clientY - top < fuss + 8;
   }
-  leinwand.addEventListener('click', (e) => { if (diaBei(e)) schnittstelle.beiKlick?.(); });
-  leinwand.addEventListener('pointermove', (e) => { leinwand.style.cursor = diaBei(e) ? 'pointer' : ''; });
+  leinwand.addEventListener('click', (e) => { if (!gewischt && diaBei(e)) schnittstelle.beiKlick?.(); });
+
+  // ---- Raumansicht „Drehbar“: Der Raum folgt dem Finger oder der Maus. Erst nach ein paar Bildpunkten, sonst wäre jedes Antippen ein Wischen. ----
+  const begrenzt = (w) => (masse[2] ? Math.min(DREHEN.draussen, Math.max(-DREHEN.draussen, w)) : w);
+  leinwand.addEventListener('pointerdown', (e) => {
+    gewischt = false;
+    if (ansicht !== 'drehbar' || nah || fokus || hand || e.button) return;
+    hand = { id: e.pointerId, x: e.clientX, weit: 0, tempo: 0, seit: performance.now() };
+    leinwand.setPointerCapture?.(e.pointerId);
+  });
+  leinwand.addEventListener('pointermove', (e) => {
+    if (!hand || hand.id !== e.pointerId) { leinwand.style.cursor = diaBei(e) ? 'pointer' : ansicht === 'drehbar' ? 'grab' : ''; return; }
+    const dx = e.clientX - hand.x, um = -dx / behaelter.clientWidth * DREHEN.jeBild, jetzt = performance.now();
+    hand.tempo += (um / Math.max(0.004, (jetzt - hand.seit) / 1000) - hand.tempo) * 0.4;
+    Object.assign(hand, { x: e.clientX, seit: jetzt, weit: hand.weit + Math.abs(dx) });
+    if (hand.weit < 6) return;
+    gewischt = true;
+    gedreht = begrenzt(gedreht + um);
+  });
+  for (const art of ['pointerup', 'pointercancel']) leinwand.addEventListener(art, (e) => {
+    if (!hand || hand.id !== e.pointerId) return;
+    if (gewischt && !ruhig.matches && performance.now() - hand.seit < 80) gedreht = begrenzt(gedreht + hand.tempo * DREHEN.schwung);
+    hand = null;
+  });
+  function ansichtWaehlen(art) {
+    if (art === ansicht) return;
+    ansicht = art;
+    hand = null;
+    gedreht = pendelzeit = 0; // es beginnt von vorne, und zwar auf dem kürzesten Weg dorthin
+    winkel = Math.atan2(Math.sin(winkel), Math.cos(winkel));
+    leinwand.style.touchAction = art === 'drehbar' ? 'none' : '';
+  }
 
   // ---- Infos über den Köpfen, nur bei Geldeintreibern und beim Diamant-VIP. Die Erklärung kommt, wenn man mit der Maus darüberfährt. ----
   const schildEbene = document.createElement('div'), schilder = new Map(), punkt = new THREE.Vector3();
@@ -888,9 +929,11 @@ export function halleBauen(behaelter) {
     for (const e of schilder.values()) {
       const { el, g, hoeher } = e, oben = punkt.set(g.position.x, g.userData.merkmale?.umhang ? 2.4 : 2.2, g.position.z).project(kamera), da = g.visible && Math.abs(oben.x) < 1.2, y = (1 - oben.y) / 2 * hoch; // wer weit neben dem Bild steht, hat keines
       if (el.hidden === da) el.hidden = !da;
+      e.kasten = null;
       if (!da) continue;
       const halb = (e.breit ||= el.offsetWidth || 0) / 2 + 5, x = Math.min(b - halb, Math.max(halb, (oben.x + 1) / 2 * b)), // am Rand bleibt es ganz lesbar
         fuss = (1 - punkt.set(g.position.x, 0, g.position.z).project(kamera).y) / 2 * hoch;
+      e.kasten = [x - halb, y - hoeher - (el.offsetHeight || 0), x + halb, y - hoeher];
       el.style.transform = `translate(${x.toFixed(1)}px, ${(y - hoeher).toFixed(1)}px) translate(-50%, -100%)`;
       el.style.setProperty('--schub', `${Math.min(Math.max(0, 152 - x), Math.max(0, b - 304)) - Math.max(0, x + 152 - b)}px`); // die Erklärung ist breiter als das Schild und soll am Rand auch ganz zu sehen sein
       el.style.setProperty('--figur', `${Math.max(20, fuss - y + hoeher).toFixed(0)}px`);
@@ -1057,10 +1100,11 @@ export function halleBauen(behaelter) {
       angestellt('putzkraft', z.putzkraft, s.aktuell, neuGebaut, { zeit: 9, fleck: -1 });
       angestellt('kellner', zierListe.includes('kellner'), s.aktuell, neuGebaut, { wartet: 1, runde: 0 });
     }
-    putzknoepfeAbgleichen(z, dunkel);
     if (eingang && !auftritt && (s.dia.zeit > 0 || s.dia.raus > 0)) auftrittBeginnen(s.dia.zeit || s.dia.raus, s.dia.raus > 0);
     if (auftritt) auftritt.soll = auftritt.ab ? s.dia.raus : s.dia.zeit;
     schilderZeichnen(s);
+    schilderStellen();
+    putzknoepfeAbgleichen(z, dunkel); // nach den Schildern, denen gehen die Knöpfe aus dem Weg
   }
 
   function ereignis(e) {
@@ -1093,7 +1137,7 @@ export function halleBauen(behaelter) {
     if (String(frei) === String(nah)) return;
     nah = frei;
     if (rennbahn && !nah) rennbahn.tier = null;
-    if (nah) nahFliegen(); else fliegen(ANSICHT, verdeckt.x / 2, verdeckt.y / 2);
+    if (nah) nahFliegen(); else heimfliegen();
   }
   // So nah heran, dass das ganze Gerät samt Croupier gerade noch in den freien Teil des Bildes passt
   function nahFliegen() {
@@ -1119,12 +1163,16 @@ export function halleBauen(behaelter) {
   function fliegen({ ort, ziel }, links, hoch) {
     flug = { t: ruhig.matches ? 1 : 0, vonOrt: kamera.position.clone(), vonZiel: blick.clone(), vonVersatz: versatz.clone(), ort, ziel, versatz: new THREE.Vector2(links, hoch) };
   }
+  function heimfliegen() { // zurück zum ganzen Raum, so wie man ihn gedreht hat
+    winkel = gedreht;
+    fliegen({ ort: standort(winkel, new THREE.Vector3()), ziel: ANSICHT.ziel }, verdeckt.x / 2, verdeckt.y / 2);
+  }
   // Neben oder über einem Fenster bleibt der ganze Raum zu sehen: Die Mitte rückt zur Seite, die Kamera geht etwas weiter weg.
   function platzMachen(rechts, unten) {
     if (verdeckt.x === rechts && verdeckt.y === unten) return;
     verdeckt.set(rechts, unten);
     abstandSetzen();
-    if (!nah) fliegen(ANSICHT, rechts / 2, unten / 2);
+    if (!nah) heimfliegen();
   }
 
   // Beim Rennen { tier, laeuft }: Über diesem schwebt ein Pfeil, solange das Fenster offen ist oder die Wette läuft.
@@ -1345,10 +1393,11 @@ export function halleBauen(behaelter) {
       blick.lerp(fokus.ziel, 1 - Math.exp(-dt * 3.5));
       kamera.lookAt(blick);
     } else if (nah && rennbahn) rennenVerfolgen(dt);
-    else if (!nah && !ruhig.matches) { // langsam pendeln, immer von der Mitte aus beginnend
-      pendelzeit += dt;
-      const winkel = PENDEL.winkel * Math.sin((pendelzeit / PENDEL.sekunden) * Math.PI * 2);
-      kamera.position.copy(ANSICHT.ort).sub(ANSICHT.ziel).applyAxisAngle(OBEN, winkel).add(ANSICHT.ziel);
+    else if (!nah) {
+      const allein = ansicht === 'pendelt' && !ruhig.matches; // langsam pendeln, immer von der Mitte aus beginnend
+      if (allein) pendelzeit += dt;
+      winkel += ((allein ? PENDEL.winkel * Math.sin((pendelzeit / PENDEL.sekunden) * Math.PI * 2) : gedreht) - winkel) * (ruhig.matches ? 1 : 1 - Math.exp(-dt * DREHEN.folgt));
+      standort(winkel, kamera.position);
       blick.copy(ANSICHT.ziel);
       kamera.lookAt(blick);
     }
@@ -1398,6 +1447,6 @@ export function halleBauen(behaelter) {
   }
   behaelter.leistung = renderer.info; // zum Messen der Zeichenaufrufe
 
-  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, diaNah, platzMachen, nahansicht, rennwahl, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
+  const schnittstelle = { atmosphaere: true, zeichnen, ereignis, anhalten, diaImBild, diaNah, platzMachen, nahansicht, ansichtWaehlen, rennwahl, rennlage: () => rennbahn?.lage() ?? null, rennklang: () => rennbahn?.klang() ?? null };
   return schnittstelle;
 }

@@ -131,6 +131,33 @@ test('Handy: Der Raum ragt aus dem Bild, aber jeder Knopf ist zu sehen und frei,
   } finally { delete document.elementFromPoint; B.schleife = andere; }
 });
 
+test('Handy: Vor dem Eingang liegt kein Knopf unter dem Hinweis eines Geldeintreibers oder unter einem Pfeil', () => {
+  const andere = B.schleife, echt = document.createElement, B0 = 390, H0 = 844, [breit, hoch] = [116, 41];
+  document.createElement = (n) => Object.assign(echt(n), { offsetWidth: breit, offsetHeight: hoch }); // so gross sind die Hinweise
+  const schmal = Object.assign(echt('div'), { clientWidth: B0, clientHeight: H0 }), pfeil = echt('div'), klein = halleBauen(schmal), schildebene = schmal.children.find((e) => e.className === 'schilder');
+  const imPfeil = (x, y) => (x < 48 || x > B0 - 48) && y > 393 && y < 451; // links und rechts wechseln Pfeile den Raum
+  document.elementFromPoint = (x, y) => (y < 170 || y > 670 || imPfeil(x, y) ? pfeil : schmal);
+  try {
+    const nr = ZIMMER.findIndex((z) => z.id === 'eingang');
+    let gesehen = 0;
+    for (const groesse of [1, 3, 6]) for (const raten of [0, 1, 2]) {
+      const s = haus(nr), alle = (klasse) => schildebene.children.filter((e) => e.className.startsWith(klasse) && !e.hidden).map(lage);
+      s.raten = raten; s.zimmer[nr].einheiten = groesse;
+      for (const weg of [0, nr]) { s.aktuell = weg; klein.zeichnen(s); laufen(0.3); } // frisch hingegangen
+      klein.zeichnen(s); laufen(1 / 30);
+      const schilder = alle('schildchen'), knoepfe = alle('putzknopf');
+      assert.equal(schilder.length, 3 - raten);
+      assert.ok(knoepfe.length >= 2, `${knoepfe.length} Knöpfe`);
+      for (const [x, y] of knoepfe) {
+        for (const [a, b] of schilder) assert.ok(x + 21 < a - breit / 2 || x - 21 > a + breit / 2 || y < b - hoch || y - 54 > b, `Knopf bei ${x}, ${y} unter dem Hinweis bei ${a}, ${b}`);
+        for (const dx of [-20, 0, 20]) assert.ok(!imPfeil(x + dx, y - 27), `Knopf bei ${x}, ${y} unter einem Pfeil`);
+        gesehen++;
+      }
+    }
+    assert.ok(gesehen > 20);
+  } finally { delete document.elementFromPoint; document.createElement = echt; B.schleife = andere; }
+});
+
 test('Am Anfang des Spiels lässt sich jedes offene Zimmer selbst putzen', () => {
   const s = sp.neuerSpielstand();
   halle.beiPutzen = () => { sp.selbstPutzen(s, s.aktuell); halle.zeichnen(s); };
