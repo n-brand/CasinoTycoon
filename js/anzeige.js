@@ -782,27 +782,29 @@ function aktionenZeichnen(s) {
   }
 }
 
+// Statistik: Jede Zeile hat vorne ein Bild, bei den Zimmern ihr eigenes
+const mitBild = (bild, text) => `<span class="mitBild"><span class="bild">${RAUMBILD[bild] ?? VERBESSERUNGSBILD[bild]}</span><span>${text}</span></span>`;
 function uebersichtZeichnen(s) {
-  const zeilen = s.zimmer.map((z, i) => [ZIMMER[i].name, wertText(s, i) ?? einnahmen(s, i), `${z.gaeste.filter((g) => g.platz >= 0).length} von ${sp.sitze(s, i)}`]);
-  zeilen.push(['Ganzes Haus', $('proMinute').textContent, zahl(sp.gaesteImHaus(s))]);
+  const zeilen = s.zimmer.map((z, i) => { const da = z.gaeste.filter((g) => g.platz >= 0).length; return [mitBild(ZIMMER[i].id, ZIMMER[i].name), wertText(s, i) ?? einnahmen(s, i), amHandy() ? `${da}/${sp.sitze(s, i)}` : `${da} von ${sp.sitze(s, i)}`]; });
+  zeilen.push([mitBild('buero', 'Ganzes Haus'), $('proMinute').textContent, zahl(sp.gaesteImHaus(s))]);
   htmlSetzen($('uebersicht'), zeilen.map((z) => `<tr>${z.map((x) => `<td>${x}</td>`).join('')}</tr>`).join(''));
 }
 
 function statistikZeichnen(s) {
   const { gaeste: g, selbst: d } = s.statistik, st = s.statistik;
-  const zeile = (name, wert) => `<tr><th>${name}</th><td>${wert(g)}</td><td>${wert(d)}</td></tr>`;
+  const zeile = (bild, name, wert) => `<tr><th>${mitBild(bild, name)}</th><td>${wert(g)}</td><td>${wert(d)}</td></tr>`;
   const quote = (feld) => (q) => (q.gezaehlt ? prozent(q[feld] / q.gezaehlt) : '–');
-  htmlSetzen($('quoten'), zeile('Auszahlung laut Hausvorteil', quote('soll')) + zeile('Auszahlung wirklich', quote('ist'))
-    + zeile('Runden', (q) => zahl(q.runden)) + zeile('davon Gewinne', (q) => (q.runden ? prozent(q.treffer / q.runden) : '–'))
-    + zeile('Eingesetzt', (q) => geld(q.eingesetzt)) + zeile('Ausgezahlt', (q) => geld(q.ausgezahlt)) + zeile('Höchster Gewinn', (q) => geld(q.hoechster)));
+  htmlSetzen($('quoten'), zeile('prozent', 'Auszahlung laut Hausvorteil', quote('soll')) + zeile('geld', 'Auszahlung wirklich', quote('ist'))
+    + zeile('runde', 'Runden', (q) => zahl(q.runden)) + zeile('freilose', 'davon Gewinne', (q) => (q.runden ? prozent(q.treffer / q.runden) : '–'))
+    + zeile('einsatz', 'Eingesetzt', (q) => geld(q.eingesetzt)) + zeile('gutscheine', 'Ausgezahlt', (q) => geld(q.ausgezahlt)) + zeile('vip', 'Höchster Gewinn', (q) => geld(q.hoechster)));
   htmlSetzen($('zahlen'), [
-    ['Verdient insgesamt', geld(st.verdient)], ['davon während du weg warst', geld(st.offline)], ['Besucher bisher', zahl(st.besucher)],
-    ...(st.vips ? [['Davon VIPs', zahl(st.vips)]] : []), ...(st.dias ? [['Diamant-VIPs', zahl(st.dias)]] : []), ...(st.autos && sp.nummer('parkplatz') >= 0 ? [['Geparkte Autos', zahl(st.autos)]] : []),
-    ...(st.getraenke ? [['Verkaufte Getränke', zahl(st.getraenke)], ['Trinkgeld an der Bar', geld(st.trinkgeld)]] : []),
-    ...(st.cheats ? [['Geld aus Cheats', geld(st.cheats)]] : []),
-    ['Gäste, die fertig waren und gingen', zahl(st.gegangen.genug)], ['Gäste, die gingen, weil alles voll war', zahl(st.gegangen.voll)], ['Gespielte Zeit', dauer(Math.floor(s.zeit))],
-    ...(st.siegZeit ? [['Kampf gegen die Spielhalle gegenüber', `gewonnen nach ${dauer(st.siegZeit)} Spielzeit`], ['Belohnung dafür', `Alle Einsätze mal ${RIVALE.beuteEinsatz}`]] : []),
-  ].map(([k, w]) => `<div><dt>${k}</dt><dd>${w}</dd></div>`).join(''));
+    ['geld', 'Verdient insgesamt', geld(st.verdient)], ['runde', 'davon während du weg warst', geld(st.offline)], ['gaeste', 'Besucher bisher', zahl(st.besucher)],
+    ...(st.vips ? [['vip', 'Davon VIPs', zahl(st.vips)]] : []), ...(st.dias ? [['diamant', 'Diamant-VIPs', zahl(st.dias)]] : []), ...(st.autos && sp.nummer('parkplatz') >= 0 ? [['auto', 'Geparkte Autos', zahl(st.autos)]] : []),
+    ...(st.getraenke ? [['getraenke', 'Verkaufte Getränke', zahl(st.getraenke)], ['snacks', 'Trinkgeld an der Bar', geld(st.trinkgeld)]] : []),
+    ...(st.cheats ? [['freilose', 'Geld aus Cheats', geld(st.cheats)]] : []),
+    ['tuer', 'Gäste, die fertig waren und gingen', zahl(st.gegangen.genug)], ['wache', 'Gäste, die gingen, weil alles voll war', zahl(st.gegangen.voll)], ['runde', 'Gespielte Zeit', dauer(Math.floor(s.zeit))],
+    ...(st.siegZeit ? [['kampagne', 'Kampf gegen die Spielhalle gegenüber', `gewonnen nach ${dauer(st.siegZeit)} Spielzeit`], ['einsatz', 'Belohnung dafür', `Alle Einsätze mal ${RIVALE.beuteEinsatz}`]] : []),
+  ].map(([bild, k, w]) => `<div><dt>${mitBild(bild, k)}</dt><dd>${w}</dd></div>`).join(''));
 }
 
 // ---- Fenster: Selbst spielen ----

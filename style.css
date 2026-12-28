@@ -128,6 +128,7 @@ footer a { color: var(--papier); text-underline-offset: 3px; } footer a:hover { 
 .menge [aria-pressed=true] { background: var(--flaeche); color: var(--messing); }
 #verbesserungen { display: grid; grid-template-columns: minmax(0, 1fr); }
 .statistik { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
+.mitBild { display: flex; align-items: center; gap: 8px; text-align: left; } .mitBild .bild { flex: none; width: 21px; height: 21px; } .uebersicht .mitBild .bild { width: 28px; } .uebersicht .mitBild svg { height: 100%; } .statistik :is(th, td) + :is(th, td) { padding-left: 14px; }
 
 .karte { padding: 10px 16px; background: var(--wand2); border: 1px solid var(--linie); border-radius: 10px; }
 .karte > p { margin-top: 6px; font-size: .92rem; min-height: 1.45em; }
@@ -365,7 +366,7 @@ dialog .knoepfe { display: flex; justify-content: flex-end; flex-wrap: wrap; gap
   #fenster-ausbauen .kauf button { min-height: 40px; padding: 4px 9px; font-size: .95rem; } #fenster-ausbauen .putzen button small { font-size: .72rem; } .menge button { min-width: 42px; min-height: 34px; padding: 2px 8px; }
   .menue .halle.flach { top: calc(var(--oben) + 58px); bottom: calc(var(--ueber, 470px) + 7px); } /* --ueber: so weit oben beginnt das Menü (platzHalten) */
   .raumpfeil { width: 40px; height: 58px; margin-top: -29px; padding: 6px; } .menue .raumpfeil { top: calc((58px + 100dvh - var(--ueber, 470px)) / 2); }
-  .reiter { margin-bottom: 9px; } .statistik :is(th, td) { padding: 4px 0; font-size: .9rem; white-space: nowrap; } .statistik :is(th, td) + :is(th, td) { padding-left: 14px; } .statistik .quoten td:first-child { white-space: normal; }
+  .reiter { margin-bottom: 9px; } .statistik :is(th, td) { padding-block: 4px; font-size: .9rem; white-space: nowrap; } .statistik .quoten th:first-child { white-space: normal; line-height: 1.2; } .uebersicht td:nth-child(2) { white-space: normal; line-height: 1.2; } /* Beträge bleiben zusammen, sie haben feste Leerzeichen */
   /* Übersicht der Räume: je Raum ein flacher Balken, links das Bild, in der Mitte der Name und darunter das Schild, rechts die Einnahmen */
   .spielraeume, .weitereRaeume { grid-template-columns: minmax(0, 1fr); gap: 6px; } .raumkacheln h3 { margin-bottom: 4px; font-size: .88rem; } .raumkacheln > div + h3 { margin-top: 9px; }
   .raumkachel, .weitereRaeume .raumkachel { --hoch: 54px; display: grid; grid-template: "bild name wert" 1fr "bild schild wert" 1fr / 78px minmax(0, 1fr) auto; column-gap: 11px; padding: 0 12px 0 0; border-radius: 10px; } .buehne, .weitereRaeume .buehne { grid-area: bild; margin: 0; padding: 4px; }
