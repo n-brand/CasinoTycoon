@@ -96,10 +96,10 @@ function automatBauen([x, z, dx, dz], farbe, spiel, aussehen) {
     becher: [[x - dz * 0.675 + dx * 0.62, 0, z + dx * 0.675 + dz * 0.62]], // rechts vorne, zwischen zwei Geräten
     g, tex, walzen: [zufallssymbol(), zufallssymbol(), zufallssymbol()], zug: 0, gastId: null,
     sitze: [{ ort: new THREE.Vector3(x + dx * 1.2, 0, z + dz * 1.2), blick: Math.atan2(dx, dz) }], hebelArm: true,
-    text: spiel === 'crash' ? 'Crash' : undefined, gemalt: { zeile: 'frei', an: false },
+    text: spiel === 'crash' ? 'Crash' : undefined, felder: spiel === 'mines' ? [] : undefined, gemalt: { zeile: 'frei', an: false },
     malen(o) {
       this.gemalt = o;
-      anzeigeMalen(tex.image.getContext('2d'), this.modell.art, { walzen: this.walzen, text: this.text, ...o });
+      anzeigeMalen(tex.image.getContext('2d'), this.modell.art, { walzen: this.walzen, text: this.text, felder: this.felder, ...o });
       tex.needsUpdate = true;
     },
     holen: (neu) => automatHolen({ ...neu, farbe, spiel }),
@@ -1066,7 +1066,7 @@ export function halleBauen(behaelter) {
     const n = eingang ? 1 : z.einheiten;
     while (automaten.length < n) {
       const i = automaten.length, ort = plan.stellplaetze[i];
-      const a = plan.spiel === 'automat' || plan.spiel === 'crash' ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel, aussehen) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : rennbahn ? tribueneAufstellen(ort, aussehen) : tischAufstellen(ort, plan.spiel, i, plan.breite / 2 - 1.7, aussehen);
+      const a = ['automat', 'crash', 'mines'].includes(plan.spiel) ? automatBauen(ort, FARBEN[i % FARBEN.length], plan.spiel, aussehen) : plan.spiel === 'wc' ? kabineAufstellen(ort) : eingang ? eingangBauen(ort, plan) : rennbahn ? tribueneAufstellen(ort, aussehen) : tischAufstellen(ort, plan.spiel, i, plan.breite / 2 - 1.7, aussehen);
       automaten.push(a);
       bau.add(a.g);
       if (a.modell && !nachbau && !ruhig.matches) a.wechsel = { t: 0, gross: true };
@@ -1165,7 +1165,7 @@ export function halleBauen(behaelter) {
     if (e.art !== 'runde' || gebaut.split('/')[0] !== String(e.zimmer) || !automaten.length) return;
     const p = sitzFinden(e.gast), a = p?.a;
     if (!a) return;
-    if (e.ergebnis.walzen) a.walzen = e.ergebnis.walzen; else if (a.tex) a.text = e.ergebnis.kurz;
+    if (e.ergebnis.walzen) a.walzen = e.ergebnis.walzen; else if (e.ergebnis.felder) a.felder = e.ergebnis.felder; else if (a.tex) a.text = e.ergebnis.kurz;
     a.gastId = a.tex ? e.gast.id : null;
     a.malen({ gewinn: e.gewinn > e.einsatz, zeile: bilanz(e.gast) });
     if (plan.spiel === 'roulette') a.gefallen(e.ergebnis.zahl);

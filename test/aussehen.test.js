@@ -8,14 +8,14 @@ const mit = (einsatz) => ({ einsatz, werbung: 0, getraenke: 0, personal: 0 });
 test('Generation: wechselt genau an den Schwellen und bleibt am Ende auf der letzten', () => {
   for (const [stufe, soll] of [[0, 0], [9, 0], [10, 1], [24, 1], [25, 2], [49, 2], [50, 3], [74, 3], [75, 4], [99, 4], [100, 5], [1000, 5]]) {
     assert.equal(generation('automaten', mit(stufe)), soll, `Automaten Stufe ${stufe}`);
-    for (const id of ['crash', 'blackjack', 'roulette', 'poker']) assert.equal(generation(id, mit(stufe)), soll, `${id} Stufe ${stufe}`);
+    for (const id of ['crash', 'blackjack', 'roulette', 'poker', 'mines']) assert.equal(generation(id, mit(stufe)), soll, `${id} Stufe ${stufe}`);
   }
   assert.equal(generation('bar', mit(100)), null, 'die Bar kommt noch');
   assert.equal(generation('eingang', mit(100)), null, 'Zimmer ohne Generationen');
 });
 
 test('Selbst spielen: Das Fenster sieht aus wie das Gerät im Raum, und auch das der Tische wächst mit den Einsätzen', () => {
-  for (const [stufe, soll] of [[0, 0], [10, 1], [25, 2], [50, 3], [75, 4], [100, 5], [400, 5]]) for (const id of ['automaten', 'crash', 'roulette', 'blackjack']) assert.equal(spieldesign(id, mit(stufe)), soll, `${id} Stufe ${stufe}`);
+  for (const [stufe, soll] of [[0, 0], [10, 1], [25, 2], [50, 3], [75, 4], [100, 5], [400, 5]]) for (const id of ['automaten', 'crash', 'roulette', 'blackjack', 'mines']) assert.equal(spieldesign(id, mit(stufe)), soll, `${id} Stufe ${stufe}`);
   for (const stufe of [0, 12, 60, 99]) assert.equal(spieldesign('automaten', mit(stufe)), generation('automaten', mit(stufe)));
 });
 

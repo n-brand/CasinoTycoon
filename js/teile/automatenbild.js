@@ -1,7 +1,7 @@
 // Alles Gemalte an den Automaten: Symbole, Frontglas und Schild je Generation, und was auf Walzen und Bildschirm steht.
 // Die Symbole und die Anordnung der Bilder stammen aus Batverse (js/gotham/spielautomat-modell.js).
 import * as THREE from 'three';
-import { SYMBOLE } from '../balance.js';
+import { SYMBOLE, MINES } from '../balance.js';
 import { canvasTex } from './helfer.js';
 import { zufall } from './bausatz.js';
 import { flugMalen } from './flieger.js';
@@ -12,7 +12,7 @@ const rundverlauf = (c, a, stufen) => { const g = c.createRadialGradient(...a); 
 const kreis = (c, x, y, r, f, rand, b = 3) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = f; c.fill(); if (rand) { c.lineWidth = b; c.strokeStyle = rand; c.stroke(); } };
 const SCHRIFT = "'Arial Black', Arial, sans-serif";
 
-// ---- Symbole der Walzen, Mitte x, y und Grösse s ----
+// ---- Symbole der Walzen, Mitte x, y und Grösse s. Die Bombe gibt es nur bei Mines ----
 const SYMBOL = {
   sieben(c) {
     c.font = `900 92px ${SCHRIFT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -57,6 +57,13 @@ const SYMBOL = {
     c.beginPath(); c.moveTo(12, -40); c.bezierCurveTo(22, -54, 42, -48, 46, -36); c.bezierCurveTo(34, -26, 20, -28, 12, -40); c.closePath(); c.fillStyle = '#4caa36'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#1f5a14'; c.stroke();
     for (const [x, y] of [[-18, 18], [19, 21]]) { kreis(c, x, y, 21, rundverlauf(c, [x - 7, y - 8, 2, x, y, 22], [[0, '#ff9a8e'], [0.35, '#ec1a30'], [1, '#8a000e']]), '#5a000a', 4); c.fillStyle = 'rgba(255,255,255,.8)'; c.beginPath(); c.ellipse(x - 8, y - 9, 5, 3.2, -0.6, 0, 7); c.fill(); }
   },
+  bombe(c) { // mit brennender Lunte
+    for (const [b, f] of [[9, '#3a2410'], [5, '#d9b070']]) { c.lineWidth = b; c.strokeStyle = f; c.beginPath(); c.moveTo(15, -22); c.bezierCurveTo(18, -40, 28, -42, 35, -35); c.stroke(); }
+    kreis(c, -5, 11, 34, rundverlauf(c, [-18, -4, 3, -5, 11, 35], [[0, '#9aa3ba'], [0.28, '#454a5e'], [1, '#0d0e14']]), '#08090d', 4);
+    c.save(); c.translate(13, -20); c.rotate(0.55); c.fillStyle = '#656c84'; c.strokeStyle = '#14151c'; c.lineWidth = 4; c.fillRect(-12, -8, 24, 15); c.strokeRect(-12, -8, 24, 15); c.restore();
+    c.fillStyle = 'rgba(255,255,255,.75)'; c.beginPath(); c.ellipse(-20, -5, 9, 5, -0.75, 0, 7); c.fill();
+    for (const [gross, klein, f] of [[17, 7, '#ff7a14'], [10, 4, '#fff3b0']]) vieleck(c, Array.from({ length: 16 }, (_, i) => { const w = (i / 16) * Math.PI * 2, q = i % 2 ? klein : gross; return [36 + Math.cos(w) * q, -35 + Math.sin(w) * q]; }), f);
+  },
 };
 export function symbolMalen(c, id, x, y, s) {
   c.save(); c.translate(x, y); c.scale(s / 100, s / 100); c.lineJoin = c.lineCap = 'round';
@@ -88,10 +95,10 @@ export function bildlage(geo, [ax, ay, ab, ah], x0, y0, b, h, achse = 'y') {
   return g;
 }
 const STIL = {
-  licht: { grund: ['#14052e', '#6a1452', '#ff8a34'], automat: ['GOLDENE SIEBEN', 'JACKPOT'], crash: ['HÖHENFLUG', 'CRASH'] },
-  neon: { grund: ['#05021a', '#2a0a5e', '#ff2fb0'], automat: ['NEONNACHT', 'NEON 777'], crash: ['STARTRAMPE', 'CRASH'] },
-  gold: { grund: ['#3a0410', '#8a0d22', '#ffcf5a'], automat: ['GOLDRAUSCH', 'ROYAL'], crash: ['GOLDRAKETE', 'CRASH'] },
-  diamant: { grund: ['#021028', '#0d5aa8', '#c8f4ff'], automat: ['DIAMANTFIEBER', 'DIAMANT'], crash: ['MUTTERSCHIFF', 'CRASH'] },
+  licht: { grund: ['#14052e', '#6a1452', '#ff8a34'], automat: ['GOLDENE SIEBEN', 'JACKPOT'], crash: ['HÖHENFLUG', 'CRASH'], mines: ['GRUBENGLÜCK', 'MINES'] },
+  neon: { grund: ['#05021a', '#2a0a5e', '#ff2fb0'], automat: ['NEONNACHT', 'NEON 777'], crash: ['STARTRAMPE', 'CRASH'], mines: ['NEONMINE', 'MINES'] },
+  gold: { grund: ['#3a0410', '#8a0d22', '#ffcf5a'], automat: ['GOLDRAUSCH', 'ROYAL'], crash: ['GOLDRAKETE', 'CRASH'], mines: ['GOLDMINE', 'MINES'] },
+  diamant: { grund: ['#021028', '#0d5aa8', '#c8f4ff'], automat: ['DIAMANTFIEBER', 'DIAMANT'], crash: ['MUTTERSCHIFF', 'CRASH'], mines: ['DIAMANTMINE', 'MINES'] },
 };
 const goldschrift = (c, y, h) => verlauf(c, [0, y - h / 2, 0, y + h / 2], [[0, '#fffbe0'], [0.38, '#ffd84a'], [0.5, '#c07a0c'], [0.58, '#ffe27a'], [1, '#e09a14']]);
 export function schreiben(c, text, x, y, px, farbe, { rand, schein, max, schrift = SCHRIFT } = {}) {
@@ -101,10 +108,10 @@ export function schreiben(c, text, x, y, px, farbe, { rand, schein, max, schrift
   c.shadowBlur = 0; c.fillStyle = farbe; c.fillText(text, x, y, max);
 }
 function atlasMalen(c, stil, spiel) {
-  const { grund: [c0, c1, c2] } = STIL[stil], [titel, bogen] = STIL[stil][spiel], r = zufall(stil.length * 91 + 7), crash = spiel === 'crash', eis = stil === 'diamant';
+  const { grund: [c0, c1, c2] } = STIL[stil], [titel, bogen] = STIL[stil][spiel], r = zufall(stil.length * 91 + 7), crash = spiel === 'crash', mines = spiel === 'mines', eis = stil === 'diamant';
   const feld = ([x, y, b, h], malen) => { c.save(); c.beginPath(); c.rect(x, y, b, h); c.clip(); c.translate(x, y); malen(b, h); c.restore(); };
   const strahlen = (x, y, n) => { for (let i = 0; i < n; i += 2) { c.beginPath(); c.moveTo(x, y); c.arc(x, y, 900, (i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2); c.closePath(); c.fillStyle = c1; c.fill(); } };
-  const zeichen = (x, y, s) => { if (crash) flugMalen(c, stil, x, y, s * 1.5); else for (const [k, q, dy] of [[-1, 0.74, 0.12], [1, 0.74, 0.12], [0, 1, 0]]) symbolMalen(c, eis ? 'diamant' : 'sieben', x + k * s * 0.71, y + dy * s, s * q); };
+  const zeichen = (x, y, s) => { if (crash) flugMalen(c, stil, x, y, s * 1.5); else for (const [k, q, dy] of [[-1, 0.74, 0.12], [1, 0.74, 0.12], [0, 1, 0]]) symbolMalen(c, mines ? (k ? 'bombe' : 'diamant') : eis ? 'diamant' : 'sieben', x + k * s * 0.71, y + dy * s, s * q); };
   feld(ATLAS.front, (b, h) => {
     c.fillStyle = verlauf(c, [0, 0, 0, h], [[0, c0], [0.62, c1], [1, c0]]); c.fillRect(0, 0, b, h);
     if (stil === 'neon') { // Horizont mit Sonne und Gitter
@@ -115,6 +122,7 @@ function atlasMalen(c, stil, spiel) {
       for (let i = 0; i < 6; i++) { const y = 330 + 140 * (i / 5) ** 2; c.moveTo(0, y); c.lineTo(b, y); }
       c.stroke();
       if (crash) flugMalen(c, stil, b / 2, 150, 260);
+      if (mines) zeichen(b / 2, 160, 210);
       schreiben(c, titel, b / 2, 346, 86, '#ffffff', { rand: '#ff2fb0', schein: '#ff2fb0', max: b - 50 });
       return;
     }
@@ -124,12 +132,12 @@ function atlasMalen(c, stil, spiel) {
     zeichen(b / 2, 170, 226);
     schreiben(c, titel, b / 2, 352, 78, eis ? '#eafcff' : goldschrift(c, 352, 70), { rand: eis ? '#0a3a78' : '#4a0610', schein: c2, max: b - 50 });
     c.fillStyle = 'rgba(4,2,8,.72)'; c.fillRect(0, 412, b, 60);
-    schreiben(c, crash ? 'STEIG AUS, BEVOR ES KNALLT' : `7 7 7  ZAHLT DEN EINSATZ × ${SYMBOLE[0].faktor}`, b / 2, 443, 29, '#ffe9b0', { max: b - 50, schrift: 'Arial' });
+    schreiben(c, crash ? 'STEIG AUS, BEVOR ES KNALLT' : mines ? 'FINDE DIE DIAMANTEN, MEIDE DIE BOMBEN' : `7 7 7  ZAHLT DEN EINSATZ × ${SYMBOLE[0].faktor}`, b / 2, 443, 29, '#ffe9b0', { max: b - 50, schrift: 'Arial' });
   });
   feld(ATLAS.bogen, (b, h) => {
     c.fillStyle = c0; c.fillRect(0, 0, b, h); strahlen(b / 2, h * 0.86, 40);
     c.fillStyle = rundverlauf(c, [b / 2, h * 0.86, 20, b / 2, h * 0.86, 460], [[0, c2], [0.4, `${c2}55`], [1, 'rgba(0,0,0,.4)']]); c.fillRect(0, 0, b, h);
-    if (crash) flugMalen(c, stil, b / 2, 88, 150, -0.35); else (eis ? ['diamant', 'diamant', 'diamant'] : ['glocke', 'sieben', 'diamant']).forEach((s, i) => symbolMalen(c, s, b / 2 + (i - 1) * 120, i === 1 ? 82 : 98, i === 1 ? 112 : 86));
+    if (crash) flugMalen(c, stil, b / 2, 88, 150, -0.35); else (mines ? ['bombe', 'diamant', 'bombe'] : eis ? ['diamant', 'diamant', 'diamant'] : ['glocke', 'sieben', 'diamant']).forEach((s, i) => symbolMalen(c, s, b / 2 + (i - 1) * 120, i === 1 ? 82 : 98, i === 1 ? 112 : 86));
     schreiben(c, bogen, b / 2, 224, 124, stil === 'neon' || eis ? '#ffffff' : goldschrift(c, 224, 120), { rand: stil === 'neon' ? '#ff2fb0' : eis ? '#0b4f9a' : '#5a0610', schein: stil === 'neon' ? '#ff2fb0' : c2, max: b - 90 });
   });
   feld(ATLAS.zeile, (b, h) => { c.fillStyle = '#060405'; c.fillRect(0, 0, b, h); schreiben(c, '·  ·  ·   VIEL GLÜCK   ·  ·  ·', b / 2, h / 2 + 2, 30, stil === 'neon' || eis ? '#4af0ff' : '#ff5a38', { schrift: 'Consolas, monospace' }); });
@@ -139,7 +147,7 @@ function atlasMalen(c, stil, spiel) {
 const kunstwerke = {};
 export const kunst = (stil, spiel) => (kunstwerke[`${stil}/${spiel}`] ??= (() => { const t = canvasTex(ATLAS.B, ATLAS.H, (c) => atlasMalen(c, stil, spiel)); t.anisotropy = 8; return new THREE.MeshBasicMaterial({ map: t }); })());
 
-// ---- Was auf dem Automaten steht: Walzen oder Faktor, dazu die Bilanz des Gastes. Leinwand 320 x 256. ----
+// ---- Was auf dem Automaten steht: Walzen, Faktor oder die Felder von Mines, dazu die Bilanz des Gastes. Leinwand 320 x 256. ----
 export const LEINWAND = [320, 256];
 // Was unter der Gewinnlinie steht, hängt fest am Symbol darüber. Jedes hat ein anderes darunter: So stehen dort drei gleiche nur, wenn auch auf der Linie drei gleiche stehen,
 // und die Sieben ist dort nicht häufiger als nötig. Sonst sähe es wie ein gestellter Beinahe-Gewinn aus.
@@ -148,7 +156,19 @@ function kurveMalen(c, text, gewinn, an, farbe) {
   c.strokeStyle = gewinn ? '#8fdc9a' : farbe; c.lineWidth = 7; c.beginPath(); c.moveTo(20, 162); c.quadraticCurveTo(200, 156, 300, 32); c.stroke();
   c.fillStyle = an ? '#ffffff' : '#8d8794'; c.font = `bold ${text.length > 6 ? 40 : 58}px Arial, sans-serif`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(text, 22, 90);
 }
-export function anzeigeMalen(c, art, { walzen, text, gewinn = false, zeile = '', an = true }) {
+// Mines: verdeckt, Kante oben, aufgedeckt, Bombe
+const FELDFARBEN = { riss: ['#1d5c36', '#3fa468', '#06140b', '#6a2412'], schirm: ['#7c84a0', '#b9c0d6', '#0f0c1c', '#a81e24'], neon: ['#34157a', '#ff3cc0', '#07040f', '#d81040'] };
+function felderMalen(c, art, felder, an) { // felder: [Nummer, Bombe?], alle anderen sind verdeckt
+  const offen = new Map(felder), [zu, kante, auf, knall] = FELDFARBEN[art], reihen = MINES.felder / MINES.spalten, b = 308 / MINES.spalten, h = 172 / reihen;
+  c.globalAlpha = an ? 1 : 0.6;
+  for (let i = 0; i < MINES.felder; i++) {
+    const x = 8 + (i % MINES.spalten) * b, y = 8 + Math.floor(i / MINES.spalten) * h, bombe = offen.get(i);
+    c.fillStyle = bombe === undefined ? zu : bombe ? knall : auf; c.fillRect(x, y, b - 4, h - 4);
+    if (bombe === undefined) { c.fillStyle = kante; c.fillRect(x, y, b - 4, 5); } else c.drawImage(symbolbild(bombe ? 'bombe' : 'diamant'), x + b / 2 - 17, y + h / 2 - 17, 30, 30);
+  }
+  c.globalAlpha = 1;
+}
+export function anzeigeMalen(c, art, { walzen, text, felder, gewinn = false, zeile = '', an = true }) {
   const [B, H] = LEINWAND, crash = text !== undefined;
   if (art === 'walzen') { // drei gewölbte Walzen, das Ergebnis steht in der Mitte, darüber die Bilanz. Die obersten 25 Punkte verdeckt von oben gesehen der Rahmen
     walzen.forEach((id, i) => {
@@ -173,7 +193,8 @@ export function anzeigeMalen(c, art, { walzen, text, gewinn = false, zeile = '',
   c.fillStyle = gewinn ? '#0d5a2a' : art === 'riss' ? '#07130c' : neon ? verlauf(c, [0, 0, 0, H], [[0, '#12042e'], [1, '#4a0a6a']]) : '#1a0630'; c.fillRect(0, 0, B, H);
   if (art === 'riss') { c.fillStyle = 'rgba(80,255,150,.06)'; for (let y = 0; y < H; y += 6) c.fillRect(0, y, B, 3); }
   if (neon) { c.strokeStyle = 'rgba(61,240,255,.35)'; c.lineWidth = 2; c.beginPath(); for (let i = 1; i < 8; i++) { c.moveTo(i * 40, 0); c.lineTo(i * 40, H); c.moveTo(0, i * 32); c.lineTo(B, i * 32); } c.stroke(); }
-  if (crash) kurveMalen(c, text, gewinn, an, art === 'riss' ? '#4aff9a' : neon ? '#ff3cc0' : '#e8b24a');
+  if (felder) felderMalen(c, art, felder, an);
+  else if (crash) kurveMalen(c, text, gewinn, an, art === 'riss' ? '#4aff9a' : neon ? '#ff3cc0' : '#e8b24a');
   else walzen.forEach((id, i) => { const x = 14 + i * 100; c.fillStyle = gewinn ? '#e9ffe9' : an ? '#ffffff' : '#8d8794'; c.fillRect(x, 26, 92, 138); c.drawImage(symbolbild(id), x + 2, 50, 88, 88); if (neon) { c.strokeStyle = '#ff3cc0'; c.lineWidth = 5; c.strokeRect(x, 26, 92, 138); } });
   schreiben(c, zeile, 160, 216, 44, gewinn ? '#b9ffc4' : art === 'riss' ? '#8affc0' : '#ffd77a', { schrift: 'Arial, sans-serif', max: 300 });
   if (art === 'riss') { c.strokeStyle = 'rgba(220,255,235,.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(250, 0); c.lineTo(226, 70); c.lineTo(262, 120); c.lineTo(238, 190); c.moveTo(226, 70); c.lineTo(160, 96); c.lineTo(128, 80); c.moveTo(262, 120); c.lineTo(320, 134); c.stroke(); }

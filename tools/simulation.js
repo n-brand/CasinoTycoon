@@ -1,7 +1,7 @@
 // Spielt das ganze Spiel durch und zeigt, wann welches Zimmer aufgeht.
 //   node tools/simulation.js                 Ablauf mit zwei Spielweisen (rechnet mit erwarteten Einnahmen), eine Zahl dahinter: so viele Stunden
 //   node tools/simulation.js rennen,crash    dasselbe, wenn man diese Spiele der Reihe nach wählt, danach kommen die übrigen wie üblich
-//   node tools/simulation.js reihenfolgen    alle 720 Reihenfolgen der sechs Spiele, verglichen mit der üblichen (docs/raumwahl.md), knapp eine Minute. Nur eine Spielweise: reihenfolgen geplant
+//   node tools/simulation.js reihenfolgen    500 der 5040 Reihenfolgen der sieben Spiele, immer dieselben, verglichen mit der üblichen (docs/raumwahl.md). Mit einer Zahl dahinter mehr oder weniger, 5040 sind alle. Nur eine Spielweise: reihenfolgen geplant
 //   node tools/simulation.js faktor          vergleicht Preisfaktoren für weitere Automaten und Tische
 import * as sp from '../js/spiel.js';
 import { ZIMMER, START_ZIMMER, RATEN, HAUSVORTEIL, AUSBAU, DIA } from '../js/balance.js';
@@ -122,15 +122,20 @@ export function durchspielen(name, stunden = 4, spiele = [], nurBisOffen = false
   return { s, marken, kaeufe, laengstePause };
 }
 
-// ---- Alle Reihenfolgen: mehrere Rechner nebeneinander, höchstens auf der Hälfte der Kerne ----
+// ---- Viele Reihenfolgen: mehrere Rechner nebeneinander, höchstens auf der Hälfte der Kerne ----
 const permutationen = (l) => (l.length < 2 ? [l] : l.flatMap((x, i) => permutationen(l.toSpliced(i, 1)).map((r) => [x, ...r])));
-const RAEUME = [1, 2, 3, 4, 5].map((n) => START_ZIMMER + n); // Raum 2 bis 6, so viele Zimmer sind dann offen
+const RAEUME = ZIMMER.slice(START_ZIMMER).map((_, k) => START_ZIMMER + 1 + k); // Raum 2 bis zum letzten, so viele Zimmer sind dann offen
+function stichprobe(ueblich, viele) { // zuerst die übliche, dann zufällig, aber jedes Mal dieselben
+  const alle = permutationen(ueblich), rng = zufall(20);
+  for (let i = 1; i < alle.length; i++) { const j = i + Math.floor(rng() * (alle.length - i)); [alle[i], alle[j]] = [alle[j], alle[i]]; }
+  return alle.slice(0, viele);
+}
 export function messen(name, spiele) {
   const { marken: m, laengstePause } = durchspielen(name, 4, spiele, true);
   return { spiele, zeiten: RAEUME.map((n) => m[`zimmer${n}`] / 60), anteile: RAEUME.map((n) => m[`anteil${n}`]), pause: laengstePause / 60 };
 }
-async function alleReihenfolgen(name, ueblich) {
-  const offen = permutationen(ueblich), fertig = [];
+async function vieleReihenfolgen(name, ueblich, viele) {
+  const offen = stichprobe(ueblich, viele), fertig = [];
   await Promise.all(Array.from({ length: Math.max(1, Math.floor(availableParallelism() / 2)) }, () => new Promise((ja, nein) => {
     const w = new Worker(new URL(import.meta.url), { workerData: 'reihenfolgen' }), weiter = () => (offen.length ? w.postMessage({ name, spiele: offen.pop() }) : w.terminate().then(ja));
     w.on('error', nein).on('message', (m) => { fertig.push(m); weiter(); });
@@ -138,8 +143,8 @@ async function alleReihenfolgen(name, ueblich) {
   })));
   return fertig;
 }
-async function vergleichen(name) {
-  const ueblich = ZIMMER.filter((z) => z.art === 'spiel').map((z) => z.id), alle = await alleReihenfolgen(name, ueblich), heute = alle.find((r) => r.spiele.join() === ueblich.join());
+async function vergleichen(name, viele) {
+  const ueblich = ZIMMER.filter((z) => z.art === 'spiel').map((z) => z.id), alle = await vieleReihenfolgen(name, ueblich, viele), heute = alle.find((r) => r.spiele.join() === ueblich.join());
   const min = (x) => x.toFixed(1).padStart(5), pz = (x) => `${(x * 100).toFixed(0)} %`.padStart(6), von = (l) => [Math.min(...l), Math.max(...l)];
   console.log(`\n${name}, ${alle.length} Reihenfolgen, verglichen mit ${ueblich.join(', ')}`);
   RAEUME.forEach((_, k) => {
@@ -153,7 +158,8 @@ async function vergleichen(name) {
 
 if (!isMainThread && workerData === 'reihenfolgen') parentPort.on('message', ({ name, spiele }) => parentPort.postMessage(messen(name, spiele)));
 else if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[2] === 'reihenfolgen') {
-  for (const name of Object.keys(spielweisen)) if (!process.argv[3] || process.argv[3] === name) await vergleichen(name);
+  const mehr = process.argv.slice(3), nur = mehr.filter((x) => x in spielweisen);
+  for (const name of Object.keys(spielweisen)) if (!nur.length || nur.includes(name)) await vergleichen(name, mehr.map(Number).find((n) => n > 0) ?? 500);
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const min = (x) => (x === undefined ? '   nie' : (x / 60).toFixed(1).padStart(6)), wahl = process.argv.slice(2).filter((x) => /[a-z]/.test(x)).flatMap((x) => x.split(',')), stunden = process.argv.slice(2).map(Number).find((n) => n > 0) ?? 3;
   for (const name of Object.keys(spielweisen)) {

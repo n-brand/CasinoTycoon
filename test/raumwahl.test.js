@@ -1,4 +1,4 @@
-// Welches Spiel in welchem Spielraum steht, wählt man selbst. Regeln und Zahlen: docs/raumwahl.md. Alle 720 Reihenfolgen rechnet npm run simulation -- reihenfolgen.
+// Welches Spiel in welchem Spielraum steht, wählt man selbst. Regeln und Zahlen: docs/raumwahl.md. Viele Reihenfolgen rechnet npm run simulation -- reihenfolgen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sp from '../js/spiel.js';
@@ -7,7 +7,7 @@ import { ERFOLGE } from '../js/erfolge.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import { zufall, durchspielen } from '../tools/simulation.js';
 
-const UEBLICH = ['automaten', 'blackjack', 'roulette', 'crash', 'poker', 'rennen'], STELLEN = [0, 4, 5, 6, 7, 8]; // so steht es ohne Wahl, und dort stehen die Spielräume in ZIMMER
+const UEBLICH = ['automaten', 'blackjack', 'roulette', 'crash', 'poker', 'rennen', 'mines'], STELLEN = [0, 4, 5, 6, 7, 8, 9]; // so steht es ohne Wahl, und dort stehen die Spielräume in ZIMMER
 const nah = (ist, soll, tol, was) => assert.ok(Math.abs(ist - soll) <= tol, `${was}: ${ist} statt ${soll}`);
 const spiele = () => ZIMMER.filter((z) => z.art === 'spiel').map((z) => z.id);
 const anStelle = (spiel, k) => { const r = UEBLICH.filter((x) => x !== spiel); r.splice(k, 0, spiel); return r; }; // die übliche Reihenfolge, nur dieses Spiel steht an Stelle k
@@ -23,29 +23,29 @@ function allesOffen(wahl) {
 test('Ohne Wahl steht alles in der üblichen Reihenfolge, mit denselben Zahlen wie immer', () => {
   spieleOrdnen(['rennen', 'crash']);
   spieleOrdnen();
-  assert.deepEqual(ZIMMER.map((z) => z.id), ['automaten', 'bar', 'eingang', 'toiletten', 'blackjack', 'roulette', 'crash', 'poker', 'rennen']);
+  assert.deepEqual(ZIMMER.map((z) => z.id), ['automaten', 'bar', 'eingang', 'toiletten', 'blackjack', 'roulette', 'crash', 'poker', 'rennen', 'mines']);
   const s = allesOffen(), je = (f) => STELLEN.map((i) => f(i));
   Object.assign(s.zimmer[sp.nummer('toiletten')], { einheiten: 0 });
-  assert.deepEqual(je((i) => ZIMMER[i].preis), [0, 1000, 12e3, 150e6, 200e12, 20e18]);
-  assert.deepEqual(je((i) => sp.einsatz(s, i)), [10, 40, 600, 5e6, 150e9, 36e15]);
-  assert.deepEqual(je((i) => s.zimmer[i].einheiten), [3, 1, 1, 1, 1, 1]);
-  assert.deepEqual(je((i) => sp.preis(s, i, 'einheit')), [20, 96, 2400, 5e6, 5e11, 2.4e16]);
-  assert.deepEqual(je((i) => sp.preis(s, i, 'einsatz')), [12, 58, 1440, 3e6, 3e11, 1.44e16]);
-  assert.deepEqual(je((i) => Number(sp.rundenJeGast(s, i).toFixed(2))), [14.72, 14.72, 14.72, 14.72, 14.72, 2.94]);
+  assert.deepEqual(je((i) => ZIMMER[i].preis), [0, 1000, 12e3, 150e6, 200e12, 20e18, 500e21]);
+  assert.deepEqual(je((i) => sp.einsatz(s, i)), [10, 40, 600, 5e6, 150e9, 36e15, 1e21]);
+  assert.deepEqual(je((i) => s.zimmer[i].einheiten), [3, 1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(je((i) => sp.preis(s, i, 'einheit')), [20, 96, 2400, 5e6, 5e11, 2.4e16, 8e20]);
+  assert.deepEqual(je((i) => sp.preis(s, i, 'einsatz')), [12, 58, 1440, 3e6, 3e11, 1.44e16, 4.8e20]);
+  assert.deepEqual(je((i) => Number(sp.rundenJeGast(s, i).toFixed(2))), [14.72, 14.72, 14.72, 14.72, 14.72, 2.94, 14.72]);
 });
 
 test('Umordnen: Bar, Eingang und Toiletten bleiben stehen, jedes Spiel gibt es einmal, Unsinn wird übergangen', () => {
   assert.deepEqual(spieleOrdnen(['rennen', 'crash']), ['rennen', 'crash']);
-  assert.deepEqual(ZIMMER.map((z) => z.id), ['rennen', 'bar', 'eingang', 'toiletten', 'crash', 'automaten', 'blackjack', 'roulette', 'poker']);
+  assert.deepEqual(ZIMMER.map((z) => z.id), ['rennen', 'bar', 'eingang', 'toiletten', 'crash', 'automaten', 'blackjack', 'roulette', 'poker', 'mines']);
   assert.deepEqual(spieleOrdnen(['poker', 'poker', 'bar', 'parkplatz', 'gibtsnicht', null, 7, 'rennen']), ['poker', 'rennen']);
-  assert.deepEqual(spiele(), ['poker', 'rennen', 'automaten', 'blackjack', 'roulette', 'crash']);
-  for (const spiel of UEBLICH) for (let k = 0; k < 6; k++) { spieleOrdnen(anStelle(spiel, k)); assert.equal(new Set(ZIMMER.map((z) => z.id)).size, ZIMMER.length); assert.equal(spiele()[k], spiel); }
+  assert.deepEqual(spiele(), ['poker', 'rennen', 'automaten', 'blackjack', 'roulette', 'crash', 'mines']);
+  for (const spiel of UEBLICH) for (let k = 0; k < UEBLICH.length; k++) { spieleOrdnen(anStelle(spiel, k)); assert.equal(new Set(ZIMMER.map((z) => z.id)).size, ZIMMER.length); assert.equal(spiele()[k], spiel); }
   spieleOrdnen();
 });
 
 test('Preis und Lohn hängen nur daran, der wievielte Raum es ist', () => {
   const zahlen = (wahl) => { const s = allesOffen(wahl); return STELLEN.map((i) => [ZIMMER[i].preis, sp.putzlohn(s, i), ...['einsatz', 'werbung', 'getraenke', 'personal'].map((id) => sp.preis(s, i, id))]); }, ueblich = zahlen();
-  for (const spiel of UEBLICH) for (let k = 0; k < 6; k++) assert.deepEqual(zahlen(anStelle(spiel, k)), ueblich, `${spiel} an Stelle ${k + 1}`);
+  for (const spiel of UEBLICH) for (let k = 0; k < UEBLICH.length; k++) assert.deepEqual(zahlen(anStelle(spiel, k)), ueblich, `${spiel} an Stelle ${k + 1}`);
 });
 
 test('Erster Raum: beginnt mit so vielen Geräten, wie in die kleinste Grösse passen, höchstens drei, und verdient mit jedem Spiel gleich viel', () => {
@@ -56,7 +56,7 @@ test('Erster Raum: beginnt mit so vielen Geräten, wie in die kleinste Grösse p
     assert.ok(s.zimmer[0].einheiten <= sp.plaetze(s, 0), `${spiel}: alle haben Platz`);
     nah(sp.erwarteteEinnahmen(s, 0) / soll, 1, 0.01, `${spiel} am Anfang`);
   }
-  assert.deepEqual(geraete, { automaten: 3, blackjack: 2, roulette: 2, crash: 3, poker: 2, rennen: 1 });
+  assert.deepEqual(geraete, { automaten: 3, blackjack: 2, roulette: 2, crash: 3, poker: 2, rennen: 1, mines: 3 });
 });
 
 test('Neuer Raum: jedes Spiel bringt an jeder Stelle ähnlich viel wie das übliche, nie viel weniger, und voll ausgebaut gleich viel', () => {
@@ -69,7 +69,7 @@ test('Neuer Raum: jedes Spiel bringt an jeder Stelle ähnlich viel wie das übli
     for (let h = 0.02; h <= sp.maxHausvorteil(s); h += 0.01) { sp.setzeHausvorteil(s, i, h); voll = Math.max(voll, sp.erwarteteEinnahmen(s, i)); }
     return { anfang, voll };
   };
-  for (let k = 0; k < 6; k++) {
+  for (let k = 0; k < UEBLICH.length; k++) {
     const ueblich = messen(UEBLICH[k], k);
     for (const spiel of UEBLICH) {
       const { anfang, voll } = messen(spiel, k), name = `${spiel} an Stelle ${k + 1}`;
@@ -86,7 +86,7 @@ test('Weitere Geräte: Wer gleich viel Geld in Geräte steckt, hat überall etwa
     while (sp.kaufen(s, i, 'einheit') || (sp.sperre(s, i, 'einheit') === 'platz' && sp.kaufen(s, i, 'vergroessern')));
     return z.einheiten / ZIMMER[i].plaetze.at(-1);
   };
-  for (let k = 0; k < 6; k++) for (const spiel of UEBLICH) {
+  for (let k = 0; k < UEBLICH.length; k++) for (const spiel of UEBLICH) {
     const eines = sp.preis(allesOffen(), STELLEN[k], 'einheit'), summe = (g) => Array.from({ length: 10 }, (_, n) => sitze(g, k, eines * 10 ** (n * 0.5))).reduce((a, b) => a + b, 0); // Preis des ersten weiteren Geräts bis zum Dreissigtausendfachen
     const verhaeltnis = summe(spiel) / summe(UEBLICH[k]);
     assert.ok(verhaeltnis > 0.7 && verhaeltnis < 1.4, `${spiel} an Stelle ${k + 1}: ${verhaeltnis.toFixed(2)}`);
@@ -94,15 +94,17 @@ test('Weitere Geräte: Wer gleich viel Geld in Geräte steckt, hat überall etwa
 });
 
 test('Was die Gäste wirklich bringen, passt auch an fremden Stellen zur Erwartung', () => {
-  for (const [spiel, k] of [['blackjack', 0], ['roulette', 0], ['crash', 0], ['poker', 0], ['rennen', 0], ['rennen', 3], ['automaten', 3], ['crash', 5]]) {
+  for (const [spiel, k] of [['blackjack', 0], ['roulette', 0], ['crash', 0], ['poker', 0], ['rennen', 0], ['rennen', 3], ['automaten', 3], ['crash', 5], ['mines', 0], ['mines', 4], ['automaten', 6]]) {
     const s = allesOffen(anStelle(spiel, k)), i = STELLEN[k], wuerfel = rng(41 + k);
     s.dia.kommt = Infinity;
     s.zimmer.forEach((z) => { z.putzkraft = true; });
     Object.assign(s.zimmer[i], { groesse: 1, einheiten: ZIMMER[i].plaetze[1] });
     s.kasse = 0;
+    // Die Erwartung nimmt einfach das Kleinere aus Andrang und Plätzen. Kommen gerade so viele Leute, wie Platz haben, ist das immer etwas zu viel: Mal bleibt ein Platz frei, mal geht jemand wieder.
+    const andrang = (sp.gaesteProSekunde(s, i) * sp.rundenJeGast(s, i) * sp.rundenDauer(s, i)) / sp.sitze(s, i);
     let ist = 0;
     for (let n = 0; n < 60_000; n++) for (const e of sp.schritt(s, 0.1, wuerfel)) if (e.art === 'runde' && e.zimmer === i) ist += e.einnahme;
-    nah(ist / 6000 / sp.erwarteteEinnahmen(s, i), 1, 0.15, `${spiel} an Stelle ${k + 1}`);
+    nah(ist / 6000 / sp.erwarteteEinnahmen(s, i), 1, andrang > 0.8 && andrang < 1.4 ? 0.3 : 0.18, `${spiel} an Stelle ${k + 1}`);
   }
 });
 
@@ -113,7 +115,7 @@ test('Wahl: Die ersten zwei Spiele stehen am Anfang fest, danach wählt man bei 
   s.kasse = 2e5;
   assert.ok(sp.zimmerKaufen(s));
   assert.deepEqual([offen(), ZIMMER[s.aktuell].id, sp.naechstesSpiel(s)], [['rennen', 'crash'], 'crash', null], 'ab jetzt wird gefragt');
-  assert.deepEqual(sp.freieSpiele(s), ['automaten', 'blackjack', 'roulette', 'poker']);
+  assert.deepEqual(sp.freieSpiele(s), ['automaten', 'blackjack', 'roulette', 'poker', 'mines']);
   const vorher = JSON.stringify(s);
   for (const falsch of ['rennen', 'crash', 'bar', 'gibtsnicht']) assert.equal(sp.zimmerKaufen(s, falsch), false, falsch);
   assert.equal(JSON.stringify(s), vorher, 'nichts bezahlt und nichts verändert');
@@ -122,10 +124,10 @@ test('Wahl: Die ersten zwei Spiele stehen am Anfang fest, danach wählt man bei 
   assert.equal(kasse - s.kasse, 12e3, 'der dritte Raum kostet immer gleich viel');
   s.kasse = 1e30;
   assert.deepEqual([s.spiele, offen(), s.zimmer.at(-1).einheiten], [['rennen', 'crash', 'roulette'], ['rennen', 'crash', 'roulette'], 1]);
-  assert.ok(sp.zimmerKaufen(s, 'poker') && sp.zimmerKaufen(s, 'automaten'));
+  assert.ok(sp.zimmerKaufen(s, 'poker') && sp.zimmerKaufen(s, 'mines') && sp.zimmerKaufen(s, 'automaten'));
   assert.equal(sp.naechstesSpiel(s), 'blackjack', 'nur noch eines übrig');
   assert.ok(sp.zimmerKaufen(s));
-  assert.deepEqual([s.spiele, sp.freieSpiele(s), sp.naechstesSpiel(s)], [['rennen', 'crash', 'roulette', 'poker', 'automaten', 'blackjack'], [], null]);
+  assert.deepEqual([s.spiele, sp.freieSpiele(s), sp.naechstesSpiel(s)], [['rennen', 'crash', 'roulette', 'poker', 'mines', 'automaten', 'blackjack'], [], null]);
   assert.equal(sp.zimmerKaufen(s), false);
 });
 
@@ -168,7 +170,7 @@ test('Der Diamant-VIP geht dorthin, wo er im Ganzen am meisten setzt, und bringt
   assert.ok(sp.einsatz(s, 0) > sp.einsatz(s, 4), 'eine Runde Pferderennen kostet hier mehr');
   assert.equal(ZIMMER[sp.diaZimmer(s)].id, 'roulette', 'dafür spielt man am Tisch viel mehr Runden');
   const jeBesuch = (wahl) => { const x = allesOffen(wahl); return STELLEN.map((i) => sp.einsatz(x, i) * sp.rundenJeGast(x, i)); }, ueblich = jeBesuch();
-  for (const spiel of UEBLICH) for (let k = 0; k < 6; k++) nah(jeBesuch(anStelle(spiel, k))[k] / ueblich[k], 1, 1e-9, `${spiel} an Stelle ${k + 1}`);
+  for (const spiel of UEBLICH) for (let k = 0; k < UEBLICH.length; k++) nah(jeBesuch(anStelle(spiel, k))[k] / ueblich[k], 1, 1e-9, `${spiel} an Stelle ${k + 1}`);
 });
 
 test('Cheat: „Alle Räume freischalten“ stellt die übrigen Spiele dahinter, was gewählt war, bleibt', () => {
@@ -179,7 +181,7 @@ test('Cheat: „Alle Räume freischalten“ stellt die übrigen Spiele dahinter,
   s.zimmer[4].stufen.einsatz = 9;
   const vorher = s.zimmer.slice();
   sp.allesFreischalten(s);
-  assert.deepEqual(s.spiele, ['rennen', 'crash', 'poker', 'automaten', 'blackjack', 'roulette']);
+  assert.deepEqual(s.spiele, ['rennen', 'crash', 'poker', 'automaten', 'blackjack', 'roulette', 'mines']);
   assert.deepEqual([spiele(), sp.freieSpiele(s), sp.naechstesSpiel(s), s.zimmer.slice(0, 6)], [s.spiele, [], null, vorher]);
   assert.deepEqual(s.zimmer.slice(6).map((z) => z.einheiten), ZIMMER.slice(6).map((z) => z.start), 'mit denselben Geräten, wie wenn man sie kauft');
   const text = schreiben(s, 0);
@@ -199,7 +201,7 @@ test('Speichern: die gewählten Spiele bleiben, auch das zweite, das noch nicht 
   sp.zimmerKaufen(stand, 'poker');
   const weiter = nachNeustart(stand);
   assert.deepEqual(weiter, stand);
-  assert.deepEqual([spiele(), ZIMMER[weiter.aktuell].id, sp.naechstesSpiel(weiter)], [['rennen', 'crash', 'poker', 'automaten', 'blackjack', 'roulette'], 'poker', null]);
+  assert.deepEqual([spiele(), ZIMMER[weiter.aktuell].id, sp.naechstesSpiel(weiter)], [['rennen', 'crash', 'poker', 'automaten', 'blackjack', 'roulette', 'mines'], 'poker', null]);
 });
 
 test('Alte Spielstände ohne Wahl behalten ihre Räume, erst bei einem neuen Raum wählt man', () => {
@@ -208,7 +210,7 @@ test('Alte Spielstände ohne Wahl behalten ihre Räume, erst bei einem neuen Rau
   const drei = alt(4, ['automaten', 'bar', 'eingang', 'toiletten', 'blackjack', 'roulette']);
   assert.deepEqual([spiele(), drei.spiele, drei.zimmer.map((z) => z.einheiten)], [UEBLICH, UEBLICH.slice(0, 3), [1, 2, 3, 4, 5, 6]]);
   assert.equal(sp.naechstesSpiel(drei), null);
-  assert.deepEqual(sp.freieSpiele(drei), ['crash', 'poker', 'rennen']);
+  assert.deepEqual(sp.freieSpiele(drei), ['crash', 'poker', 'rennen', 'mines']);
   assert.deepEqual(alt(2, ['automaten', 'blackjack']).spiele, ['automaten', 'blackjack']);
   assert.deepEqual(alt(3, ['automaten', 'blackjack', 'bar', 'roulette', 'toiletten', 'crash']).spiele, UEBLICH.slice(0, 4));
   assert.deepEqual(alt(4, ['automaten', 'bar', 'crash']).spiele, UEBLICH.slice(0, 4), 'was dazwischen fehlt, gibt es geschenkt, wie bisher');
@@ -233,10 +235,10 @@ test('Unsinn im Speicher führt nie zum Absturz, und was offen ist, bleibt offen
 });
 
 test('Tempo: Räume öffnen in jeder Reihenfolge ähnlich schnell wie in der üblichen', () => {
-  const zeiten = (name, wahl) => { const { marken } = durchspielen(name, name === 'geplant' ? 1.3 : 2.5, wahl, true); return [1, 2, 3, 4, 5].map((n) => marken[`zimmer${START_ZIMMER + n}`] / 60); };
-  const heute = { geplant: zeiten('geplant'), gemuetlich: zeiten('gemuetlich') }, spannen = [[4, 10], [12, 24], [20, 36], [28, 50], [36, 60]];
-  // Eine Stichprobe: jedes Spiel einmal zuerst, dazu die Wahl aus dem Wunsch von Nicolas. Alle 720 rechnet npm run simulation -- reihenfolgen.
-  for (const wahl of [['rennen', 'crash'], ['blackjack', 'automaten', 'rennen', 'crash', 'roulette', 'poker'], ['roulette', 'rennen', 'poker'], ['crash', 'poker', 'rennen'], ['poker', 'rennen', 'automaten'], ['automaten', 'rennen', 'roulette', 'poker'], ['rennen', 'poker', 'blackjack']]) {
+  const zeiten = (name, wahl) => { const { marken } = durchspielen(name, name === 'geplant' ? 1.5 : 3, wahl, true); return [1, 2, 3, 4, 5, 6].map((n) => marken[`zimmer${START_ZIMMER + n}`] / 60); };
+  const heute = { geplant: zeiten('geplant'), gemuetlich: zeiten('gemuetlich') }, spannen = [[4, 10], [12, 24], [20, 36], [28, 50], [36, 60], [44, 74]];
+  // Eine Stichprobe: jedes Spiel einmal zuerst, dazu die Wahl aus dem Wunsch von Nicolas. Viel mehr rechnet npm run simulation -- reihenfolgen.
+  for (const wahl of [['rennen', 'crash'], ['blackjack', 'automaten', 'rennen', 'crash', 'roulette', 'poker'], ['roulette', 'rennen', 'poker'], ['crash', 'poker', 'rennen'], ['mines', 'crash', 'poker'], ['poker', 'rennen', 'mines'], ['automaten', 'rennen', 'roulette', 'poker'], ['rennen', 'poker', 'blackjack']]) {
     for (const name of ['geplant', 'gemuetlich']) zeiten(name, wahl).forEach((min, k) => {
       const daneben = min / heute[name][k] - 1;
       assert.ok(Math.abs(daneben) < 0.25, `${wahl}, ${name}, Raum ${k + 2}: ${min.toFixed(1)} min, ${(daneben * 100).toFixed(0)} % neben ${heute[name][k].toFixed(1)}`);

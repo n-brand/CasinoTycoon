@@ -1,7 +1,7 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Aufgaben, Büro, Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK, CRASH } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK, CRASH, MINES } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
@@ -40,9 +40,9 @@ const REITER = ['raeume', 'aktionen', 'statistik'];
 const CHEAT_BETRAEGE = [1e6, 1e9, 1e12, 1e18, 1e24];
 const MENGEN = [[1, '1'], [10, '10'], [Infinity, 'Max.']];
 const KAEUFE = ['einheit', 'vergroessern', ...sp.STUFEN];
-const SPIELNAME = { automat: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker', rennen: 'Pferderennen' };
+const SPIELNAME = { automat: 'Slots', blackjack: 'Blackjack', roulette: 'Roulette', crash: 'Crash', poker: 'Poker', rennen: 'Pferderennen', mines: 'Mines' };
 // Was oben auf dem Gerät steht, je Ausführung wie im Raum. Tische tragen immer den Namen des Spiels.
-const GERAETESCHILD = { automat: ['Slots', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'], rennen: ['Eselrennen', 'Ponyrennen', 'Renntag', 'Neon-Derby', 'Goldpokal', 'Einhorn-Derby'] };
+const GERAETESCHILD = { automat: ['Slots', 'Casino', 'Goldene Sieben', 'Neon 777', 'Royal', 'Diamant'], crash: ['Crash', 'Crash', 'Höhenflug', 'Startrampe', 'Goldrakete', 'Mutterschiff'], rennen: ['Eselrennen', 'Ponyrennen', 'Renntag', 'Neon-Derby', 'Goldpokal', 'Einhorn-Derby'], mines: ['Mines', 'Mines', 'Grubenglück', 'Neonmine', 'Goldmine', 'Diamantmine'] };
 const SPIELHINWEIS = {
   automat: 'Der Hausvorteil ändert die Chancen, die Gewinne bleiben gleich.',
   blackjack: 'Näher an 21 als der Dealer gewinnt. Er zieht bis 17, ein Ass zählt 1 oder 11. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
@@ -50,6 +50,7 @@ const SPIELHINWEIS = {
   crash: `Wann der Flieger abstürzt, wird in Sekunden ausgelost, egal wie hoch er ist. Mal steigt er langsam, mal schiesst er plötzlich hoch, höchstens ${CRASH.schub.gross.at(-1)[2]}-fach in einer Sekunde, und nur dabei kann er nicht abstürzen. Aussteigen kannst du jederzeit, kein Moment ist im Schnitt besser als ein anderer. Der Hausvorteil ist die Chance, dass er gar nicht erst abhebt. Wechselst du den Tab oder schliesst das Fenster, steigst du aus.`,
   poker: 'Tipp an, welche Karten du behältst, die anderen werden einmal getauscht. Die Chancen gelten, wenn du dem Tipp folgst. Der Hausvorteil ändert nur den Gewinn, nie die Karten.',
   rennen: 'Alle im Raum wetten auf dasselbe Rennen, dein Klick gibt den Start frei. Ausgelost wird nach den Chancen, egal worauf jemand setzt.',
+  mines: `Unter den ${MINES.felder} Feldern liegen so viele Bomben, wie du wählst, unter allen anderen Diamanten. Wo sie liegen, steht vor dem ersten Feld fest. Jeder Diamant erhöht den Gewinn, auszahlen kannst du nach jedem. Bei einer Bombe ist der Einsatz weg. Keine Wahl ist im Schnitt besser als eine andere. Der Hausvorteil ändert nur den Gewinn, nie die Bomben.`,
 };
 
 const VORTEIL = {
@@ -60,7 +61,7 @@ const VORTEIL = {
 };
 
 // Bild eines Zimmers: dasselbe wie beim Kauf eines Automaten, Tisches oder einer Theke
-const zimmerbild = (i) => ({ automat: 'automaten', crash: 'automaten', bar: 'getraenke', wc: 'kabine', eingang: 'tuer', parkplatz: 'auto', rennen: 'pferd' })[ZIMMER[i].spiel] ?? 'tisch';
+const zimmerbild = (i) => ({ automat: 'automaten', crash: 'automaten', mines: 'automaten', bar: 'getraenke', wc: 'kabine', eingang: 'tuer', parkplatz: 'auto', rennen: 'pferd' })[ZIMMER[i].spiel] ?? 'tisch';
 const bildSetzen = (el, bild, liste = VERBESSERUNGSBILD) => { if (el.dataset.bild !== bild) { el.dataset.bild = bild; el.innerHTML = liste[bild]; } };
 // Einfache Striche für Knöpfe, zu denen es kein Bild in symbole.js gibt
 const LINIE = {
@@ -826,6 +827,7 @@ function spielenZeichnen(s) {
   }
   const betrag = sp.eigenerEinsatz(s, einsatzProzent);
   setzen($('einsatzBetrag'), geld(s.offen.betrag || betrag)); // während einer Runde der gesetzte Betrag
+  $('einsatzBetrag').classList.toggle('lang', $('einsatzBetrag').textContent.length > 12); // „7.40 Quadrio. $“
   setzen($('einsatzAnteil'), s.offen.betrag ? 'liegt im Spiel' : `${einsatzProzent} % deiner Kasse`);
   $('einsatzMinus').disabled = einsatzProzent <= 1;
   $('einsatzPlus').disabled = einsatzProzent >= EIGENER_EINSATZ.max;

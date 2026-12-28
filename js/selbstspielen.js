@@ -1,16 +1,17 @@
 // Die Spiele zum Selbstspielen, je Zimmer eines. Zeichnet das Spielfeld und meldet den Faktor, das Geld bucht die Spiellogik.
-//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.design() -> Ausführung des Geräts, 0 bis 5
-//   Nur beim Rennen: api.zimmer() -> { rennen, hausvorteil }    api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null    api.raum({ tier, laeuft })    api.verpasst()
-import { SYMBOLE, RENNEN, CRASH } from './balance.js';
+//   api.einsetzen() -> { betrag, vorteil } oder null    api.abrechnen(faktor) -> Gewinn    api.klang(name)    api.design() -> Ausführung des Geräts, 0 bis 5    api.zimmer() -> { hausvorteil, rennen }
+//   Nur beim Rennen: api.mitwetten(tier)    api.ausgang() -> { faktor, name } oder null, solange es läuft    api.lage() -> Rang je Tier oder null    api.raum({ tier, laeuft })    api.verpasst()
+import { SYMBOLE, RENNEN, CRASH, MINES } from './balance.js';
 import { runde } from './automat.js';
 import {
   karteZiehen, karteText, karteRot, handWert, blackjackTipp, blackjackErgebnis, dealerSpielen,
   WETTEN, ROT, RAD, kugelWerfen, rouletteErgebnis, crashRunde, blattZiehen, rennQuote,
 } from './spiele.js';
 import { tauschErgebnis, tauschTipp } from './poker.js';
-import { WALZENBILD } from './symbole.js';
+import { minesChance, minesFaktor, minesRunde } from './mines.js';
+import { WALZENBILD, VERBESSERUNGSBILD } from './symbole.js';
 import { flugMalen, FLUGSTILE } from './teile/flieger.js';
-import { geld, faktorText, dauer } from './zahlen.js';
+import { geld, faktorText, prozent, dauer } from './zahlen.js';
 
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const warten = (ms) => new Promise((r) => setTimeout(r, ruhig.matches ? 0 : ms));
@@ -316,6 +317,77 @@ const BAUEN = {
     ];
   },
 
+  // 30 verdeckte Felder mit Diamanten und Bomben, wie viele Bomben es sind, wählt man. Wo sie liegen, steht beim Start fest (mines.js). Nach jedem Diamanten kann man auszahlen oder das nächste Feld aufdecken.
+  mines(feld, api) {
+    const { von, bis, anfangs } = MINES.bomben, viele = (n) => `${n} ${n === 1 ? 'Diamant' : 'Diamanten'}`;
+    feld.innerHTML = `<div class="minenfeld"><div class="minen" role="group" aria-label="Felder"></div>
+      <div class="minenwahl"><label><b></b><input type="range" min="${von}" max="${bis}" value="${anfangs}" aria-label="Zahl der Bomben"></label><p><span></span> <b></b> <i></i></p></div></div>`;
+    const regler = feld.querySelector('input'), [wahl, was, faktor, chance] = ['label b', 'p span', 'p b', 'p i'].map((w) => feld.querySelector(w));
+    let bomben = anfangs, runde = null, laeuft = false; // runde bleibt nach dem Ende liegen, dann sieht man alle Felder
+    const felder = Array.from({ length: MINES.felder }, (_, i) => {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.disabled = true;
+      el.setAttribute('aria-label', `Feld ${i + 1}`);
+      el.addEventListener('click', () => aufdecken(i));
+      return el;
+    });
+    feld.querySelector('.minen').replaceChildren(...felder);
+    function zeigen() {
+      felder.forEach((el, i) => {
+        const offen = runde?.offen.has(i), art = runde && (offen || !laeuft) ? (runde.bombe[i] ? 'bombe' : 'diamant') : '', klasse = `${art}${!offen ? '' : art === 'bombe' ? ' offen knall' : ' offen'}`;
+        el.disabled = !laeuft;
+        if (el.className === klasse) return;
+        el.className = klasse;
+        el.innerHTML = art ? VERBESSERUNGSBILD[art] : '';
+        el.setAttribute('aria-label', `Feld ${i + 1}${art ? `: ${art === 'bombe' ? 'Bombe' : 'Diamant'}` : ''}`);
+      });
+    }
+    function zeichnen() { // kommt mit jedem Takt, darum nur schreiben, was sich ändert
+      const { hausvorteil = 0 } = api.zimmer();
+      for (const [el, text] of [
+        [wahl, `${bomben} Bomben`], [was, laeuft && runde.diamanten() ? 'Nächster Diamant' : 'Erster Diamant'],
+        [faktor, faktorText(laeuft ? runde.naechster() : minesFaktor(hausvorteil, bomben, 1))], [chance, `Chance ${prozent(laeuft ? runde.chance() : minesChance(bomben, 1), 0)}`],
+      ]) if (el.textContent !== text) el.textContent = text;
+      regler.disabled = laeuft;
+    }
+    function aufdecken(i) {
+      const art = laeuft && runde.aufdecken(i);
+      if (!art) return;
+      if (art === 'diamant') api.klang('diamant', runde.diamanten());
+      if (runde.vorbei()) return schluss();
+      zeigen();
+      api.sagen(`${viele(runde.diamanten())}: ${faktorText(runde.faktor())}`);
+      api.sperren(false); // auf dem Knopf steht, was man jetzt bekommt
+    }
+    function schluss() { // ausgezahlt, alle gefunden oder eine Bombe
+      const mal = runde.faktor(), n = runde.diamanten();
+      laeuft = false;
+      zeigen();
+      if (!mal) api.klang('bombe');
+      api.fertig(mal, mal ? `${viele(n)} bei ${bomben} Bomben` : `Bombe beim ${n + 1}. Feld`);
+    }
+    regler.addEventListener('input', () => {
+      bomben = Math.min(bis, Math.max(von, Math.round(Number(regler.value)) || von));
+      runde = null;
+      zeigen();
+      zeichnen();
+    });
+    return Object.assign([
+      { text: 'Starten', start: true, tun() {
+        const e = api.einsetzen();
+        if (!e) return;
+        runde = minesRunde(e.vorteil, bomben);
+        laeuft = true;
+        zeigen();
+        api.klang('hebel');
+        api.sagen('Deck ein Feld auf');
+        api.sperren(false);
+      } },
+      { text: () => (laeuft ? `${geld(api.einsatz * runde.faktor())} auszahlen` : 'Auszahlen'), warten: () => (laeuft && !runde.diamanten() ? 'Auszahlen' : ''), tun: schluss },
+    ], { zeichnen });
+  },
+
   // Das eigene Rennen ist dasselbe, auf das alle im Raum wetten. Der Klick beendet nur die Pause, wer gewinnt, meldet die Spiellogik.
   rennen(feld, api) {
     feld.innerHTML = `<div class="renner" role="group" aria-label="Auf wen setzt du?">${RENNEN.namen.map((name, i) => `<button type="button"><b style="background:#${RENNEN.farben[i].toString(16).padStart(6, '0')}">${i + 1}</b><span>${name}</span><small></small></button>`).join('')}</div>`;
@@ -364,7 +436,7 @@ export function spielBauen(art, { feld, knoepfe, ergebnis, einsetzen, abrechnen,
       zustand = 'bereit';
       const betrag = api.einsatz, gewinn = abrechnen(faktor);
       ergebnis.className = `ergebnis${faktor > 1 ? ' gewonnen' : ''}`;
-      ergebnis.textContent = faktor > 1 ? `${name === 'Gewonnen' ? '' : `${name}: `}${geld(gewinn)} gewonnen` : faktor === 1 ? `${name}, ${geld(betrag)} zurück` : `${name ? `${name}. ` : ''}Kein Gewinn, ${geld(betrag)} eingesetzt`;
+      ergebnis.textContent = faktor > 1 ? `${name === 'Gewonnen' ? '' : `${name}: `}${geld(gewinn)} gewonnen` : faktor === 1 ? `${name}, ${geld(betrag)} zurück` : faktor > 0 ? `${name}: ${geld(gewinn)} von ${geld(betrag)} zurück` : `${name ? `${name}. ` : ''}Kein Gewinn, ${geld(betrag)} eingesetzt`;
       aktualisieren();
     },
   };

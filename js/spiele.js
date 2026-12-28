@@ -4,8 +4,9 @@
 //   ziehen(h, rng)  -> { faktor, name, kurz, walzen? }, eine Runde eines Gastes
 //   selbst(h)       -> wie tabelle, wenn man selbst anders spielt als die Gäste (Poker mit Tauschen)
 import * as automat from './automat.js';
-import { RENNEN, CRASH } from './balance.js';
+import { RENNEN, CRASH, MINES } from './balance.js';
 import { tauschTabelle } from './poker.js';
+import { minesChance, minesFaktor, minesRunde } from './mines.js';
 
 const waehlen = (liste, rng) => liste[Math.floor(rng() * liste.length)];
 const merken = (f) => { const m = new Map(); return (h) => { if (!m.has(h)) m.set(h, f(h)); return m.get(h); }; };
@@ -223,6 +224,22 @@ const crash = {
   },
 };
 
+// ---- Mines ----
+// Ein Gast nimmt sich vor, wie viele Diamanten er finden will, und deckt irgendwelche Felder auf. felder: [Nummer, Bombe?] der Reihe nach, so steht es auf dem Automaten.
+const minesName = (bomben, diamanten) => `${diamanten} ${diamanten === 1 ? 'Diamant' : 'Diamanten'} bei ${bomben} Bomben`;
+const mines = {
+  tabelle: merken((h) => MINES.gaeste.map(([bomben, diamanten]) => ({ name: minesName(bomben, diamanten), chance: minesChance(bomben, diamanten), faktor: minesFaktor(h, bomben, diamanten) }))),
+  ziehen(h, rng) {
+    const [bomben, ziel] = waehlen(MINES.gaeste, rng), r = minesRunde(h, bomben, rng), felder = [];
+    while (!r.vorbei() && r.diamanten() < ziel) {
+      const i = Math.floor(rng() * MINES.felder), was = r.aufdecken(i);
+      if (was) felder.push([i, was === 'bombe']);
+    }
+    const faktor = r.faktor();
+    return { faktor, name: minesName(bomben, ziel), kurz: faktor ? `${hundertstel(faktor)}×` : 'Bombe', felder };
+  },
+};
+
 // ---- Poker: fünf Karten, bezahlt wird nach Blatt ----
 const ALLE = 2598960; // mögliche Blätter aus 52 Karten
 const BLAETTER = [
@@ -292,5 +309,5 @@ const rennen = {
 
 export const SPIELE = {
   automat: { tabelle: merken(automat.gewinntabelle), ziehen: (h, rng) => ({ ...automat.runde(h, rng), kurz: '' }) },
-  blackjack, roulette, crash, poker, rennen,
+  blackjack, roulette, crash, poker, rennen, mines,
 };

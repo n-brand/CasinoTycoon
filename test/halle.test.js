@@ -30,7 +30,7 @@ function spielen(s, sekunden, { dunkel = false, rng = () => 0.5, je } = {}) {
 }
 // ---- Ablesen, was im Raum steht ----
 const zuHebel = new Map(), ersteForm = (o) => { let g; o.traverse((x) => { g ??= x.isMesh ? x.geometry : undefined; }); return g; };
-for (const spiel of ['automat', 'crash']) for (let g = 0; g < 6; g++) zuHebel.set(ersteForm(automatHolen({ generation: g, farbe: 1, spiel }).hebel), g);
+for (const spiel of ['automat', 'crash', 'mines']) for (let g = 0; g < 6; g++) zuHebel.set(ersteForm(automatHolen({ generation: g, farbe: 1, spiel }).hebel), g);
 function automaten() {
   const liste = [];
   B.szene.traverse((o) => {
@@ -346,7 +346,7 @@ test('Speicher: Bilder früherer Generationen bleiben nicht auf der Grafikkarte,
   s.dia.kommt = Infinity;
   const bar = () => { s.aktuell = sp.nummer('bar'); halle.zeichnen(s); laufen(0.1); return gross(); };
   const anfang = bar();
-  for (const id of ['blackjack', 'roulette', 'poker', 'automaten', 'crash']) {
+  for (const id of ['blackjack', 'roulette', 'poker', 'automaten', 'crash', 'mines']) {
     const nr = sp.nummer(id), z = s.zimmer[nr];
     Object.assign(z, { groesse: 1, einheiten: 4 });
     s.aktuell = nr; halle.zeichnen(s); laufen(0.1);

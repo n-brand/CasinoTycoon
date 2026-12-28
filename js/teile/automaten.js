@@ -1,4 +1,4 @@
-// Die Spielautomaten und Crash-Automaten in sechs Generationen, von der Blechkiste bis zum Diamanten. Welche gilt, sagt js/aussehen.js.
+// Die Spielautomaten, Crash- und Mines-Automaten in sechs Generationen, von der Blechkiste bis zum Diamanten. Welche gilt, sagt js/aussehen.js.
 // Schlank für die Reihen. Front nach -z, Boden bei 0.
 import * as THREE from 'three';
 import { canvasTex } from './helfer.js';
@@ -33,7 +33,46 @@ function hof(farbe, breite, kraft, x, y, z) {
   return s;
 }
 
-// ---- 1 Blechkiste und Papierflieger: Rost, Klebeband, eine Holzkiste als Sockel ----
+// ---- Obendrauf bei Mines: Bombe, Spitzhacke und Lore ----
+// Funke am Ende einer Lunte: zwei gekreuzte Spitzen, die flackern
+const funke = (s, farbe, q, x, y, z = 0) => { for (const [a, b] of [[1, 0.26], [0.26, 1]]) s.put(licht(farbe, 'flackern'), new THREE.OctahedronGeometry(q).scale(a, b, 0.26), x, y, z, 0, 0, 0.4); };
+// Runde Bombe mit Mitte auf der Höhe y. kipp: so weit neigt sich die Lunte zur Seite
+function bombe(s, R, { kugel, kappe, lunte }, y, kipp) {
+  const b = sammler(), lage = new THREE.Group();
+  if (kugel) s.put(kugel, new THREE.SphereGeometry(R, 14, 10), 0, y, 0);
+  b.put(kappe, drehteil([[R * 0.3, 0], [R * 0.33, R * 0.1], [R * 0.3, R * 0.26], [0, R * 0.27]], 'y', 9), 0, R * 0.9, 0);
+  b.put(lunte, rohr([[0, R * 1.12, 0], [R * 0.08, R * 1.4, 0], [R * 0.4, R * 1.56, 0], [R * 0.75, R * 1.4, 0]], R * 0.075, 7, 5));
+  funke(b, 0xffc040, R * 0.36, R * 0.8, R * 1.36);
+  lage.position.y = y;
+  lage.rotation.z = kipp;
+  s.dazu(b, lage);
+}
+// Spitzhacke, Stielende bei x, y, z, der Kopf ist oben
+function hacke(s, lang, stiel, eisen, x, y, z, rx, rz) {
+  const h = sammler(), lage = new THREE.Group(), k = lang / 0.5, kopf = new THREE.Shape();
+  kopf.moveTo(-0.2 * k, 0.4 * k); kopf.quadraticCurveTo(0, 0.6 * k, 0.2 * k, 0.4 * k); kopf.quadraticCurveTo(0, 0.51 * k, -0.2 * k, 0.4 * k);
+  h.put(stiel, new THREE.BoxGeometry(0.026 * k, lang, 0.026 * k), 0, lang / 2, 0);
+  h.put(eisen, new THREE.ExtrudeGeometry(kopf, { depth: 0.03 * k, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -0.015 * k));
+  h.put(eisen, new THREE.BoxGeometry(0.05 * k, 0.07 * k, 0.044 * k), 0, 0.478 * k, 0);
+  lage.position.set(x, y, z);
+  lage.rotation.set(rx, 0, rz);
+  s.dazu(h, lage);
+}
+// Lore auf einem Stück Gleis über dem Bogen. inhalt(s, y): was darin liegt, y ist ihr Rand
+function lore(s, { wanne, rand, rad, gleis, schwelle }, inhalt) {
+  const y0 = 2.052, u = y0 + 0.062, o = u + 0.125, unten = [0.115, 0.062], oben = [0.17, 0.088], eck = ([a, b], y) => [[-a, y, -b], [a, y, -b], [a, y, b], [-a, y, b]], U = eck(unten, u), O = eck(oben, o), klein = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  for (const x of [-0.24, -0.08, 0.08, 0.24]) s.put(schwelle, klein(0.034, 0.016, 0.21), x, y0 - 0.013, 0);
+  for (const x of [-0.24, 0.24]) for (const z of [-0.07, 0.07]) s.put(schwelle, klein(0.026, 0.09, 0.026), x, y0 - 0.06, z); // Stützen, denn der Bogen fällt zur Seite hin ab
+  for (const z of [-0.066, 0.066]) s.put(gleis, klein(0.56, 0.014, 0.014), 0, y0 + 0.002, z);
+  for (const x of [-0.085, 0.085]) for (const z of [-0.066, 0.066]) s.put(rad, glatt(drehteil([[0, -0.014], [0.033, -0.008], [0.033, 0.008], [0, 0.012]], 'z', 8), 50), x, y0 + 0.041, z);
+  s.put(wanne, vielflach([U, O, ...U.map((p, i) => [p, U[(i + 1) % 4], O[(i + 1) % 4], O[i]])], [0, (u + o) / 2, 0]));
+  s.put(rand, quader(0.36, 0.018, 0.196, 0.004), 0, o, 0);
+  for (const x of [-0.13, 0, 0.13]) s.put(rand, klein(0.014, 0.12, 0.008), x, (u + o) / 2, -0.079, -0.2);
+  inhalt(s, o + 0.012);
+}
+const HAUFEN = [[-0.1, 0.012, 0.03], [0.02, 0.014, 0.04], [0.115, 0.01, 0.02], [-0.045, 0.02, -0.035], [0.07, 0.022, -0.04], [-0.128, 0.004, -0.045], [0.132, 0.002, -0.05], [-0.01, 0.062, 0], [0.058, 0.052, 0.015], [-0.068, 0.05, 0.01]]; // so liegen die Steine in der Lore
+
+// ---- 1 Blechkiste, Papierflieger und Spitzhacke: Rost, Klebeband, eine Holzkiste als Sockel ----
 const BILD = { blech: [0, 0, 256, 512], holz: [256, 0, 256, 200], schild: [256, 204, 256, 80], zettel: [256, 292, 180, 112] }, BLECH = new THREE.MeshStandardMaterial();
 // Ausschnitt eines Bildes auf eine Form legen, lage rechnet aus dem Ort zwei Zahlen von 0 bis 1
 function auflegen(geo, [x, y, b, h], lage, gross = 512) {
@@ -61,17 +100,17 @@ function blechstoff(farbe, spiel) {
     });
     feld(BILD.holz, (b, h) => { c.fillStyle = '#8d6a42'; c.fillRect(0, 0, b, h); for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(50,30,12,${r() * 0.28})`; c.fillRect(0, r() * h, b, 1 + r() * 2); } });
     feld(BILD.schild, (b, h) => {
-      const pappe = spiel === 'crash';
+      const pappe = spiel !== 'automat';
       c.fillStyle = pappe ? '#b98f5a' : '#2a1a12'; c.fillRect(0, 0, b, h);
-      schreiben(c, pappe ? 'CRASH' : 'CASINO', b / 2, h / 2 + 3, pappe ? 58 : 52, pappe ? '#1d1a3a' : '#c79a52', { schrift: pappe ? "'Segoe Print', 'Comic Sans MS', cursive" : 'Georgia, serif', max: b - 16 });
+      schreiben(c, pappe ? spiel.toUpperCase() : 'CASINO', b / 2, h / 2 + 3, pappe ? 58 : 52, pappe ? '#1d1a3a' : '#c79a52', { schrift: pappe ? "'Segoe Print', 'Comic Sans MS', cursive" : 'Georgia, serif', max: b - 16 });
       if (!pappe) for (let i = 0; i < 130; i++) { c.fillStyle = `rgba(42,26,18,${0.4 + r() * 0.6})`; c.fillRect(r() * b, r() * h, 2 + r() * 10, 1 + r() * 3); }
     });
     feld(BILD.zettel, (b, h) => { c.fillStyle = '#e8dfb6'; c.fillRect(0, 0, b, h); for (const [i, z] of ['Hebel', 'klemmt!'].entries()) schreiben(c, z, b / 2, 36 + i * 42, 34, '#2c2a55', { schrift: "'Segoe Print', 'Comic Sans MS', cursive", max: b - 14 }); });
   }, 512, 512));
   return bleche.get(name);
 }
-function schaebig(crash) {
-  const s = sammler(), k = sammler(), kiste = new THREE.Group(), blech = { bild: BLECH }, holz = (w, h, d) => auflegen(quader(w, h, d, 0.006), BILD.holz, (x, y, z) => [(x + z) * 0.9 + 0.5, y * 1.3 + 0.5]), band = { farbe: 0xa9adb0, metall: 0.35, rau: 0.55 };
+function schaebig(spiel) {
+  const fernseher = spiel !== 'automat', s = sammler(), k = sammler(), kiste = new THREE.Group(), blech = { bild: BLECH }, holz = (w, h, d) => auflegen(quader(w, h, d, 0.006), BILD.holz, (x, y, z) => [(x + z) * 0.9 + 0.5, y * 1.3 + 0.5]), band = { farbe: 0xa9adb0, metall: 0.35, rau: 0.55 };
   // Holzkiste
   for (const y of [0.09, 0.27, 0.45]) {
     s.put(blech, holz(0.8, 0.165, 0.025), 0, y, -0.33, 0, 0, (y - 0.27) * 0.04);
@@ -81,13 +120,20 @@ function schaebig(crash) {
   for (const q of [-1, 1]) s.put(blech, holz(0.07, 0.54, 0.03), q * 0.34, 0.27, -0.35);
   s.put(blech, holz(0.82, 0.025, 0.7), 0, 0.555, 0);
   let anzeige, art = 'fenster';
-  if (crash) { // alter Fernseher mit Antenne, daran hängt ein Papierflieger
+  if (fernseher) { // alter Fernseher mit einem Schild aus Karton
     k.put(blech, auflegen(rund(0.7, 0.58, 0.5, 0.05, 1), BILD.blech, (x, y, z) => [(x + 0.36 + (z + 0.25) * 0.6) / 1.1, (y + 0.3) / 0.62]), 0, 0.31, 0);
     k.put(STOFF.schwarz, rahmen(0.54, 0.45, 0.46, 0.35, 0.03, 0.05, 0.006), -0.05 + 0.02, 0.33, -0.255);
     anzeige = vorne(0.47, 0.36).translate(-0.03, 0.33, -0.256);
     art = 'riss';
     for (const y of [0.45, 0.35]) k.put(STOFF.eisen, drehteil([[0.026, 0], [0.024, 0.02], [0, 0.022]], 'z', 12), -0.29, y, -0.25);
     k.put(blech, auflegen(vorne(0.42, 0.13), BILD.schild, (x, y) => [0.5 - x / 0.42, y / 0.13 + 0.5]), 0.04, 0.655, -0.2, 0.12, 0, 0.05);
+  }
+  if (spiel === 'mines') { // darauf ein Haufen Steine, in dem die Spitzhacke steckt, dazwischen funkelt etwas
+    const stein = [{ farbe: 0x8b8780, metall: 0, rau: 0.95 }, { farbe: 0x6a665f, metall: 0, rau: 0.95 }, { farbe: 0xa39d92, metall: 0, rau: 0.95 }];
+    for (const [i, [x, y, z, q]] of [[-0.12, 0.62, 0.04, 0.085], [0.05, 0.625, 0.07, 0.1], [0.19, 0.615, 0.02, 0.07], [-0.24, 0.61, 0.09, 0.06], [-0.02, 0.61, -0.06, 0.06], [0.27, 0.605, 0.1, 0.05]].entries()) k.put(stein[i % 3], new THREE.IcosahedronGeometry(q, 0).scale(1, 0.72, 1), x, y, z, i, i * 1.7, 0);
+    for (const [x, y, z] of [[-0.06, 0.665, -0.03], [0.14, 0.65, -0.05]]) k.put(licht(0x9fe6ff), new THREE.OctahedronGeometry(0.03).scale(1, 1.25, 1), x, y, z, 0.2, 0.4, 0.3);
+    hacke(k, 0.5, { farbe: 0x9a6f3e, metall: 0, rau: 0.8 }, STOFF.eisen, 0.02, 0.6, 0.06, -0.1, -0.32);
+  } else if (fernseher) { // mit Antenne, daran hängt ein Papierflieger
     for (const q of [-1, 1]) k.put(STOFF.eisen, rohr([[0, 0.59, 0.05], [q * 0.13, 0.76, 0.05], [q * 0.24, 0.98, 0.05]], 0.006, 4, 5));
     k.put(STOFF.chrom, new THREE.IcosahedronGeometry(0.035, 0), 0.24, 0.99, 0.05); // Alufolie
     const F = [0, 0, -0.3], L = [-0.18, 0.03, 0.2], R = [0.18, 0.03, 0.2], M = [0, 0.03, 0.2], U = [0, -0.07, 0.2], seiten = [[F, L, M], [F, R, M], [F, M, U]], flieger = vielflach([...seiten, ...seiten.map((f) => [...f].reverse())]);
@@ -126,17 +172,17 @@ function schaebig(crash) {
   hebel.put(STOFF.eisen, drehteil([[0.045, -0.02], [0.05, 0.02]], 'x', 12));
   hebel.put(STOFF.eisen, rohr([[-0.01, 0, 0], [-0.03, 0.16, -0.01], [-0.035, 0.36, 0]], 0.012, 4, 5));
   hebel.put(STOFF.schwarz, new THREE.SphereGeometry(0.042, 8, 6), -0.035, 0.38, 0);
-  return { s, anzeige: anzeige.applyMatrix4(kiste.matrix), art, hebel, hebelort: [crash ? -0.38 : -0.36, 1.0, 0], mass: 1.08 };
+  return { s, anzeige: anzeige.applyMatrix4(kiste.matrix), art, hebel, hebelort: [fernseher ? -0.38 : -0.36, 1.0, 0], mass: 1.08 };
 }
 
-// ---- 2 Klassiker und Propeller: das Modell, mit dem das Casino angefangen hat ----
+// ---- 2 Klassiker, Propeller und Bombe: das Modell, mit dem das Casino angefangen hat ----
 const schilder = {};
 const schildstoff = (text) => (schilder[text] ??= new THREE.MeshBasicMaterial({ map: canvasTex(512, 192, (c, b, h) => {
   const v = c.createLinearGradient(0, 0, 0, h); v.addColorStop(0, '#2a0418'); v.addColorStop(1, '#0c0208'); c.fillStyle = v; c.fillRect(0, 0, b, h);
   for (let i = 0; i < 16; i++) for (const y of [16, h - 16]) { c.fillStyle = i % 2 ? '#ffe9a0' : '#ffb02e'; c.beginPath(); c.arc(16 + i * 32, y, 8, 0, 7); c.fill(); }
   schreiben(c, text, b / 2, h / 2 + 4, 100, '#ffd23a', { schein: '#ff2a55', max: b - 40 });
 }) }));
-function klassisch(crash) {
+function klassisch(spiel) {
   const s = sammler(), block = (w, h, d) => quader(w, h, d, 0.01), B = 0.76, T = 0.72, V = -T / 2, dunkel = { farbe: 0x24262c, metall: 0.3, rau: 0.4 };
   s.put(STOFF.schwarz, block(B, 0.12, T), 0, 0.06, 0);
   s.put(STOFF.lack, block(B, 0.8, T), 0, 0.52, 0);
@@ -163,14 +209,21 @@ function klassisch(crash) {
   s.dazu(w, schirm);
   s.put(STOFF.lack, new THREE.CylinderGeometry(0.32, 0.32, B, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.75, 1), 0, 1.68, 0.04);
   s.put(STOFF.lack, block(B, 0.32, 0.06), 0, 1.84, V + 0.08);
-  s.put({ bild: schildstoff(crash ? 'CRASH' : 'CASINO') }, vorne(B - 0.04, 0.3), 0, 1.84, V + 0.045);
+  s.put({ bild: schildstoff(spiel === 'automat' ? 'CASINO' : spiel.toUpperCase()) }, vorne(B - 0.04, 0.3), 0, 1.84, V + 0.045);
   for (const q of [-1, 1]) s.put(LACKLICHT, new THREE.BoxGeometry(0.03, 1.2, 0.03), q * (B / 2 + 0.005), 1.2, V + 0.02);
   const hebel = sammler();
   hebel.put(STOFF.chrom, new THREE.CylinderGeometry(0.06, 0.06, 0.08, 10).rotateZ(Math.PI / 2));
   hebel.put(STOFF.chrom, new THREE.CylinderGeometry(0.017, 0.017, 0.5, 6), -0.04, 0.25, 0);
   hebel.put(STOFF.rot, new THREE.SphereGeometry(0.055, 10, 7), -0.04, 0.52, 0);
   const v = { s, anzeige: vorne(0.56, 0.42).translate(0, 0, -0.028).applyMatrix4(schirm.matrix), art: 'schirm', hebel, hebelort: [-B / 2 - 0.05, 1.1, 0.02], mass: 1.25, beweglich: [] };
-  if (crash) { // Doppeldecker auf einem Ständer, der Propeller dreht
+  if (spiel === 'mines') { // Bombe in einem Ring aus Chrom
+    s.put(STOFF.chrom, drehteil([[0.1, 0], [0.105, 0.03], [0.085, 0.045], [0.07, 0.03]], 'y', 14), 0, 1.905, 0.04);
+    const b = sammler(), lage = new THREE.Group();
+    bombe(b, 0.135, { kugel: { farbe: 0x15161d, metall: 0.45, rau: 0.16 }, kappe: STOFF.chrom, lunte: { farbe: 0xd9b070, metall: 0, rau: 0.9 } }, 2.055, -0.5);
+    lage.position.z = 0.04;
+    s.dazu(b, lage);
+  }
+  if (spiel === 'crash') { // Doppeldecker auf einem Ständer, der Propeller dreht
     const rot = { farbe: 0xc8202a, metall: 0.2, rau: 0.35 }, creme = { farbe: 0xf3e4bd, metall: 0, rau: 0.6 }, f = sammler(), lage = new THREE.Group(), n = 9;
     s.put(STOFF.chrom, rohr([[0, 1.95, 0.06], [0, 2.08, 0.06], [0, 2.14, 0.04]], 0.012, 5, 6));
     f.put(rot, drehteil([[0, -0.24], [0.014, -0.23], [0.045, -0.05], [0.052, 0.09], [0.034, 0.17], [0, 0.175]], 'z', n));
@@ -196,10 +249,15 @@ function klassisch(crash) {
   return v;
 }
 
-// ---- 3 Lichterkasten und Düsenjet: das geschwungene Gehäuse mit Lauflicht ----
-function lichter(crash) {
-  const { s, ...rest } = gehaeuse({ walzen: !crash, bilder: kunst('licht', crash ? 'crash' : 'automat'), stoffe: { kante: LACKLICHT } }), n = 9;
-  if (crash) { // Düsenjet im Steigflug
+// ---- 3 Lichterkasten, Düsenjet und Lore: das geschwungene Gehäuse mit Lauflicht ----
+function lichter(spiel) {
+  const { s, ...rest } = gehaeuse({ walzen: spiel === 'automat', bilder: kunst('licht', spiel), stoffe: { kante: LACKLICHT } }), n = 9;
+  if (spiel === 'mines') { // Lore voller Diamanten, vorne brennt eine Lampe
+    const eisen = { farbe: 0x8a5230, metall: 0.55, rau: 0.5 };
+    lore(s, { wanne: eisen, rand: STOFF.chrom, rad: STOFF.eisen, gleis: STOFF.chrom, schwelle: { farbe: 0x6b4526, metall: 0, rau: 0.85 } }, (s, y) => HAUFEN.forEach(([x, h, z], i) => brillant(s, 0.043 + (i % 3) * 0.006, 6, false, x, y + h, z)));
+    s.put(STOFF.chrom, drehteil([[0.03, 0], [0.03, 0.02], [0.02, 0.024]], 'z', 10), 0, 2.18, -0.075);
+    s.put(licht(0xfff0b0), new THREE.CircleGeometry(0.024, 10).rotateY(Math.PI), 0, 2.18, -0.1);
+  } else if (spiel === 'crash') { // Düsenjet im Steigflug
     const f = sammler(), lage = new THREE.Group(), hell = { farbe: 0xdfe5ea, metall: 0.6, rau: 0.3 }, platte = (p, d) => vielflach([p.map(([x, z]) => [x, d, z]), p.map(([x, z]) => [x, -d, z]), ...p.map(([x, z], i) => { const [u, w] = p[(i + 1) % p.length]; return [[x, d, z], [u, d, w], [u, -d, w], [x, -d, z]]; })], [p.reduce((a, q) => a + q[0], 0) / p.length, 0, p.reduce((a, q) => a + q[1], 0) / p.length]);
     s.put(STOFF.chrom, rohr([[0, 2.02, 0.08], [0, 2.09, 0.08], [0, 2.14, 0.05]], 0.013, 5, 6));
     f.put(hell, drehteil([[0.036, -0.24], [0.05, -0.16], [0.052, 0.06], [0.03, 0.22], [0, 0.32]], 'z', n));
@@ -217,19 +275,26 @@ function lichter(crash) {
     s.put(licht(0xfff9e6, 'lauf', 1), drehteil([[0.026, 0.056], [0.026, 0.088]], 'y', n), 0, 2.036, 0.02);
     s.put(STOFF.chrom, drehteil([[0.028, 0.086], [0.028, 0.093], [0.016, 0.101], [0, 0.103]], 'y', n), 0, 2.036, 0.02);
   }
-  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, beweglich: [], schein: [bodenschein(0xffb060, 2.4, 0.22)] };
+  return { s, ...rest, art: spiel === 'automat' ? 'walzen' : 'schirm', mass: 1.25, beweglich: [], schein: [bodenschein(0xffb060, 2.4, 0.22)] };
 }
 
-// ---- 4 Neon und Neonrakete ----
+// ---- 4 Neon, Neonrakete und Neonbombe ----
 const seitenrohr = (s, x, d, r, stoff, n, seg) => s.put(stoff, rohr(versatz(FRONT, d).filter(([, y]) => y > 0.06).map(([f, y]) => [x, y, -f]), r, n, seg));
 const bogenrohr = (s, e, z, r, stoff, n, seg) => { const [links, ...rest] = bogen(e, 24); s.put(stoff, rohr([...rest, links].map(([x, y]) => [x, y, z]), r, n, seg)); };
-function neon(crash) {
-  const schwarz = { farbe: 0x0d0c1a, metall: 0.5, rau: 0.22 }, { s, ...rest } = gehaeuse({ walzen: false, bilder: kunst('neon', crash ? 'crash' : 'automat'), stoffe: { lack: schwarz, kante: licht(CYAN), gold: STOFF.chrom } }), n = 18, seg = 5;
+function neon(spiel) {
+  const schwarz = { farbe: 0x0d0c1a, metall: 0.5, rau: 0.22 }, { s, ...rest } = gehaeuse({ walzen: false, bilder: kunst('neon', spiel), stoffe: { lack: schwarz, kante: licht(CYAN), gold: STOFF.chrom } }), n = 18, seg = 5;
   for (const q of [-1, 1]) { seitenrohr(s, q * 0.402, 0.018, 0.012, licht(PINK, 'bunt', 0.9), n, seg); seitenrohr(s, q * 0.33, 0.02, 0.007, licht(CYAN), n, seg); }
   bogenrohr(s, -0.012, -0.32, 0.013, licht(PINK, 'bunt', 0.9), n, seg);
-  // Leuchtreklame obendrauf: eine Sieben oder eine Rakete aus Röhren
+  // Leuchtreklame obendrauf: eine Sieben, eine Rakete oder eine Bombe aus Röhren
   const y0 = 2.06, k = 0.66, zeichnen = (punkte, r, stoff, zu) => s.put(stoff, rohr(punkte.map(([x, y]) => [x * k, y0 + y * k, 0]), r * 0.8, 14, seg, zu));
-  if (crash) {
+  if (spiel === 'mines') { // in der Bombe steckt ein Diamant
+    zeichnen(Array.from({ length: 12 }, (_, i) => [Math.cos(i / 6 * Math.PI) * 0.18, 0.2 + Math.sin(i / 6 * Math.PI) * 0.18]), 0.017, licht(PINK, 'bunt', 0.9), true);
+    zeichnen([[0.1, 0.35], [0.12, 0.42], [0.19, 0.45], [0.25, 0.42]], 0.012, licht(GELB));
+    funke(s, 0xffa030, 0.034, 0.27 * k, y0 + 0.42 * k);
+    const D = [[-0.055, 0.265], [0.055, 0.265], [0.1, 0.215], [0, 0.09], [-0.1, 0.215]], strich = ([a, b], [c, d]) => s.put(licht(CYAN), rohr([[a * k, y0 + b * k, 0], [c * k, y0 + d * k, 0]], 0.0075, 1, seg));
+    D.forEach((p, i) => strich(p, D[(i + 1) % 5]));
+    strich(D[4], D[2]);
+  } else if (spiel === 'crash') {
     zeichnen([[0, 0.46], [0.07, 0.34], [0.08, 0.16], [0.05, 0.07], [-0.05, 0.07], [-0.08, 0.16], [-0.07, 0.34]], 0.015, licht(CYAN), true);
     for (const q of [-1, 1]) zeichnen([[q * 0.075, 0.2], [q * 0.16, 0.08], [q * 0.06, 0.09]], 0.012, licht(PINK, 'bunt', 0.9));
     s.put(licht(GELB), new THREE.TorusGeometry(0.028 * k, 0.008, 5, 12), 0, y0 + 0.28 * k, 0);
@@ -241,7 +306,7 @@ function neon(crash) {
   return { s, ...rest, art: 'neon', mass: 1.25, beweglich: [], schein: [bodenschein(PINK, 2.6, 0.6), hof(CYAN, 0.75, 0.5, 0, y0 + 0.22 * k, 0.05)] };
 }
 
-// ---- 5 Gold und Goldrakete ----
+// ---- 5 Gold, Goldrakete und Goldlore ----
 const HELLGOLD = { farbe: 0xffe29a, metall: 1, rau: 0.12 }, GOLD = { farbe: 0xffc23a, metall: 1, rau: 0.2 }, TIEFGOLD = { farbe: 0xb87a18, metall: 1, rau: 0.32 }, stein = (f) => ({ farbe: f, metall: 0.3, rau: 0.06 });
 function krone(s, y0, R) {
   const n = 6;
@@ -254,8 +319,8 @@ function krone(s, y0, R) {
   }
   s.put(stein(0xd81030), new THREE.OctahedronGeometry(0.042).scale(1, 1.5, 1), 0, y0 + R * 1.42 + 0.06, 0);
 }
-function gold(crash) {
-  const { s, ...rest } = gehaeuse({ walzen: !crash, bilder: kunst('gold', crash ? 'crash' : 'automat'), stoffe: { lack: GOLD, kante: licht(0xfff0b0), chrom: HELLGOLD, gold: GOLD, schwarz: { farbe: 0x4a0612, metall: 0.2, rau: 0.35 } } }), n = 9;
+function gold(spiel) {
+  const { s, ...rest } = gehaeuse({ walzen: spiel === 'automat', bilder: kunst('gold', spiel), stoffe: { lack: GOLD, kante: licht(0xfff0b0), chrom: HELLGOLD, gold: GOLD, schwarz: { farbe: 0x4a0612, metall: 0.2, rau: 0.35 } } }), n = 9;
   for (const q of [-1, 1]) {
     // Samt mit goldenen Knöpfen an den Seiten
     s.put(STOFF.samt, new THREE.PlaneGeometry(0.5, 0.78).rotateY(q * Math.PI / 2), q * 0.3835, 0.62, 0.02);
@@ -266,7 +331,10 @@ function gold(crash) {
     s.put(stein(q > 0 ? 0xd81030 : 0x1a4ad8), new THREE.OctahedronGeometry(0.038).scale(1, 1.4, 1), q * 0.43, 1.7, -0.25);
     for (const [x, y, w] of [[0.4, 1.76, 0.085], [0.44, 1.93, 0.06]]) s.put(GOLD, rohr(Array.from({ length: 12 }, (_, i) => { const a = i / 11 * 5.2, r = w * (1 - i / 14); return [q * (x + Math.cos(a) * r), y + Math.sin(a) * r, -0.28]; }), 0.0135, 14, 3));
   }
-  if (crash) { // goldene Rakete auf ihrem Startgestell
+  if (spiel === 'mines') { // goldene Lore voller Edelsteine vor zwei gekreuzten Spitzhacken
+    lore(s, { wanne: GOLD, rand: HELLGOLD, rad: TIEFGOLD, gleis: HELLGOLD, schwelle: STOFF.samt }, (s, y) => HAUFEN.forEach(([x, h, z], i) => s.put(i % 5 === 4 ? GOLD : stein([0xe01436, 0x1f5ae8, 0x14b05a, 0xf4f0ff][i % 5]), new THREE.OctahedronGeometry(0.044 + (i % 3) * 0.005).scale(1, 0.85, 1), x, y + h, z, i, i * 1.3, 0)));
+    for (const q of [-1, 1]) hacke(s, 0.42, TIEFGOLD, HELLGOLD, -q * 0.12, 2.0, 0.125, 0, -q * 0.85);
+  } else if (spiel === 'crash') { // goldene Rakete auf ihrem Startgestell
     const y0 = 2.02;
     s.put(GOLD, drehteil([[0, 0.02], [0.034, 0.025], [0.05, 0.07], [0.056, 0.14], [0.044, 0.23], [0.018, 0.3], [0, 0.325]], 'y', n), 0, y0, 0);
     for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; s.put(STOFF.samt, quader(0.012, 0.12, 0.09, 0.003), Math.sin(a) * 0.08, y0 + 0.07, Math.cos(a) * 0.08, 0, a, 0); }
@@ -277,10 +345,10 @@ function gold(crash) {
   const r = zufall(19), muenze = drehteil([[0.028, -0.004], [0.028, 0.004], [0, 0.005]], 'y', 6);
   for (let i = 0; i < 14; i++) { const a = r() * Math.PI, w = Math.sqrt(r()) * 0.12; s.put(i % 5 ? GOLD : TIEFGOLD, muenze, Math.cos(a) * w * 1.5, 0.17 + (1 - w / 0.12) * 0.09 * r(), -0.34 - Math.sin(a) * w, (r() - 0.5) * 1.3, r() * 3, (r() - 0.5) * 1.3); }
   for (let i = 0; i < 18; i++) { const a = r() * Math.PI, w = Math.sqrt(r()) * 0.2, h = Math.max(0, 0.1 - w * 0.25) * r(), kipp = h > 0.02 ? 1.4 : 0.12; s.put(i % 5 ? GOLD : TIEFGOLD, muenze, Math.cos(a) * w * 1.3, 0.006 + h, -0.44 - Math.sin(a) * w * 0.75, (r() - 0.5) * kipp, r() * 3, (r() - 0.5) * kipp); }
-  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, beweglich: [], schein: [bodenschein(0xffb53a, 2.6, 0.45)] };
+  return { s, ...rest, art: spiel === 'automat' ? 'walzen' : 'schirm', mass: 1.25, beweglich: [], schein: [bodenschein(0xffb53a, 2.6, 0.45)] };
 }
 
-// ---- 6 Diamant und UFO ----
+// ---- 6 Diamant, UFO und Kristallbombe ----
 let kristallstoff;
 export function kristall() { // geschliffenes Glas: Dreiecke in vielen Blautönen mit hellen Kanten
   if (kristallstoff) return kristallstoff;
@@ -312,8 +380,8 @@ export function brillant(s, R, n, spiegelt, x = 0, y = 0, z = 0) { // Tafel, Kro
 }
 const spitze = (h, q) => [new THREE.CylinderGeometry(q * 0.92, q, h * 0.78, 6, 1, true).translate(0, h * 0.39, 0), new THREE.ConeGeometry(q * 0.92, h * 0.22, 6, 1, true).translate(0, h * 0.89, 0)];
 const facetten = (g) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
-function diamant(crash) {
-  const silber = { farbe: 0xf4faff, metall: 1, rau: 0.08 }, eis = licht(0xaef4ff), { s, ...rest } = gehaeuse({ walzen: !crash, bilder: kunst('diamant', crash ? 'crash' : 'automat'), stoffe: { lack: { bild: kristall() }, kante: eis, chrom: silber, gold: silber, schwarz: { farbe: 0x0a1e3e, metall: 0.4, rau: 0.2 } } }), n = 18, seg = 5, r = zufall(77);
+function diamant(spiel) {
+  const walzen = spiel === 'automat', silber = { farbe: 0xf4faff, metall: 1, rau: 0.08 }, eis = licht(0xaef4ff), { s, ...rest } = gehaeuse({ walzen, bilder: kunst('diamant', spiel), stoffe: { lack: { bild: kristall() }, kante: eis, chrom: silber, gold: silber, schwarz: { farbe: 0x0a1e3e, metall: 0.4, rau: 0.2 } } }), n = 18, seg = 5, r = zufall(77);
   for (const q of [-1, 1]) seitenrohr(s, q * 0.4, 0.016, 0.01, eis, n, seg);
   bogenrohr(s, -0.011, -0.32, 0.012, eis, n, seg);
   // Kristalle wachsen aus dem Boden und auf dem Bogen
@@ -321,9 +389,14 @@ function diamant(crash) {
     const h = (0.16 + r() * 0.62) * (i < 3 ? 1.3 : 0.75), x = q * (0.4 + r() * 0.04), z = -0.34 + r() * 0.6, rz = -q * (0.03 + r() * 0.06), rx = (r() - 0.6) * 0.35, dreh = r() * 3;
     for (const g of spitze(h, 0.028 + r() * 0.045)) s.put(i % 3 ? STOFF.kristall : { ...STOFF.kristall, farbe: 0x4aa8ec }, facetten(g.rotateY(dreh)), x, 0, z, rx, 0, rz);
   }
-  for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.14, y = 1.86 + Math.sqrt(Math.max(0, 1 - (x / 0.39) ** 2)) * 0.235; for (const g of spitze((0.1 + r() * 0.12) * (crash ? 0.5 : 1), 0.022 + r() * 0.02)) s.put(STOFF.kristall, facetten(g), x, y, -0.12 + r() * 0.24, (r() - 0.5) * 0.5, 0, -x * 1.5); }
-  const y0 = crash ? 2.26 : 2.33, stueck = sammler(), oben = new THREE.Group();
-  if (crash) { // UFO, das über dem Automaten schwebt und ihn anleuchtet
+  for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.14, y = 1.86 + Math.sqrt(Math.max(0, 1 - (x / 0.39) ** 2)) * 0.235; for (const g of spitze((0.1 + r() * 0.12) * (walzen ? 1 : 0.5), 0.022 + r() * 0.02)) s.put(STOFF.kristall, facetten(g), x, y, -0.12 + r() * 0.24, (r() - 0.5) * 0.5, 0, -x * 1.5); }
+  const y0 = { crash: 2.26, mines: 2.21 }[spiel] ?? 2.33, stueck = sammler(), oben = new THREE.Group();
+  if (spiel === 'mines') { // schwebende Bombe aus geschliffenem Kristall, jede Facette leuchtet in einem eigenen Blau
+    const R = 0.11, { array: P } = new THREE.IcosahedronGeometry(R, 1).attributes.position, ton = new Map(), blau = [0xeafcff, 0x8fdcff, 0x3fa4ee, 0x1d6fc4, 0x12509c, 0x0d4590].map((f) => licht(f));
+    for (let i = 0; i < P.length; i += 9) { const f = blau[Math.floor(r() * blau.length)]; if (!ton.has(f)) ton.set(f, []); ton.get(f).push([0, 3, 6].map((k) => [...P.slice(i + k, i + k + 3)])); }
+    for (const [stoff, f] of ton) stueck.put(stoff, vielflach(f));
+    bombe(stueck, R, { kappe: silber, lunte: silber }, 0, -0.62);
+  } else if (spiel === 'crash') { // UFO, das über dem Automaten schwebt und ihn anleuchtet
     const k = 0.72;
     stueck.put(silber, drehteil([[0, -0.05], [0.12, -0.046], [0.27, -0.012], [0.3, 0], [0.27, 0.014], [0.13, 0.05], [0, 0.055]].map(([a, y]) => [a * k, y * k]), 'y', 16));
     stueck.put(STOFF.kristall, new THREE.SphereGeometry(0.12 * k, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0, 0.045 * k, 0);
@@ -332,7 +405,7 @@ function diamant(crash) {
   } else brillant(stueck, 0.125, 12, false);
   stueck.fertig(oben);
   oben.position.y = y0;
-  return { s, ...rest, art: crash ? 'schirm' : 'walzen', mass: 1.25, beweglich: [[oben, (o, t) => { o.rotation.y = t * (crash ? 0.5 : 0.8); o.position.y = y0 + Math.sin(t * 1.4) * 0.015; }]], schein: [bodenschein(0x5ac8ff, 2.8, 0.6), hof(0x9fe0ff, 0.8, 0.5, 0, y0, 0.1)], trabant: { y: y0, weit: 0.26, gross: 0.036, ecken: 5 } };
+  return { s, ...rest, art: walzen ? 'walzen' : 'schirm', mass: 1.25, beweglich: [[oben, (o, t) => { o.rotation.y = t * (walzen ? 0.8 : 0.5); o.position.y = y0 + Math.sin(t * 1.4) * 0.015; }]], schein: [bodenschein(0x5ac8ff, 2.8, 0.6), hof(0x9fe0ff, 0.8, 0.5, 0, y0, 0.1)], trabant: { y: y0, weit: 0.26, gross: 0.036, ecken: 5 } };
 }
 
 // Farbe von Lichtring und Funken, wenn eine Generation neu dasteht
@@ -346,7 +419,7 @@ function einmal(name, bauen) {
   return vorlagen.get(name);
 }
 const vorlage = (generation, spiel) => einmal(`${generation}/${spiel}`, () => {
-  const { s, hebel, ...v } = BAUEN[generation](spiel === 'crash'), koerper = s.fertig(new THREE.Group()), hoch = new THREE.Box3().setFromObject(koerper);
+  const { s, hebel, ...v } = BAUEN[generation](spiel), koerper = s.fertig(new THREE.Group()), hoch = new THREE.Box3().setFromObject(koerper);
   for (const [o] of v.beweglich ?? []) hoch.expandByObject(o);
   return { beweglich: [], schein: [], ...v, koerper, hoehe: hoch.max.y * v.mass, hebel: hebel.fertig(new THREE.Group()) };
 });

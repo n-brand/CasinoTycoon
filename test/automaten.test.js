@@ -9,7 +9,7 @@ const nichts = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? 
 globalThis.document ??= { createElement: () => ({ getContext: () => nichts }) };
 const THREE = await import(three);
 const { sammler, einfaerben, STOFF, licht, leuchtzeit, rund, drehteil, vorne } = await import('../js/teile/bausatz.js');
-const { DARUNTER } = await import('../js/teile/automatenbild.js');
+const { DARUNTER, anzeigeMalen, LEINWAND } = await import('../js/teile/automatenbild.js');
 
 const netze = (g) => { const n = []; g.traverse((o) => { if (o.isMesh) n.push(o); }); return n; };
 
@@ -62,7 +62,7 @@ test('Bausatz: umfärben rechnet nur die Farben des Lacks neu, die Form teilen s
 
 const { automatHolen } = await import('../js/teile/automaten.js');
 const { GENERATIONEN, SYMBOLE } = await import('../js/balance.js');
-const alle = Object.entries({ automaten: 'automat', crash: 'crash' }).flatMap(([id, spiel]) => GENERATIONEN[id].namen.map((was, gen) => ({ was, spiel, gen })));
+const alle = Object.entries({ automaten: 'automat', crash: 'crash', mines: 'mines' }).flatMap(([id, spiel]) => GENERATIONEN[id].namen.map((was, gen) => ({ was, spiel, gen })));
 const dreiecke = (g) => netze(g).reduce((n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0);
 
 test('Automaten: schmal, niedrig genug für das Schild und sparsam', (t) => {
@@ -83,6 +83,7 @@ test('Automaten: schmal, niedrig genug für das Schild und sparsam', (t) => {
 const MERKMALE = {
   automat: [['fenster', 0, false], ['schirm', 0, false], ['walzen', 1, false], ['neon', 1, false], ['walzen', 1, false], ['walzen', 1, true]],
   crash: [['riss', 0, false], ['schirm', 0, true], ['schirm', 1, false], ['neon', 1, false], ['schirm', 1, false], ['schirm', 1, true]],
+  mines: [['riss', 0, false], ['schirm', 0, false], ['schirm', 1, false], ['neon', 1, false], ['schirm', 1, false], ['schirm', 1, true]],
 };
 test('Automaten: jeder hat Hebel und Anzeige, jede Generation sieht anders aus, die erste ist klein und schlicht', () => {
   for (const { was, spiel, gen } of alle) {
@@ -99,14 +100,14 @@ test('Automaten: jeder hat Hebel und Anzeige, jede Generation sieht anders aus, 
     assert.equal(oben, a.g, `${was}: Hebel hängt am Automaten`);
     assert.ok(a.anzeige?.isMesh && a.anzeige.geometry.attributes.uv, `${was}: Anzeige`);
   }
-  for (const spiel of ['automat', 'crash']) {
+  for (const spiel of ['automat', 'crash', 'mines']) {
     const formen = [0, 1, 2, 3, 4, 5].map((generation) => netze(automatHolen({ generation, farbe: 1, spiel }).g).map((n) => n.geometry.attributes.position.count).join());
     assert.equal(new Set(formen).size, 6, `${spiel}: sechs verschiedene Modelle`);
   }
 });
 
 test('Automaten: mit jeder weiteren Verdopplung kreisen mehr kleine Diamanten, aber nur um den grossen', () => {
-  for (const spiel of ['automat', 'crash']) {
+  for (const spiel of ['automat', 'crash', 'mines']) {
     const viele = (generation, trabanten) => dreiecke(automatHolen({ generation, farbe: 1, spiel, trabanten }).g), [ohne, zwei, zwoelf] = [0, 2, 12].map((n) => viele(5, n));
     assert.ok(ohne < zwei && zwei < zwoelf, `${ohne}, ${zwei}, ${zwoelf}`);
     assert.ok(Math.abs((zwoelf - ohne) / (zwei - ohne) - 6) < 0.01, 'zwölf sind sechsmal so viele wie zwei');
@@ -132,6 +133,21 @@ test('Walzen: Was unter der Gewinnlinie steht, wirkt nie wie ein knapp verpasste
   assert.equal(new Set(Object.values(DARUNTER)).size, ids.length, 'jedes hat ein anderes darunter: drei gleiche unten gibt es nur bei drei gleichen auf der Linie');
   const felder = Object.fromEntries(SYMBOLE.map((s) => [s.id, s.felder])), ueberSieben = ids.find((id) => DARUNTER[id] === 'sieben');
   assert.ok(felder[ueberSieben] <= 2, `die Sieben steht nur unter einem seltenen Symbol, nicht unter ${ueberSieben}`);
+});
+
+test('Mines-Automat: Auf dem Bildschirm liegt genau das, was der Gast aufgedeckt hat, an derselben Stelle, der Rest bleibt verdeckt', () => {
+  for (const art of ['riss', 'schirm', 'neon']) {
+    const bilder = [], c = new Proxy({ drawImage: (bild, x, y, b, h) => bilder.push({ bild, x: x + b / 2, y: y + h / 2 }) }, { get: (o, k) => o[k] ?? (() => nichts), set: () => true });
+    anzeigeMalen(c, art, { felder: [[0, false], [5, false], [29, true]], zeile: '-5', gewinn: false });
+    assert.equal(bilder.length, 3, `${art}: nichts von den verdeckten`);
+    const [a, b, bombe] = bilder;
+    assert.ok(a.bild === b.bild && a.bild !== bombe.bild, `${art}: zwei Diamanten und eine Bombe`);
+    assert.ok(a.y === b.y && b.x > a.x && Math.abs(bombe.x - b.x) < 1e-9 && bombe.y > b.y, `${art}: Feld 0 links oben, 5 rechts oben, 29 rechts unten`);
+    for (const { x, y } of bilder) assert.ok(x > 0 && x < LEINWAND[0] && y > 0 && y < 185, `${art}: im Bild und über der Bilanz`);
+    bilder.length = 0;
+    anzeigeMalen(c, art, { felder: [], zeile: 'frei', an: false });
+    assert.equal(bilder.length, 0, `${art}: am Anfang ist alles verdeckt`);
+  }
 });
 
 test('Automaten: zwei gleiche teilen sich alle Formen, auch die kleinen Diamanten', () => { // sonst wächst der Speicher mit jedem Zimmerwechsel

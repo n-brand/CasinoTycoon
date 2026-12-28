@@ -26,7 +26,7 @@ function haus() {
   const s = sp.neuerSpielstand();
   s.kasse = 1e200; s.raten = 3; s.rivale.besiegt = true;
   while (s.zimmer.length < ZIMMER.length) sp.zimmerKaufen(s);
-  s.kasse = 1e20; s.aktuell = RENN;
+  s.kasse = 1e24; s.aktuell = RENN; // so viel, dass die eigene Wette mehr ausmacht als alles, was die Räume in der Zwischenzeit verdienen
   return s;
 }
 

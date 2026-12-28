@@ -1,14 +1,16 @@
 # Plan
 
-## Fertig: neun Zimmer
+## Fertig: zehn Zimmer
 
-Slots, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker, Pferderennen. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Der erste Spielraum, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jeder weitere Spielraum kostet einmal Geld, kommt mit einem bis drei Geräten, hat eigenen Ausbau und lässt sich vergrössern. Welches Spiel hineinkommt, wählt man selbst. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
+Slots, Blackjack, Bar (verkauft Getränke), Roulette, Eingang (Security, zieht VIPs an), Toiletten (Zufriedenheit), Crash, Poker, Pferderennen, Mines. Der Parkplatz ist gebaut, aber abgeschaltet (`aus: true`). Dazu das Büro mit Aktionen (Werbekampagne, Gutscheine, Freilose), Übersicht und Statistik. Der erste Spielraum, Bar, Eingang, Toiletten und Büro sind von Anfang an offen. Jeder weitere Spielraum kostet einmal Geld, kommt mit einem bis drei Geräten, hat eigenen Ausbau und lässt sich vergrössern. Welches Spiel hineinkommt, wählt man selbst. Dazu Schulden in 3 Raten, Kampf gegen die Spielhalle, Stimmung fürs ganze Haus, Endlosziel.
 
 Seit dem 24.12.2026: Layout ohne Scrollen mit Fenstern über der Halle, pendelnde Kamera, Spieluhr, Meldungen, Erfolge und Deko, die mit dem Ausbau dazukommt. Eingang, der wächst, eigener VIP-Eingang, Diamant-VIP mit Limousine, bewaffnete Geldeintreiber. Jede Person macht einen ganzen Besuch vom Eingang bis zum Heimweg.
 
 Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generationen, vom Klapptisch bis zum Diamanten (Teil 3 von `docs/ausbau-sichtbar.md`). Das Fenster „Ausbauen“ ist am PC von Anfang an offen. Neues letztes Zimmer nach Poker: das Pferderennen (`docs/pferderennen.md`), alle Gäste wetten auf dasselbe Rennen. Crash: Der Absturz wird in Sekunden ausgelost, Aussteigen geht jederzeit, plötzliche Schübe bis 32-fach. „Selbst spielen“ füllt fast drei Viertel des Bildschirms, die Automaten „für dich“ sind weg. Neue Übersicht der Räume mit eigenen Bildern, bestem und schlechtestem Spielraum, Pfeile zum Raumwechsel, Vollbild am PC, Büro und „Ausbauen“ auf dem Handy neu. Raumwahl (`docs/raumwahl.md`): In der Einführung wählt man zwei Spiele, bei jedem neuen Raum eines der übrigen, Preis und Einnahmen hängen nur daran, der wievielte Raum es ist. „Aufgaben“ unten links statt „Räume“, die Übersicht der Räume ist jetzt im Büro, ausgebaut wird nur noch im Raum selbst. Handy: 3D-Ansicht kleiner, freie Sicht, wenn der Diamant-VIP kommt, alle Fenster ganz gross, Kamerafahrt vor dem Selbstspielen. Seit dem 27.12.2026 auch eine eigene Ansicht fürs Handy quer, Details zum Raum hinter der Leiste, Hausvorteil als Menü unter dem Raum, und der Raum lässt sich in den Einstellungen fest stellen oder drehen und dann auch zoomen. Poker kann man selbst spielen, mit einmal Karten tauschen. Diamant-VIP ohne Bewertung und ohne Ankündigung, dafür acht feste Artikel in der „Gotham Newspaper“. Erfolge kommen nacheinander. „Slots“ statt Spielautomaten, neue Bilder für Slots, Blackjack und Pferderennen, am Schluss hängt in jedem Raum ein Diamantschild.
 
 Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Der Eingang hat je Grösse eine eigene Fassade, vom Bröckelputz bis zum Diamantpalast. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan, ihm (und nur ihm) kann man folgen. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
+
+Seit dem 28.12.2026: Statistik im Büro mit Bildern und passend für schmale Handys. Mines als siebter Spielraum (Vorbild „Diamond Mines“ aus Batverse): 6 × 5 Felder, 3 bis 25 Bomben, auszahlen nach jedem Diamanten, eigene Automaten in sechs Generationen von der Spitzhacke bis zur Kristallbombe.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 
@@ -61,9 +63,8 @@ Zeitung (Wunsch vom 27.12.2026: Ideen sammeln, heute gibt es nur gute Artikel un
 - Nachrichten aus Gotham ohne Diamant-VIP: Zahltag bei Wayne, Stromausfall, ein maskierter Held vertreibt Räuber vor dem Casino
 - Sammelalbum: jede Titelseite hängt gerahmt im Büro, ein volles Album bringt einen kleinen dauerhaften Bonus
 
-Weitere Räume für später (Wunsch vom 26.12.2026: Ideen sammeln). Das Pferderennen daraus ist gebaut, offen sind:
+Weitere Räume für später (Wunsch vom 26.12.2026: Ideen sammeln). Pferderennen und Mines daraus sind gebaut, offen sind:
 
-- Mines (Wunsch von Nicolas vom 26.12.2026): eigener Raum nach „Diamond Mines“ aus Batverse (Automat in `js/gotham/spielautomat-modell.js`, Spiel in `js/ui/casino-spiele.js`). 6 × 5 verdeckte Felder mit Diamanten und Bomben, die Zahl der Bomben wählt man, jeder Diamant erhöht den Faktor, aussteigen kann man jederzeit
 - Spiel: Bingo-Saal (viele Plätze, kleine Einsätze), Baccarat-Salon nur für VIPs, Glücksrad-Halle (das Rad gibt es schon), Würfeltisch
 - Verkauf: Restaurant (Gäste bleiben länger im Haus), Juwelier (Gewinner geben ihr Geld gleich wieder aus), Hotel (Gäste kommen am nächsten Tag wieder)
 - Service: Tresorraum (das eigene Geld als Berg, mehr Einnahmen in der Abwesenheit), Showbühne (Stimmung im ganzen Haus), Dachterrasse mit Helikopter (Diamant-VIP kommt öfter)

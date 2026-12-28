@@ -14,6 +14,7 @@ export const FARBEN = {
   crash: farben('#241430', '#b070e0', '#0f6a7a', '#15101c', '#33204a', '#4d2090', '#b44bff', '#22e0ff'),
   poker: farben('#d9cdb4', '#a07a30', '#7d2a34', '#5d5140', '#8f7f64', '#7a1624', '#ff5a36', '#ffd23a'),
   rennen: farben('#4a3a1c', '#c8b450', '#2f5a2c', '#2a2414', '#5a5030', '#5a7a1e', '#b8ff2a', '#ff7a2a'),
+  mines: farben('#2b2f3b', '#d8a53a', '#1f6a80', '#1c1d25', '#3f4452', '#2a5468', '#ffe14a', '#4ad8ff'),
 };
 
 export const mischen = (a, b, t) => `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
@@ -73,7 +74,7 @@ function neon(c, farbe, dick, malen) { // Leuchtröhre: breiter Schein, Farbe, w
   c.restore();
 }
 
-// ---- Zeichen des Zimmers als Linien, etwa hundert Einheiten gross: 777, 21, Rad, Rakete, Kartenfarben, Hufeisen, Cocktail, Tropfen ----
+// ---- Zeichen des Zimmers als Linien, etwa hundert Einheiten gross: 777, 21, Rad, Rakete, Kartenfarben, Hufeisen, Bombe mit Diamant, Cocktail, Tropfen ----
 const KARTEN = {
   herz: (c) => { c.moveTo(0, 0.9); c.bezierCurveTo(-1.35, -0.1, -0.75, -1.15, 0, -0.35); c.bezierCurveTo(0.75, -1.15, 1.35, -0.1, 0, 0.9); },
   pik: (c) => { c.moveTo(0, -0.95); c.bezierCurveTo(1.35, 0.1, 0.75, 0.95, 0.08, 0.4); c.lineTo(0.28, 0.95); c.lineTo(-0.28, 0.95); c.lineTo(-0.08, 0.4); c.bezierCurveTo(-0.75, 0.95, -1.35, 0.1, 0, -0.95); },
@@ -88,6 +89,7 @@ const ZEICHEN = {
   crash: (c, fertig) => { c.beginPath(); c.moveTo(-50, 40); c.quadraticCurveTo(6, 38, 20, -8); fertig(); c.beginPath(); c.moveTo(46, -48); c.bezierCurveTo(22, -44, 8, -28, 6, -10); c.lineTo(20, 2); c.bezierCurveTo(40, -2, 48, -24, 46, -48); c.moveTo(8, -20); c.lineTo(-8, -10); c.lineTo(6, -8); c.moveTo(30, -2); c.lineTo(22, 16); c.lineTo(20, 2); fertig(); },
   poker: (c, fertig) => { [['pik', -26, -25], ['herz', 26, -25], ['karo', -26, 27], ['kreuz', 26, 27]].forEach(([art, x, y]) => { karte(c, art, x, y, 21); fertig(); }); },
   rennen: (c, fertig) => { c.beginPath(); c.moveTo(-20, 46); c.lineTo(-37, 46); c.bezierCurveTo(-37, 30, -47, 14, -47, -6); c.bezierCurveTo(-47, -64, 47, -64, 47, -6); c.bezierCurveTo(47, 14, 37, 30, 37, 46); c.lineTo(20, 46); c.bezierCurveTo(20, 28, 28, 14, 28, -4); c.bezierCurveTo(28, -38, -28, -38, -28, -4); c.bezierCurveTo(-28, 14, -20, 28, -20, 46); c.closePath(); for (const s of [-1, 1]) for (const [x, y] of [[36, 14], [38, -6], [31, -28]]) { c.moveTo(s * x + 2, y); c.arc(s * x, y, 2, 0, 7); } fertig(); },
+  mines: (c, fertig) => { c.beginPath(); c.moveTo(28, 11); c.arc(-6, 11, 34, 0, 7); c.moveTo(-17, -3); c.lineTo(-26, 7); c.lineTo(-6, 31); c.lineTo(14, 7); c.lineTo(5, -3); c.closePath(); c.moveTo(15, -17); c.bezierCurveTo(16, -34, 24, -40, 32, -36); for (let k = 0; k <= 8; k++) { const w = (k / 8) * Math.PI * 2, q = k % 2 ? 5 : 13; c[k ? 'lineTo' : 'moveTo'](40 + Math.cos(w) * q, -36 + Math.sin(w) * q); } c.closePath(); fertig(); }, // der Diamant läuft andersherum, gefüllt bleibt er darum frei
   bar: (c, fertig) => { c.beginPath(); c.moveTo(-40, -34); c.lineTo(40, -34); c.lineTo(0, 8); c.closePath(); c.moveTo(0, 8); c.lineTo(0, 42); c.moveTo(-22, 44); c.lineTo(22, 44); c.moveTo(30, -50); c.lineTo(8, -14); c.moveTo(16, -16); c.arc(8, -16, 8, 0, 7); fertig(); },
   toiletten: (c, fertig) => { for (const [x, y, q] of [[-8, 4, 1], [34, 22, 0.46]]) { c.beginPath(); c.moveTo(x, y - 46 * q); c.bezierCurveTo(x + 24 * q, y - 10 * q, x + 30 * q, y + 2 * q, x + 30 * q, y + 14 * q); c.arc(x, y + 14 * q, 30 * q, 0, Math.PI); c.bezierCurveTo(x - 30 * q, y + 2 * q, x - 24 * q, y - 10 * q, x, y - 46 * q); fertig(); } },
 };

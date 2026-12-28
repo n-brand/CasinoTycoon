@@ -43,6 +43,7 @@ Schäbig, Klassisch, Lichter, Neon, Gold, Diamant. Jeder Raum hat seine eigene A
 |---|---|---|---|---|---|---|
 | Automaten | verbeulte Blechkiste auf Holzkiste | heutiger Automat | geschwungen, gewölbte Walzen, Lauflicht | Neonröhren, Anzeigeturm | Gold, Samt, Krone, Münzen | Kristall, schwebender Diamant |
 | Crash | Bildschirm mit Riss, Papierflieger | Propellerflugzeug | Düsenjet, Lauflicht | Neonrakete mit Flamme | goldene Rakete | UFO aus Kristall |
+| Mines (28.12.2026) | derselbe Bildschirm, Steine mit Spitzhacke | runde Bombe mit Lunte | Lore voller Diamanten | Neonbombe mit Diamant | goldene Lore mit Edelsteinen | schwebende Kristallbombe |
 | Blackjack | Klapptisch mit Decke | Holz, grüner Filz | Leuchtrand, Lampe | schwarzer Filz, Neonkante | Löwenfüsse, roter Samt | Kristall, schwebende Karten |
 | Roulette | Rad auf einem Fass | Holztisch | Rad mit Lichtkranz | Turm mit letzten Zahlen | goldenes Rad | Kristallrad, leuchtende Kugel |
 | Poker | Küchentisch | Filz mit Holzrand | Lederrand, tiefe Lampe | Leuchtbahn rundum | Gold, Pokale | Tisch aus Eis |

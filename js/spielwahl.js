@@ -10,6 +10,7 @@ export const MERKMAL = {
   crash: 'Aussteigen vor dem Absturz',
   poker: 'Karten behalten oder tauschen',
   rennen: 'Alle wetten auf dasselbe Rennen',
+  mines: 'Diamanten finden, Bomben meiden',
 };
 
 // Antippen wählt, noch einmal antippen wählt ab. Sind schon genug gewählt, ersetzt das neue das letzte.
@@ -23,7 +24,7 @@ export function spieleWaehlen({ titel, text, spiele = Object.keys(MERKMAL), anza
     const f = document.createElement('dialog');
     f.className = 'spielwahl';
     f.setAttribute('aria-labelledby', 'spielwahlTitel');
-    f.style.setProperty('--n', spiele.length > 4 ? 3 : spiele.length); // so viele Karten stehen am PC nebeneinander
+    f.style.setProperty('--n', spiele.length > 6 ? 4 : spiele.length > 4 ? 3 : spiele.length); // so viele Karten stehen am PC nebeneinander, mehr als zwei Zeilen hätten auf kleinen Bildschirmen keinen Platz
     f.innerHTML = `<h2 id="spielwahlTitel">${titel}</h2><p>${text}</p><div class="wahlkarten" role="group" aria-labelledby="spielwahlTitel">${spiele.map(karte).join('')}</div><div class="knoepfe">${nein ? `<button class="klein" type="button">${nein}</button>` : ''}<button class="haupt" type="button"></button></div>`;
     const karten = [...f.querySelectorAll('.wahlkarte')], los = f.querySelector('.haupt');
     let gewaehlt = [], ergebnis = null;

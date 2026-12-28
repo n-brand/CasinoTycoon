@@ -26,6 +26,9 @@ export const CRASH = {
   ab: [[1.2, 0.5995], [1.5, 0.477], [2, 0.3595], [3, 0.2436], [5, 0.1475], [10, 0.0742]],
 };
 
+// Mines: felder verdeckte Felder in spalten Spalten. bomben: so viele kann man beim Selbstspielen wählen. gaeste: Bomben und wie viele Diamanten ein Gast findet, bevor er aussteigt, das ist auch die Tabelle im Spiel.
+export const MINES = { felder: 30, spalten: 6, bomben: { von: 3, bis: 25, anfangs: 5 }, gaeste: [[3, 2], [3, 5], [5, 3], [5, 6], [8, 4], [12, 3], [20, 2]] };
+
 export const START = { kasse: 30, einheiten: 3, hausvorteil: 0.08 };
 
 // Die Zimmer in der üblichen Reihenfolge der Freischaltung. Mit preis 0 von Anfang an offen, das müssen die ersten sein. Sie heissen nach dem, was drin ist.
@@ -62,6 +65,8 @@ const ALLE_ZIMMER = [
   // Alle Gäste wetten auf dasselbe Rennen (RENNEN). dauer: von einem Rennen zum nächsten, samt Pause. bleiben: nur so viele Runden wie an den Tischen, sonst sässe jemand eine Stunde da
   { id: 'rennen', name: 'Pferderennen', art: 'spiel', spiel: 'rennen', einheit: 'Tribüne', mehrzahl: 'Tribünen', artikel: 'eine',
     preis: 20e18, lohn: 1.5e15, einsatz: 36e15, dauer: 36, bleiben: 0.2, sitze: 6, plaetze: [1, 2, 3, 4, 5], stufen: SPIELSTUFEN },
+  { id: 'mines', name: 'Mines', art: 'spiel', spiel: 'mines', einheit: 'Mines-Automat', mehrzahl: 'Mines-Automaten', artikel: 'einen',
+    preis: 500e21, lohn: 50e18, einsatz: 1e21, dauer: 5, sitze: 1, plaetze: [3, 5, 7, 9, 12], stufen: SPIELSTUFEN },
 ];
 export const ZIMMER = ALLE_ZIMMER.filter((z) => !z.aus).map((z, i) => ({ start: i ? 1 : START.einheiten, gewicht: 1, mal: 1, ...z }));
 export const START_ZIMMER = ZIMMER.findIndex((z) => z.preis > 0); // so viele sind am Anfang offen
@@ -158,6 +163,7 @@ export const GENERATIONEN = {
   roulette: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Rad auf dem Fass', 'Holz und Filz', 'Lichterkranz', 'Neon', 'Gold', 'Diamant'] },
   poker: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Küchentisch', 'Holz und Filz', 'Lederrand', 'Leuchtbahn', 'Gold', 'Eis'] },
   rennen: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Esel', 'Ponys', 'Rennpferde', 'Neonpferde', 'Goldpferde', 'Einhörner'] },
+  mines: { durch: 'einsatz', ab: [0, 10, 25, 50, 75, 100], namen: ['Spitzhacke', 'Bombe', 'Lore', 'Neonbombe', 'Goldlore', 'Kristallbombe'] },
 };
 // Nach der letzten Generation geht es weiter: kleine Diamanten, die um den grossen kreisen.
 export const TRABANTEN = { ab: 125, alle: 25, je: 2, hoechstens: 12 };

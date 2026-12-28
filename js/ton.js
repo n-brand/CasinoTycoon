@@ -147,6 +147,12 @@ const KLAENGE = {
     for (let i = 0; i < 4; i++) geraeusch(i * 0.07, 0.17, { pegel: 0.1 + i * 0.03, hoehe: 700 * 1.6 ** i, guete: 0.9 });
     note(160, 0, 0.38, { bis: 640, pegel: 0.08, form: 'sawtooth' });
   },
+  diamant(wievielter = 1) { const h = 880 * 2 ** (Math.min(wievielter - 1, 18) / 12); glocke(h, 0, 0.3, 0.11); glocke(h * 1.498, 0.06, 0.4, 0.07); }, // Mines: jeder weitere klingt etwas höher
+  bombe() { // Mines: ein dumpfer Knall, der ausrollt
+    geraeusch(0, 0.12, { pegel: 0.5, hoehe: 900, guete: 0.5 });
+    for (let i = 0; i < 4; i++) geraeusch(i * 0.09, 0.4, { pegel: 0.42 - i * 0.09, hoehe: 260 - i * 45, guete: 0.6 });
+    note(110, 0, 0.7, { bis: 34, pegel: 0.45, form: 'sine' });
+  },
   wischen() { geraeusch(0, 0.13, { pegel: 0.2, hoehe: 1500, guete: 0.7 }); geraeusch(0.12, 0.17, { pegel: 0.24, hoehe: 2400, guete: 0.7 }); }, // zwei Züge mit dem Besen
   sauber() { KLAENGE.wischen(); folge([1175, 1568], 0.1, (h, t) => glocke(h, 0.3 + t, 0.4, 0.09)); },
   rennglocke() { // die Boxen gehen auf, dazu schellt es
@@ -173,8 +179,8 @@ const KLAENGE = {
   },
 };
 
-export function ton(name) {
-  if (name && kontext && kontext.state !== 'closed') KLAENGE[name]?.();
+export function ton(name, wert) {
+  if (name && kontext && kontext.state !== 'closed') KLAENGE[name]?.(wert);
 }
 
 // Pferderennen: Hufschlag und Publikum, beide von 0 (still) bis 1. Das Publikum wird laut, wenn es spannend wird, unabhängig davon, wer gewinnt.
