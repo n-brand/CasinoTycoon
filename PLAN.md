@@ -10,7 +10,7 @@ Seit dem 26.12.2026: Auch Blackjack-, Roulette- und Pokertische in sechs Generat
 
 Seit dem 25.12.2026: Automaten und Crash-Automaten in sechs Generationen, die beim Ausbauen sichtbar wechseln. Zimmer in sechs Stilen vom Hinterzimmer bis zum Palast, dazu Werbung, Getränke, Snacks und Personal, die mit jeder Schwelle sichtbar dazukommen (Teil 1 und 2 von `docs/ausbau-sichtbar.md`). Das Fenster zum Selbstspielen macht die sechs Generationen mit. Der Eingang hat je Grösse eine eigene Fassade, vom Bröckelputz bis zum Diamantpalast. Dreck in jedem Zimmer, den man selbst wegklickt oder einer Putzkraft überlässt, Diamant-VIP nach Zeitplan, ihm (und nur ihm) kann man folgen. Leistung: jeder Mensch nur noch ein Zeichenaufruf (volles Roulette 140 statt 665), Auflösung nach Bedarf.
 
-Seit dem 28.12.2026: Statistik im Büro mit Bildern und passend für schmale Handys. Mines als siebter Spielraum (Vorbild „Diamond Mines“ aus Batverse): 6 × 5 Felder, 3 bis 25 Bomben, auszahlen nach jedem Diamanten, eigene Automaten in sechs Generationen von der Spitzhacke bis zur Kristallbombe.
+Seit dem 28.12.2026: Statistik im Büro mit Bildern und passend für schmale Handys. Mines als siebter Spielraum (Vorbild „Diamond Mines“ aus Batverse): 6 × 5 Felder, 3 bis 25 Bomben, auszahlen nach jedem Diamanten, eigene Automaten in sechs Generationen von der Spitzhacke bis zur Kristallbombe. Erfolge neu nach dem Vorbild von Rider: zwölf Karten mit fünf Stufen, Medaillen, goldener Knopf zum Abholen und Boni, die man aufhebt und einsetzt, wann man will. Die früheren einzelnen Meilensteine sind darin aufgegangen oder weggefallen.
 
 ## Warum jeder weitere Automat 10-mal so viel kostet
 

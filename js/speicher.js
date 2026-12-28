@@ -1,6 +1,7 @@
 // Spielstand in localStorage. Ein unlesbarer oder fremder Stand führt zu einem neuen Spiel, nie zu einem Absturz.
 import { neuerSpielstand, neuesZimmer, VERSION, STUFEN, setzeHausvorteil, offeneRundeErstatten } from './spiel.js';
 import { ZIMMER, START_ZIMMER, AUSBAU, RATEN, DRECK, DIA, spieleOrdnen } from './balance.js';
+import { ERFOLGE } from './erfolge.js';
 
 const SCHLUESSEL = 'casinotycoon3d-spielstand'; // Name aus der Zeit mit zwei Versionen, bleibt wegen vorhandener Spielstände
 const SCHLUESSEL_2D = 'casinotycoon-spielstand'; // alte 2D-Version, wird nur gelesen
@@ -44,6 +45,14 @@ function vonVersion1(alt) {
   };
 }
 
+// Bis Ende 2026 waren Erfolge einzelne Meilensteine ohne Stufen, gespeichert als { million: Spieltag, ... }, 0 = nicht erreicht. Was sich nicht mehr ablesen lässt, kommt von dort: Wer einmal so viel Geld oder so viele Gäste hatte, behält es.
+// Was ein Raum kostete, lag beim Kauf auch auf dem Konto. Alles andere holt erfolgePruefen beim Start nach.
+function erfolgeUebernehmen(stand, frueher) {
+  if (!Number.isFinite(frueher?.million)) return;
+  const konto = Math.max(frueher.milliarde > 0 ? 1e9 : frueher.million > 0 ? 1e6 : 0, ZIMMER[stand.zimmer.length - 1].preis);
+  for (const [id, wert] of [['konto', konto], ['gaeste', frueher.gaeste > 0 ? 25 : 0]]) stand.erfolge[id].erreicht = ERFOLGE.find((e) => e.id === id).stufen.filter((ziel) => wert >= ziel).length;
+}
+
 export function lesen(text) {
   try {
     const roh = JSON.parse(text);
@@ -66,6 +75,9 @@ export function lesen(text) {
     stand.raten = ganz(stand.raten, RATEN.length);
     stand.aktuell = ganz(stand.aktuell, stand.zimmer.length - 1);
     stand.zimmer.forEach((z, i) => setzeHausvorteil(stand, i, z.hausvorteil));
+    for (const { id, stufen } of ERFOLGE) { const e = stand.erfolge[id]; e.erreicht = ganz(e.erreicht, stufen.length); e.geholt = ganz(e.geholt, e.erreicht); }
+    for (const b of Object.values(stand.boni)) b.da = Math.floor(b.da);
+    erfolgeUebernehmen(stand, alt.erfolge);
     offeneRundeErstatten(stand);
     return { stand, gespeichert: Number(roh.gespeichert) || 0 };
   } catch {

@@ -3,7 +3,8 @@ import * as sp from './spiel.js';
 import * as anzeige from './anzeige.js';
 import { laden, speichern } from './speicher.js';
 import { ton, tonAn, tonPause, tonUmschalten, lautstaerken, setzeLautstaerke, gewinnKlang, gastGewinn, atmosphaere, rennklang } from './ton.js';
-import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, FASSADEN, DRECK } from './balance.js';
+import { RATEN, RIVALE, OFFLINE, ZIMMER, DIA, GENERATIONEN, STILE, FASSADEN, DRECK, MEDAILLEN } from './balance.js';
+import { ERFOLGE } from './erfolge.js';
 import { generation, stil } from './aussehen.js';
 import { raum2dBauen } from './raum2d.js';
 import { artikel } from './zeitung.js';
@@ -168,6 +169,25 @@ anzeige.aufbauen({
     sichern();
     zeichnen();
   },
+  // Belohnung der nächsten Stufe eines Erfolgs, ohne id alle, die gerade warten
+  abholen(id) {
+    const holen = (x) => { let n = 0; while (sp.belohnungHolen(stand, x)) { n++; if (id) break; } return n; }, viele = id ? holen(id) : ERFOLGE.reduce((n, e) => n + holen(e.id), 0);
+    if (!viele) return;
+    ton('belohnung');
+    sichern();
+    zeichnen();
+  },
+  bonus(id) {
+    if (!sp.bonusEinsetzen(stand, id)) return;
+    ton('kauf');
+    sichern();
+    zeichnen();
+  },
+  erfolgeCheaten() {
+    sp.erfolgeCheaten(stand);
+    sichern();
+    zeichnen();
+  },
   geldCheaten(betrag) {
     sp.geldCheaten(stand, betrag);
     ton('kauf');
@@ -231,12 +251,12 @@ function pausieren(ja) {
   sicherung = setInterval(sichern, 10_000);
 }
 
-// Meilensteine höchstens einmal pro Sekunde prüfen
+// Erfolge höchstens einmal pro Sekunde prüfen
 let geprueft = -1;
 function erfolgeMelden() {
   if (Math.floor(stand.zeit) === geprueft) return;
   geprueft = Math.floor(stand.zeit);
-  for (const e of sp.erfolgePruefen(stand)) anzeige.erfolgMelden(e.name);
+  for (const e of sp.erfolgePruefen(stand)) anzeige.erfolgMelden(`${e.name}, ${MEDAILLEN[e.stufe - 1]}`);
 }
 
 function takt() {

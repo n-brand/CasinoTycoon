@@ -147,6 +147,10 @@ const KLAENGE = {
     for (let i = 0; i < 4; i++) geraeusch(i * 0.07, 0.17, { pegel: 0.1 + i * 0.03, hoehe: 700 * 1.6 ** i, guete: 0.9 });
     note(160, 0, 0.38, { bis: 640, pegel: 0.08, form: 'sawtooth' });
   },
+  belohnung() { // eine Belohnung abgeholt: ein Dreiklang nach oben, danach glitzert es
+    folge([523, 659, 784, 1047], 0.07, (h, t, ende) => note(h, t, ende ? 0.6 : 0.2, { pegel: 0.13 }));
+    for (let i = 0; i < 6; i++) glocke(1568 + (i % 3) * 392, 0.26 + i * 0.07, 0.3, 0.05);
+  },
   diamant(wievielter = 1) { const h = 880 * 2 ** (Math.min(wievielter - 1, 18) / 12); glocke(h, 0, 0.3, 0.11); glocke(h * 1.498, 0.06, 0.4, 0.07); }, // Mines: jeder weitere klingt etwas höher
   bombe() { // Mines: ein dumpfer Knall, der ausrollt
     geraeusch(0, 0.12, { pegel: 0.5, hoehe: 900, guete: 0.5 });

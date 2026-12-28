@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as sp from '../js/spiel.js';
 import { ZIMMER, START_ZIMMER, RATEN, spieleOrdnen } from '../js/balance.js';
-import { ERFOLGE } from '../js/erfolge.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import { zufall, durchspielen } from '../tools/simulation.js';
 
@@ -141,26 +140,10 @@ test('Ziele, Kampf gegen die Spielhalle und Erfolge hängen an der Zahl der Räu
     assert.equal(sp.rivaleAktiv(s), false);
     sp.zimmerKaufen(s);
     assert.equal(sp.rivaleAktiv(s), true, `${wahl}: mit dem zweiten Spielraum geht es los`);
-    assert.deepEqual(erreicht(), ['blackjack']);
+    assert.deepEqual(erreicht(), ['raeume'], 'der zweite Spielraum');
     Object.assign(s.zimmer[0], { groesse: 1 });
-    sp.kaufen(s, 0, 'einheit');
-    assert.deepEqual(erreicht().sort(), ['automat', 'platz']);
+    assert.deepEqual(erreicht(), ['platz']);
   }
-  assert.ok(ERFOLGE.every((e) => !/Blackjack|Spielautomat/.test(e.name + e.wie)), 'kein Erfolg nennt ein bestimmtes Spiel');
-});
-
-test('Erfolge: Die Million und die Milliarde zählen erst, wenn das Geld gleichzeitig auf dem Konto liegt, und bleiben danach', () => {
-  const s = sp.neuerSpielstand(), neu = () => sp.erfolgePruefen(s).map((e) => e.id);
-  s.statistik.verdient = 5e9;
-  assert.deepEqual(neu(), [], 'verdient und wieder ausgegeben zählt nicht');
-  s.kasse = 1e6;
-  assert.deepEqual(neu(), ['million']);
-  s.kasse = 10;
-  assert.deepEqual(neu(), []);
-  assert.ok(s.erfolge.million, 'bleibt');
-  s.kasse = 1e9;
-  assert.deepEqual(neu(), ['milliarde']);
-  for (const id of ['million', 'milliarde']) assert.match(ERFOLGE.find((e) => e.id === id).name, /auf dem Konto$/);
 });
 
 test('Der Diamant-VIP geht dorthin, wo er im Ganzen am meisten setzt, und bringt in jedem Spiel gleich viel', () => {

@@ -1,7 +1,7 @@
 // Zeichnet den Spielstand. Ändert ihn nie selbst, sondern ruft die übergebenen Aktionen auf.
 // Die Halle füllt den Bildschirm. Darüber liegen Anzeigen in den Ecken und höchstens ein offenes Fenster (Aufgaben, Büro, Ausbauen, Selbst spielen ...).
 import * as sp from './spiel.js';
-import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK, CRASH, MINES } from './balance.js';
+import { ZIMMER, AUSBAU, AKTIONEN, STIMMUNG, HAUSVORTEIL, RIVALE, FREISPIELE, VIP, DIA, EIGENER_EINSATZ, DRECK, CRASH, MINES, BONUS, BONI, MEDAILLEN } from './balance.js';
 import { ERFOLGE } from './erfolge.js';
 import { SPIELE } from './spiele.js';
 import { spielBauen } from './selbstspielen.js';
@@ -9,6 +9,7 @@ import { folgenBauen } from './folgen.js';
 import { nacheinanderBauen } from './nacheinander.js';
 import { VERBESSERUNGSBILD } from './symbole.js';
 import { RAUMBILD } from './raumbilder.js';
+import { medaille } from './medaillen.js';
 import { naechstesNeues, spieldesign } from './aussehen.js';
 import { zahl, geld, kosten, prozent, dauer, faktorText, datum } from './zahlen.js';
 
@@ -154,6 +155,7 @@ function fensterOeffnen(id, knopf, hinein = true) { // hinein: Tastatur ins Fens
   document.body.dataset.fenster = id;
   document.body.classList.toggle('menue', daneben(id));
   knopf.setAttribute('aria-expanded', 'true');
+  if (id === 'erfolge') erfolgeOrdnen(stand);
   aktion.neuZeichnen();
   platzHalten();
   if (id === 'meldungen' || id === 'erfolge') { $('meldungen').replaceChildren(); erfolge.leeren(); } // was gerade eingeblendet ist, steht in diesen Fenstern
@@ -241,7 +243,7 @@ export function aufbauen(aktionen, raumBauen) {
   raum = raumBauen($('halle'));
 
   $('meldungenKnopf').insertAdjacentHTML('afterbegin', linie('glocke'));
-  $('erfolgeKnopf').innerHTML = linie('pokal');
+  $('erfolgeKnopf').insertAdjacentHTML('afterbegin', linie('pokal'));
   $('uhrBild').innerHTML = linie('uhr');
   $('spielenKnopf').insertAdjacentHTML('afterbegin', `<span class="linie">${linie('wuerfel')}</span>`);
   bildSetzen($('aufgabenBild'), 'aufgaben');
@@ -326,6 +328,7 @@ export function aufbauen(aktionen, raumBauen) {
     aktionszeilen[a.id] = { knopf: knopfBauen(zeile, () => aktionen.aktion(a.id), 'haupt'), geld: zeile.querySelector('.bringt') };
     $('aktionen').append(zeile);
   }
+  boniBauen(aktionen);
   for (const id of KAEUFE) {
     const zeile = document.createElement('div');
     zeile.className = 'kauf';
@@ -348,6 +351,7 @@ export function aufbauen(aktionen, raumBauen) {
   knopfBauen($('cheats'), aktionen.allesFreischalten, 'haupt breit').textContent = 'Alle Räume freischalten';
   const cheat = (text, tun) => { knopfBauen($('cheats'), () => { $('einstellungen').close(); if ($('pause').open) $('pause').close(); tun(); }, 'haupt breit').textContent = text; }; // schliesst die Einstellungen, damit man etwas davon sieht
   cheat('Diamant-VIP losschicken', aktionen.diaLosschicken);
+  cheat('Alle Erfolge eine Stufe weiter', () => { aktionen.erfolgeCheaten(); fensterOeffnen('erfolge', $('erfolgeKnopf')); });
   cheat('Erfolg-Meldung testen', () => erfolge.dazu('Erfolg erreicht: Nur ein Test', 20)); // steht lange genug da, um sie anzuschauen
   for (const id of REITER) $(`reiter-${id}`).addEventListener('click', () => { reiter = id; aktionen.neuZeichnen(); });
   $('zielKnopf').addEventListener('click', aktionen.zielKnopf);
@@ -418,8 +422,11 @@ function kopfZeichnen(s) {
   setzen($('kasse'), geld(Math.max(0, s.kasse)));
   setzen($('proMinute'), geld(ruhigerWert('haus', `${s.zimmer.length}/${sp.loehne(s)}`, () => sp.einnahmenProMinute(s) - sp.loehne(s) * 60)));
   setzen($('gaesteZahl'), zahl(sp.gaesteImHaus(s)));
-  $('gaesteBonus').hidden = !s.dia.bonus;
-  if (s.dia.bonus) { setzen($('gaesteBonus'), `+${DIA.bonus.gaeste * 100} %`); $('gaesteBonus').title = `Die Zeitung hat über das Casino geschrieben: noch ${dauer(Math.ceil(s.dia.bonus))} lang mehr Gäste`; }
+  wirktZeichnen(s);
+  const warten = sp.belohnungen(s);
+  $('erfolgeWarten').hidden = !warten;
+  setzen($('erfolgeWarten'), warten > 99 ? '99+' : String(warten));
+  $('erfolgeKnopf').setAttribute('aria-label', warten ? `Erfolge, ${warten} ${warten === 1 ? 'Belohnung wartet' : 'Belohnungen warten'}` : 'Erfolge');
   $('diaUhr').hidden = !sp.diaImHaus(s); // wann der nächste kommt, steht auf Wunsch von Nicolas nirgends
   $('diaUhr').disabled = $('diaFolgen').hidden = s.dia.folgt; // solange er da ist, folgt man ihm mit einem Klick
   $('diaUhr').title = s.dia.folgt ? 'Der Diamant-VIP ist gerade da' : 'Dem Diamant-VIP folgen';
@@ -533,6 +540,7 @@ function detailsZeichnen(s, i) {
 }
 function raumwerteZeichnen(s, i) {
   const werte = raumwerte(s, i);
+  $('raumleiste').classList.toggle('lang', werte[0][1].length + werte[1][1].length > 26); // „385 Quadrio. $/min“ und „1.48 Quadrio. $“ brauchen kleinere Schrift
   while (wertfelder.length < werte.length) {
     const el = document.createElement('div');
     el.innerHTML = '<span class="bild"></span><b></b><small></small>';
@@ -658,6 +666,7 @@ function raeumeZeichnen(s) {
 }
 
 function bueroZeichnen(s) {
+  setzen($('reiter-aktionen'), sp.boniVorrat(s) ? `Aktionen (${sp.boniVorrat(s)})` : 'Aktionen');
   for (const r of REITER) {
     $(`reiter-${r}`).setAttribute('aria-selected', r === reiter);
     $(`feld-${r}`).hidden = r !== reiter;
@@ -770,7 +779,76 @@ function ausbauZeichnen(s, i) {
   }
 }
 
+// ---- Boni aus den Erfolgen: der Vorrat im Büro, darüber je Art, was gerade wirkt, und dasselbe klein oben neben dem Raum ----
+const BONUSBILD = { gaeste: 'gaeste', einsatz: 'einsatz', vip: 'vip', zufriedenheit: 'zufrieden' };
+const bonusarten = {}, bonuszeilen = {}, wirktKnoepfe = {};
+const restText = (sekunden) => { const t = Math.ceil(sekunden); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const bonusText = ({ art, mehr, dauer: lang }) => (lang ? `${pz(mehr)} ${BONUS.arten[art].name} für ${lang / 60} Minuten` : `${pz(mehr)} ${BONUS.arten[art].name} für immer`);
+function boniBauen(aktionen) {
+  for (const art in BONUS.arten) {
+    const k = (wirktKnoepfe[art] = knopfBauen($('wirkt'), () => { reiter = 'aktionen'; fensterOeffnen('buero', $('bueroKnopf')); }));
+    k.innerHTML = `<span class="bild">${VERBESSERUNGSBILD[BONUSBILD[art]]}</span><b></b><small></small>`;
+    const el = document.createElement('section');
+    el.className = 'bonusart';
+    el.innerHTML = `<header><span class="bild">${VERBESSERUNGSBILD[BONUSBILD[art]]}</span><div><b>${BONUS.arten[art].name}</b><small></small></div><strong></strong></header>`;
+    for (const b of BONI) if (b.art === art) {
+      const zeile = document.createElement('div');
+      zeile.className = 'bonus';
+      zeile.innerHTML = `<span class="bild">${medaille(b.stufe)}<strong></strong></span><div><b>${pz(b.mehr)}</b> <span>für ${b.dauer / 60} Min.</span><p></p></div>`;
+      bonuszeilen[b.id] = { zeile, text: zeile.querySelector('p'), wieViele: zeile.querySelector('strong'), knopf: knopfBauen(zeile, () => aktionen.bonus(b.id), 'haupt') };
+      el.append(zeile);
+    }
+    bonusarten[art] = { el, was: el.querySelector('small'), mehr: el.querySelector('strong') };
+    $('boni').append(el);
+  }
+  $('zuDenErfolgen').addEventListener('click', () => fensterOeffnen('erfolge', $('erfolgeKnopf')));
+  $('zuDenBoni').addEventListener('click', () => { reiter = 'aktionen'; fensterOeffnen('buero', $('bueroKnopf')); });
+  $('alleAbholen').addEventListener('click', () => aktionen.abholen());
+}
+function wirktZeichnen(s) {
+  const wirkt = sp.wirkt(s);
+  $('wirkt').dataset.viele = wirkt.filter((w) => w.mehr).length; // auf dem Handy passen nur wenige neben die Uhr
+  for (const { art, mehr, dauerhaft, rest, teile } of wirkt) {
+    const k = wirktKnoepfe[art], [, b, small] = k.children;
+    k.hidden = !mehr;
+    if (!mehr) continue;
+    k.classList.toggle('immer', !rest);
+    setzen(b, pz(mehr));
+    setzen(small, rest ? restText(rest) : 'für immer');
+    const genau = `${BONUS.arten[art].name} ${pz(mehr)}: ${[...teile.map((t) => `${t.name} ${pz(t.mehr)}, noch ${restText(t.rest)}`), ...(dauerhaft ? [`für immer ${pz(dauerhaft)}`] : [])].join(' · ')}`;
+    if (k.title !== genau) { k.title = genau; k.setAttribute('aria-label', genau); }
+  }
+}
+function boniZeichnen(s) {
+  const ausbau = ausbauStand(s);
+  let leer = true;
+  for (const { art, mehr, dauerhaft, rest } of sp.wirkt(s)) {
+    const { el, was, mehr: zahlen } = bonusarten[art];
+    let da = !!mehr;
+    for (const b of BONI) if (b.art === art) {
+      const { zeile, text, wieViele, knopf } = bonuszeilen[b.id], { da: viele, rest: noch } = s.boni[b.id];
+      zeile.hidden = !viele && !noch;
+      if (zeile.hidden) continue;
+      da = true;
+      const plus = ruhigerWert(`bonus${b.id}`, ausbau, () => sp.bringtBonus(s, b.id));
+      zeile.classList.toggle('laeuft', noch > 0);
+      setzen(wieViele, viele > 1 ? String(viele) : '');
+      wieViele.title = viele > 1 ? `${viele} im Vorrat` : '';
+      setzen(text, noch > 0 ? `Läuft noch ${restText(noch)}` : plus > 0 ? `Bringt etwa +${geld(plus)}` : 'Bringt gerade kein Geld');
+      knopf.hidden = !viele;
+      setzen(knopf, noch > 0 ? 'Verlängern' : 'Einsetzen');
+    }
+    el.hidden = !da;
+    if (!da) continue;
+    leer = false;
+    setzen(zahlen, mehr ? pz(mehr) : '');
+    setzen(was, [rest ? `noch ${restText(rest)}` : '', dauerhaft ? `für immer ${pz(dauerhaft)}` : ''].filter(Boolean).join(', ') || 'wirkt gerade nicht');
+  }
+  $('boniHinweis').hidden = !leer;
+}
+
 function aktionenZeichnen(s) {
+  boniZeichnen(s);
   const ausbau = ausbauStand(s);
   for (const a of AKTIONEN) {
     const { knopf, geld: text } = aktionszeilen[a.id], rest = s.aktionen[a.id];
@@ -844,11 +922,47 @@ function spielenZeichnen(s) {
 }
 
 // ---- Fenster: Erfolge und Meldungen ----
+// Je Erfolg eine Karte: links worum es geht und der Balken bis zur nächsten Stufe, rechts die Medaille. Ist die Stufe geschafft, wird der Balken zum goldenen Knopf.
+const erfolgkarten = new Map();
+function erfolgBauen(e) {
+  const el = document.createElement('article');
+  el.className = 'erfolg';
+  el.innerHTML = `<div class="worum"><h3>${e.name}</h3><p>${e.wie}</p><div class="weit" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${e.name}"><i></i><b></b></div><small></small></div><div class="orden"><span></span><small></small></div>`;
+  const [weit, dafuer] = [el.querySelector('.weit'), el.querySelector('.worum > small')], knopf = knopfBauen(el.firstElementChild, () => {
+    aktion.abholen(e.id);
+    const orden = el.querySelector('.orden');
+    orden.classList.remove('neu');
+    void orden.offsetWidth; // damit sie auch beim zweiten Mal hüpft
+    orden.classList.add('neu');
+  }, 'abholen');
+  knopf.innerHTML = '<b>Belohnung abholen</b><small></small>';
+  return { el, weit, dafuer, knopf, orden: el.querySelector('.orden') };
+}
+// Was wartet, steht vorne, dann, was am nächsten dran ist. Geordnet wird nur beim Öffnen, sonst sprängen die Karten unter dem Finger weg.
+function erfolgeOrdnen(s) {
+  const lage = new Map(ERFOLGE.map((e) => [e.id, sp.erfolgLage(s, e)])), rang = ({ bereit, fertig, fortschritt }) => (bereit ? 2 : fertig ? -1 : fortschritt);
+  for (const e of ERFOLGE) if (!erfolgkarten.has(e.id)) erfolgkarten.set(e.id, erfolgBauen(e));
+  $('erfolgeListe').append(...ERFOLGE.toSorted((a, b) => rang(lage.get(b.id)) - rang(lage.get(a.id))).map((e) => erfolgkarten.get(e.id).el));
+}
 function erfolgeZeichnen(s) {
-  const da = ERFOLGE.filter((e) => s.erfolge[e.id]);
-  setzen($('erfolgeZahl'), `${da.length} von ${ERFOLGE.length}`);
-  balken($('erfolgeBalken'), da.length / ERFOLGE.length);
-  htmlSetzen($('erfolgeListe'), ERFOLGE.map((e) => `<li class="${s.erfolge[e.id] ? 'da' : ''}"><span class="bild">${VERBESSERUNGSBILD.vip}</span><div><b>${e.name}</b><p>${e.wie}</p></div><small>${s.erfolge[e.id] ? `Tag ${s.erfolge[e.id]}` : 'offen'}</small></li>`).join(''));
+  const warten = sp.belohnungen(s), vorrat = sp.boniVorrat(s);
+  setzen($('erfolgeZahl'), `${ERFOLGE.reduce((n, e) => n + s.erfolge[e.id].erreicht, 0)} von ${ERFOLGE.length * MEDAILLEN.length} Stufen`);
+  $('alleAbholen').hidden = warten < 2;
+  setzen($('alleAbholen'), `Alle ${warten} abholen`);
+  $('zuDenBoni').hidden = !vorrat;
+  setzen($('zuDenBoni'), `Boni einsetzen (${vorrat})`);
+  for (const e of ERFOLGE) {
+    const { el, weit, dafuer, knopf, orden } = erfolgkarten.get(e.id), { geholt, wert, ziel, bereit, fertig, fortschritt, bonus } = sp.erfolgLage(s, e), text = e.text ?? zahl;
+    if (el.dataset.stufe !== String(geholt)) { el.dataset.stufe = geholt; orden.firstElementChild.innerHTML = medaille(geholt); setzen(orden.lastElementChild, MEDAILLEN[geholt - 1] ?? 'Noch keine'); }
+    weit.hidden = dafuer.hidden = bereit;
+    knopf.hidden = !bereit;
+    if (bereit) { setzen(knopf.lastElementChild, bonusText(bonus)); continue; }
+    weit.firstElementChild.hidden = !fortschritt;
+    weit.firstElementChild.style.width = `${fortschritt * 100}%`;
+    weit.setAttribute('aria-valuenow', Math.floor(fortschritt * 100));
+    setzen(weit.lastElementChild, fertig ? 'Geschafft' : `${text(wert)} / ${text(ziel)}`);
+    setzen(dafuer, fertig ? bonusText(bonus) : `Dafür: ${bonusText(bonus)}`);
+  }
 }
 
 function meldungenZeichnen() {
@@ -923,7 +1037,9 @@ function erfolgeNacheinander() {
   erfolgEl?.remove();
   erfolg = neu;
   erfolgEl = neu && einblenden(neu.text);
-  if (neu) aktion.klang('schulden');
+  if (!neu) return;
+  knopfBauen(erfolgEl, () => fensterOeffnen('erfolge', $('erfolgeKnopf')), 'haupt').textContent = 'Abholen';
+  aktion.klang('schulden');
 }
 
 export function zeichnen(s) {

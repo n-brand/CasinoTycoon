@@ -21,7 +21,7 @@
   <header class="geldbox">
     <div class="kasse" title="Kasse" aria-label="Kasse"><span class="bild" id="geldBild"></span><b id="kasse">0 $</b></div>
     <div class="wert" title="Einnahmen im ganzen Haus, die Löhne der Putzkräfte sind abgezogen"><b><span id="proMinute">0 $</span>/min</b></div>
-    <div class="wert gaeste" title="Gäste im Haus" aria-label="Gäste im Haus"><span class="bild" id="gaesteBild"></span><b id="gaesteZahl">0</b><small id="gaesteBonus" class="plus" hidden></small></div>
+    <div class="wert gaeste" title="Gäste im Haus" aria-label="Gäste im Haus"><span class="bild" id="gaesteBild"></span><b id="gaesteZahl">0</b></div>
   </header>
 
   <div class="uhr" role="group" aria-label="Uhrzeit und Datum im Spiel"><span class="linie" id="uhrBild"></span><div><b id="uhrzeit">00:00</b><span id="datum"></span></div>
@@ -29,13 +29,15 @@
 
   <div class="kopfknoepfe">
     <button id="meldungenKnopf" class="klein linie" type="button" aria-label="Meldungen" title="Meldungen" aria-expanded="false"><span class="zaehler" id="meldungenZahl" hidden></span></button>
-    <button id="erfolgeKnopf" class="klein linie" type="button" aria-label="Erfolge" title="Erfolge" aria-expanded="false"></button>
+    <button id="erfolgeKnopf" class="klein linie" type="button" aria-label="Erfolge" title="Erfolge" aria-expanded="false"><span class="zaehler" id="erfolgeWarten" hidden></span></button>
     <button id="ton" class="klein linie" type="button"></button>
     <button id="vollbild" class="klein linie" type="button"></button>
     <button id="einstellungenKnopf" class="klein linie" type="button" aria-label="Einstellungen" title="Einstellungen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="3" /><circle cx="8" cy="17" r="3" /></svg></button>
   </div>
 
   <div class="links">
+    <!-- Was gerade zusätzlich wirkt: laufende und dauerhafte Boni, Aktionen, Zeitung. Je Art ein kleines Feld, ein Klick führt ins Büro -->
+    <div class="wirkt" id="wirkt" role="group" aria-label="Was gerade wirkt"></div>
     <!-- Eingeklappt sieht man nur Ziel, Fortschritt und Knopf, damit die Halle frei bleibt. Nur am PC, auf dem Handy steht alles in „Aufgaben“ -->
     <section class="ziel" aria-label="Nächstes Ziel">
       <button id="zielKlappe" class="linie" type="button" aria-controls="zielMehr" aria-expanded="false"><b id="zielName"></b></button>
@@ -117,6 +119,9 @@
     </div>
     <div class="raumkacheln" role="tabpanel" id="feld-raeume" aria-labelledby="reiter-raeume"></div>
     <div role="tabpanel" id="feld-aktionen" aria-labelledby="reiter-aktionen">
+      <h3>Deine Boni</h3>
+      <div class="boni" id="boni"></div>
+      <p class="hinweis" id="boniHinweis">Boni bekommst du für Erfolge. Sie bleiben hier liegen, bis du sie einsetzt. <button class="klein" id="zuDenErfolgen" type="button">Zu den Erfolgen</button></p>
       <h3>Aktionen für das ganze Haus</h3>
       <div id="aktionen"></div>
     </div>
@@ -139,8 +144,8 @@
 
   <section class="fenster" id="fenster-erfolge" role="dialog" aria-labelledby="erfolgeTitel" tabindex="-1" hidden>
     <header><h2 id="erfolgeTitel">Erfolge <small id="erfolgeZahl"></small></h2><button class="klein linie schliesser" type="button" aria-label="Schliessen"></button></header>
-    <div class="balken" id="erfolgeBalken" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Erreichte Erfolge"><i></i></div>
-    <ul class="erfolge" id="erfolgeListe"></ul>
+    <div class="erfolgeKnoepfe"><button class="haupt" id="alleAbholen" type="button" hidden></button><button class="klein" id="zuDenBoni" type="button" hidden></button></div>
+    <div class="erfolge" id="erfolgeListe"></div>
   </section>
 
   <section class="fenster" id="fenster-spielen" role="dialog" aria-labelledby="spielTitel" tabindex="-1" hidden>

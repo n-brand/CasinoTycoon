@@ -123,6 +123,21 @@ export const AKTIONEN = [
   { id: 'freilose', name: 'Freilose', zweck: 'Jeder Gast bekommt ein Gratislos, das macht zufrieden', zufriedenheit: 0.5, dauer: 300, preis: 60, mindestens: 40 },
 ];
 
+// Boni gibt es für Erfolge (js/erfolge.js). Man hebt sie auf und setzt sie ein, wann man will. Alles von derselben Art zählt einfach zusammen, auch mit den Aktionen.
+// arten: worauf sie wirken, mehr = so viel kommt dazu, für Bronze bis Platin (0.5 = +50 %). Einsätze und Zufriedenheit sind direkt mehr Geld, Gäste nur, solange Plätze frei sind, darum sind es dort mehr Prozent.
+// dauer: für Bronze bis Platin in Sekunden. dauerhaft: So viel bringt die letzte Stufe, und zwar für immer.
+// Setzt man jeden sofort ein, öffnen die Räume gemütlich gespielt rund ein Drittel früher. Doppelt so starke halbierten die Zeit.
+export const MEDAILLEN = ['Bronze', 'Silber', 'Gold', 'Platin', 'Diamant'];
+export const BONUS = {
+  arten: {
+    gaeste: { name: 'Gäste', mehr: [0.5, 0.75, 1, 1.5] }, einsatz: { name: 'Einsätze', mehr: [0.25, 0.35, 0.5, 0.75] },
+    vip: { name: 'VIP-Gäste', mehr: [0.5, 0.75, 1, 1.5] }, zufriedenheit: { name: 'Zufriedenheit', mehr: [0.25, 0.35, 0.5, 0.75] },
+  },
+  dauer: [120, 180, 240, 300],
+  dauerhaft: 0.1,
+};
+export const BONI = Object.entries(BONUS.arten).flatMap(([art, { mehr }]) => mehr.map((m, n) => ({ id: `${art}${n + 1}`, art, stufe: n + 1, mehr: m, dauer: BONUS.dauer[n] })));
+
 export const HAUSVORTEIL = {
   min: 0.02,
   max: 0.15,

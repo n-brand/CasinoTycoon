@@ -1,7 +1,7 @@
 // Spiellogik ohne Anzeige. Der Spielstand ist ein einfaches Objekt und lässt sich direkt als JSON speichern.
 import {
   START, ZIMMER, START_ZIMMER, HAUSVORTEIL, GAESTE, AUSBAU, STIMMUNG, RATEN, RATE1_GAESTE, RATE3_EINSATZ, RIVALE, STAERKE, FREISPIELE, OFFLINE,
-  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, TAG, DIA, DRECK, PUTZLOHN, RENNEN, spieleOrdnen,
+  ZUFRIEDENHEIT, VIP, PARKPLATZ, EIGENER_EINSATZ, AKTIONEN, BONUS, BONI, MEDAILLEN, TAG, DIA, DRECK, PUTZLOHN, RENNEN, spieleOrdnen,
 } from './balance.js';
 import { SPIELE, formZiehen, zieleinlauf, tippen, rennErgebnis } from './spiele.js';
 import { ERFOLGE } from './erfolge.js';
@@ -25,6 +25,7 @@ export const neuesZimmer = (einheiten = 1) => ({
 });
 
 const keineAktionen = () => Object.fromEntries(AKTIONEN.map((a) => [a.id, 0]));
+const keineBoni = () => Object.fromEntries(BONI.map((b) => [b.id, { da: 0, rest: 0 }])), OHNE_BONI = keineBoni(); // da: so viele liegen im Vorrat. rest: So viele Sekunden wirkt er noch
 
 // wahl: Spiele für die ersten Spielräume, der erste ist gleich offen. Ohne Wahl steht alles in der üblichen Reihenfolge.
 export function neuerSpielstand(wahl) {
@@ -46,7 +47,8 @@ export function neuerSpielstand(wahl) {
     // artikel: Sekunden, bis die Zeitung schreibt, 0 = nichts offen. bonus: restliche Sekunden mit mehr Gästen. folgt: Die Ansicht geht mit ihm mit, bis er wieder weg ist.
     dia: { folgt: false, zeit: 0, raus: 0, kommt: DIA.alle, artikel: 0, bonus: 0 },
     leute: { naechste: 1, unterwegs: [] }, // Personen zwischen zwei Zimmern
-    erfolge: Object.fromEntries(ERFOLGE.map((e) => [e.id, 0])), // Spieltag, an dem er erreicht wurde, 0 = noch nicht
+    erfolge: Object.fromEntries(ERFOLGE.map((e) => [e.id, { erreicht: 0, geholt: 0 }])), // je Karte 0 bis 5: die höchste Stufe, die man geschafft hat, und bis zu welcher die Belohnung abgeholt ist
+    boni: keineBoni(),
     statistik: {
       verdient: 0, offline: 0, cheats: 0, getraenke: 0, trinkgeld: 0, autos: 0, vips: 0, dias: 0, besucher: 0, siegZeit: null,
       gegangen: { genug: 0, voll: 0 },
@@ -109,11 +111,27 @@ const summe = (s, i) => {
   const z = s.zimmer[i];
   return z ? trotzDreck(s, i, 'gaeste') * (beitrag(i, 'einheit', z.einheiten) + STUFEN.reduce((plus, id) => plus + beitrag(i, id, z.stufen[id]), 0)) : 0;
 };
-// Was gerade laufende Aktionen zu "gaeste", "einsatz" oder "zufriedenheit" dazugeben
-const ausAktionen = (s, was) => AKTIONEN.reduce((plus, a) => plus + (s.aktionen[a.id] > 0 ? a[was] ?? 0 : 0), 0);
-export const zufriedenheit = (s) => summe(s, WC) + ausAktionen(s, 'zufriedenheit');
+// Was zu "gaeste", "einsatz", "vip" oder "zufriedenheit" gerade noch dazukommt: Aktionen aus dem Büro, Boni aus den Erfolgen und die Zeitung. Alles zählt einfach zusammen.
+const jeArt = (liste, art) => Object.fromEntries(Object.keys(BONUS.arten).map((a) => [a, liste.filter((x) => art(x) === a)])), KARTEN = jeArt(ERFOLGE, (e) => e.bonus), BONI_VON = jeArt(BONI, (b) => b.art);
+const dauerhaft = (s, was) => { let n = 0; for (const e of KARTEN[was]) if (s.erfolge[e.id].geholt >= MEDAILLEN.length) n++; return n * BONUS.dauerhaft; };
+function zusatz(s, was) {
+  let plus = dauerhaft(s, was) + (was === 'gaeste' && s.dia.bonus > 0 ? DIA.bonus.gaeste : 0);
+  for (const a of AKTIONEN) if (a[was] && s.aktionen[a.id] > 0) plus += a[was];
+  for (const b of BONI_VON[was]) if (s.boni[b.id].rest > 0) plus += b.mehr;
+  return plus;
+}
+// Dasselbe zum Anzeigen, je Art: mehr (alles zusammen), dauerhaft (davon für immer), rest (Sekunden, bis der nächste Teil endet, 0 = nichts auf Zeit), teile (was auf Zeit wirkt)
+export const wirkt = (s) => Object.keys(BONUS.arten).map((art) => {
+  const teile = [
+    ...AKTIONEN.filter((a) => a[art] && s.aktionen[a.id] > 0).map((a) => ({ name: a.name, mehr: a[art], rest: s.aktionen[a.id] })),
+    ...BONI_VON[art].filter((b) => s.boni[b.id].rest > 0).map((b) => ({ name: `Bonus ${MEDAILLEN[b.stufe - 1]}`, mehr: b.mehr, rest: s.boni[b.id].rest })),
+    ...(art === 'gaeste' && s.dia.bonus > 0 ? [{ name: 'Zeitung', mehr: DIA.bonus.gaeste, rest: s.dia.bonus }] : []),
+  ];
+  return { art, mehr: zusatz(s, art), dauerhaft: dauerhaft(s, art), rest: teile.length ? Math.min(...teile.map((t) => t.rest)) : 0, teile };
+});
+export const zufriedenheit = (s) => summe(s, WC) + zusatz(s, 'zufriedenheit');
 export const trinkgeld = (s) => zufriedenheit(s) * ZUFRIEDENHEIT.trinkgeld; // Anteil vom Getränkepreis
-export const vipAnteil = (s) => summe(s, EINGANG);
+export const vipAnteil = (s) => Math.min(1, summe(s, EINGANG) * (1 + zusatz(s, 'vip')));
 export const vipRang = (s, stufe = s.zimmer[EINGANG].stufen.getraenke) => Math.min(VIP.raenge, Math.floor(stufe / VIP.rangAlle)); // Ausbau des VIP-Eingangs, 0 = noch keiner
 export const vipFaktor = (s, stufe) => VIP.einsatzMal + VIP.jeRang * vipRang(s, stufe); // so viel mal mehr setzt ein VIP
 export const mehrGaeste = (s) => summe(s, PARK);
@@ -128,7 +146,7 @@ export const sitze = (s, i) => s.zimmer[i].einheiten * ZIMMER[i].sitze;
 // Gerundet wird für das übliche Spiel an dieser Stelle und erst danach mit mal umgerechnet, sonst liefe das erste Zimmer je nach Spiel verschieden schnell.
 const genau = (i, n) => (ZIMMER[i].einsatz < 10 ? Math.round(n * 100) / 100 : Math.round(n));
 export const einsatz = (s, i, stufe = s.zimmer[i].stufen.einsatz) => ZIMMER[i].mal * genau(i, (ZIMMER[i].einsatz ?? 0) * wirkung('einsatz', stufe)
-  * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung) * (istSpiel(i) ? (1 + zufriedenheit(s)) * (1 + ausAktionen(s, 'einsatz')) : 1));
+  * (s.raten >= 3 ? RATE3_EINSATZ : 1) * (s.rivale.besiegt ? RIVALE.beuteEinsatz : 1) * (1 + STIMMUNG.mehrEinsatz * s.stimmung) * (istSpiel(i) ? (1 + zufriedenheit(s)) * (1 + zusatz(s, 'einsatz')) : 1));
 export const rundenDauer = (s, i) => ZIMMER[i].dauer / mehr('personal', s.zimmer[i].stufen.personal);
 export const maxHausvorteil = (s) => (s.raten >= 2 ? HAUSVORTEIL.maxNachRate2 : HAUSVORTEIL.max);
 const grundrunden = (i, h) => ({
@@ -138,7 +156,7 @@ export const rundenJeGast = (s, i, h = s.zimmer[i].hausvorteil) => Math.max(1, g
 // Durch den Eingang und zur Toilette geht jeder Gast im Haus ab und zu, sonst zählen Werbung und Parkplatz.
 export const gaesteProSekunde = (s, i) => trotzDreck(s, i, 'gaeste') * (ZIMMER[i].art === 'service'
   ? plaetzeImHaus(s) / HAUSWIRKUNG[i].sekundenBisBesuch
-  : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + ausAktionen(s, 'gaeste') + (s.dia.bonus > 0 ? DIA.bonus.gaeste : 0)) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
+  : (i === PARK ? 1 : 1 + mehrGaeste(s)) * (1 + zusatz(s, 'gaeste')) * GAESTE.proSekunde * mehr('werbung', s.zimmer[i].stufen.werbung) * (s.raten >= 1 ? RATE1_GAESTE : 1));
 
 export const einnahmeJeRunde = (s, i) => einsatz(s, i) * (istSpiel(i)
   ? s.zimmer[i].hausvorteil * (1 + vipAnteil(s) * (vipFaktor(s) - 1)) : ZIMMER[i].trinkgeld ? 1 + trinkgeld(s) : 1);
@@ -228,7 +246,7 @@ export const bringtAusbau = (s, i, id, anzahl) => unterschied(s, (n) => {
 });
 // ---- Aktionen aus dem Büro ----
 const aktion = (id) => AKTIONEN.find((a) => a.id === id);
-export const aktionPreis = (s, id) => Math.max(aktion(id).mindestens, runden2(erwarteteEinnahmen({ ...s, aktionen: keineAktionen() }) * aktion(id).preis));
+export const aktionPreis = (s, id) => Math.max(aktion(id).mindestens, runden2(erwarteteEinnahmen({ ...s, aktionen: keineAktionen(), boni: OHNE_BONI }) * aktion(id).preis));
 export function aktionStarten(s, id) {
   const preisJetzt = aktionPreis(s, id);
   if (s.aktionen[id] > 0 || s.kasse < preisJetzt) return false;
@@ -237,6 +255,16 @@ export function aktionStarten(s, id) {
   return true;
 }
 export const bringtAktion = (s, id) => unterschied(s, (n) => { n.aktionen[id] = 1; }) * aktion(id).dauer; // über die ganze Dauer
+// ---- Boni aus den Erfolgen: einsetzen, wann man will. Läuft derselbe schon, wird er länger, verschiedene wirken zusammen. ----
+const bonusVon = (id) => BONI.find((b) => b.id === id), mitRest = (s, id, rest) => ({ ...s, boni: { ...s.boni, [id]: { ...s.boni[id], rest } } });
+export function bonusEinsetzen(s, id) {
+  if (!(s.boni[id]?.da > 0)) return false;
+  s.boni[id].da -= 1;
+  s.boni[id].rest += bonusVon(id).dauer;
+  return true;
+}
+export const boniVorrat = (s) => Object.values(s.boni).reduce((n, b) => n + b.da, 0);
+export const bringtBonus = (s, id) => (erwarteteEinnahmen(mitRest(s, id, 1)) - erwarteteEinnahmen(mitRest(s, id, 0))) * bonusVon(id).dauer; // über die ganze Dauer
 export const bringtVorteil = (s, i, h) => unterschied(s, (n) => { n.zimmer[i].hausvorteil = h; });
 export const bringtZimmer = (s) => (ZIMMER[s.zimmer.length] ? unterschied(s, (n) => n.zimmer.push(neuesZimmer(ZIMMER[s.zimmer.length].start))) : 0);
 
@@ -536,12 +564,36 @@ function zimmerSchritt(s, i, dt, rng, ereignisse) {
   });
 }
 
-// Neu erreichte Erfolge. Trägt sie mit dem Spieltag ein, jeder kommt darum nur einmal zurück.
+// ---- Erfolge: Karten mit fünf Stufen (erfolge.js) ----
+const werte = (s) => ({ gaeste: gaesteImHaus(s), tag: spieltag(s) });
+// Neu erreichte Stufen als [{ id, name, stufe }], je Karte die höchste. Sie werden eingetragen, jede kommt darum nur einmal zurück, und keine geht wieder verloren.
 export function erfolgePruefen(s) {
-  const w = { gaeste: gaesteImHaus(s), proMinute: einnahmenProMinute(s), tag: spieltag(s) }, neu = ERFOLGE.filter((e) => !s.erfolge[e.id] && e.da(s, w));
-  for (const e of neu) s.erfolge[e.id] = w.tag;
+  const w = werte(s), neu = [];
+  for (const { id, name, stufen, wert } of ERFOLGE) {
+    const jetzt = wert(s, w), stufe = stufen.findLastIndex((ziel) => jetzt >= ziel) + 1;
+    if (stufe <= s.erfolge[id].erreicht) continue;
+    s.erfolge[id].erreicht = stufe;
+    neu.push({ id, name, stufe });
+  }
   return neu;
 }
+const belohnung = (e, stufe) => BONI.find((b) => b.art === e.bonus && b.stufe === stufe) ?? { art: e.bonus, stufe, mehr: BONUS.dauerhaft, dauer: 0 }; // dauer 0 = für immer
+// Holt die Belohnung der nächsten erreichten Stufe. Zurück kommt, was man bekommen hat, null = nichts da
+export function belohnungHolen(s, id) {
+  const e = ERFOLGE.find((x) => x.id === id), lage = e && s.erfolge[id];
+  if (!lage || lage.geholt >= lage.erreicht) return null;
+  const b = belohnung(e, (lage.geholt += 1));
+  if (b.dauer) s.boni[b.id].da += 1; // die letzte wirkt gleich und braucht keinen Platz im Vorrat
+  return b;
+}
+export const belohnungen = (s) => ERFOLGE.reduce((n, { id }) => n + s.erfolge[id].erreicht - s.erfolge[id].geholt, 0); // so viele warten
+// Wie es auf einer Karte steht. stufe: um diese geht es gerade, bereit: Ihre Belohnung wartet, sonst zeigt fortschritt, wie weit es noch ist. fertig: Alle fünf sind geholt.
+export function erfolgLage(s, e) {
+  const { erreicht, geholt } = s.erfolge[e.id], alle = e.stufen.length, fertig = geholt >= alle, bereit = geholt < erreicht, stufe = Math.min(alle, geholt + 1), ziel = e.stufen[stufe - 1], wert = e.wert(s, werte(s));
+  return { geholt, stufe, ziel, wert, bereit, fertig, fortschritt: fertig || bereit ? 1 : Math.min(1, wert / ziel), bonus: belohnung(e, stufe) };
+}
+// Zum Testen: Jede Karte steigt eine Stufe
+export function erfolgeCheaten(s) { for (const e of ERFOLGE) s.erfolge[e.id].erreicht = Math.min(e.stufen.length, s.erfolge[e.id].erreicht + 1); }
 
 export function schritt(s, dt, rng = Math.random) {
   const ereignisse = [], vorher = Math.floor(s.zeit);
@@ -554,6 +606,7 @@ export function schritt(s, dt, rng = Math.random) {
   s.stimmung = Math.max(0, s.stimmung - dt / STIMMUNG.abbauSekunden);
   s.freispiele = Math.max(0, s.freispiele - dt);
   for (const id in s.aktionen) s.aktionen[id] = Math.max(0, s.aktionen[id] - dt);
+  for (const { id } of BONI) if (s.boni[id].rest) s.boni[id].rest = Math.max(0, s.boni[id].rest - dt);
   putzen(s, dt, ereignisse);
   diaSchritt(s, dt, ereignisse);
   for (let i = 0; i < s.zimmer.length; i++) zimmerSchritt(s, i, dt, rng, ereignisse);
@@ -573,7 +626,7 @@ export function schritt(s, dt, rng = Math.random) {
 
 export function offlineGutschreiben(s, sekunden) {
   if (!(sekunden >= OFFLINE.abSekunden)) return 0;
-  const betrag = Math.floor(Math.max(0, erwarteteEinnahmen({ ...s, stimmung: 0, aktionen: keineAktionen() }) - loehne(s)) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
+  const betrag = Math.floor(Math.max(0, erwarteteEinnahmen({ ...s, stimmung: 0, aktionen: keineAktionen(), boni: OHNE_BONI }) - loehne(s)) * Math.min(sekunden, OFFLINE.maxSekunden) * OFFLINE.anteil);
   s.kasse += betrag;
   s.statistik.verdient += betrag;
   s.statistik.offline += betrag;

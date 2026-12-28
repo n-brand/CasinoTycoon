@@ -6,7 +6,6 @@ import { runde, gewinntabelle, auszahlungsquote, auswerten } from '../js/automat
 import { SYMBOLE, ZIMMER, START_ZIMMER, AUSBAU, STIMMUNG, OFFLINE, RATEN, TAG, DIA } from '../js/balance.js';
 import { SPIELE, pokerBlatt } from '../js/spiele.js';
 import { geld, zahl, datum } from '../js/zahlen.js';
-import { ERFOLGE } from '../js/erfolge.js';
 import { lesen, schreiben } from '../js/speicher.js';
 import { gewinnKlang, lautstaerkenLesen } from '../js/ton.js';
 import { STUECKE, PAUSE, stueckSchreiben } from '../js/musik.js';
@@ -531,39 +530,6 @@ test('Um Mitternacht beginnt nur ein neuer Tag: kein Ereignis, keine Tagesbilanz
   const { stand } = lesen(JSON.stringify(alt));
   assert.deepEqual([stand.kasse, stand.zeit, stand.zimmer.length], [s.kasse, s.zeit, s.zimmer.length]);
   assert.ok(ohne(stand));
-});
-
-test('Erfolge: am Anfang keiner, jeder nur einmal, mit Spieltag', () => {
-  const s = sp.neuerSpielstand();
-  assert.deepEqual(sp.erfolgePruefen(s), []);
-  s.kasse = RATEN[0].betrag;
-  sp.rateZahlen(s);
-  s.zeit = 2 * TAG.sekunden;
-  assert.deepEqual(sp.erfolgePruefen(s).map((e) => e.id), ['rate1']);
-  assert.equal(s.erfolge.rate1, 3);
-  assert.deepEqual(sp.erfolgePruefen(s), []);
-  assert.equal(lesen(schreiben(s, 0)).stand.erfolge.rate1, 3);
-  assert.equal(lesen('{"stand":{"version":4,"raten":1}}').stand.erfolge.rate1, 0, 'alte Stände holen sie beim ersten Prüfen nach');
-});
-
-test('Erfolge: jeder ist erreichbar und eindeutig benannt', () => {
-  const s = sp.neuerSpielstand();
-  s.kasse = 1e40;
-  while (sp.zimmerKaufen(s)) { /* alle */ }
-  while (sp.rateZahlen(s)) { /* alle */ }
-  s.zimmer[0].einheiten = 5;
-  s.zimmer[0].groesse = 1;
-  s.zimmer[0].stufen.einsatz = AUSBAU.einsatz.sprungAlle;
-  s.zimmer[0].einnahmen = [1000];
-  s.zimmer[0].gaeste = Array.from({ length: 40 }, (_, id) => ({ id, platz: -1, uhr: 0, bilanz: 0, vip: false }));
-  Object.assign(s.rivale, { besiegt: true });
-  Object.assign(s.statistik, { vips: 1, getraenke: 100, verdient: 1e9 });
-  s.statistik.selbst.runden = 1;
-  s.stimmung = 1;
-  s.aktionen.kampagne = 5;
-  s.zeit = 7 * TAG.sekunden;
-  assert.deepEqual(sp.erfolgePruefen(s).map((e) => e.id).sort(), ERFOLGE.map((e) => e.id).sort());
-  for (const feld of ['id', 'name', 'wie']) assert.equal(new Set(ERFOLGE.map((e) => e[feld])).size, ERFOLGE.length, feld);
 });
 
 test('Zahlen bleiben lesbar und werden nie aufgerundet', () => {
